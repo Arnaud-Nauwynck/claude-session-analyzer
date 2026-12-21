@@ -1,0 +1,141 @@
+package ccsa.core.session;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ccsa.fixtures.Corpus;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+class SessionAssemblerTest {
+
+  private static final String RESUMED_PARENT = "11111111-0000-4000-8000-000000000001";
+  private static final String RESUMED = "11111111-0000-4000-8000-000000000002";
+  private static final String FORKED = "22222222-0000-4000-8000-000000000002";
+
+  /** Every {@code .jsonl} under a fixture, parsed. */
+  private static List<SourceFile> filesOf(String fixture) throws IOException {
+    List<SourceFile> out = new ArrayList<>();
+    for (Path p : jsonl(Corpus.path(fixture))) {
+      out.add(SourceFile.read(p));
+    }
+    return out;
+  }
+
+  private static List<Path> jsonl(Path root) throws IOException {
+    try (Stream<Path> s = Files.walk(root)) {
+      return s.filter(p -> p.toString().endsWith(".jsonl")).sorted().toList();
+    }
+  }
+
+  private static Path mainFileOf(String fixture, String sessionId) throws IOException {
+    return jsonl(Corpus.path(fixture)).stream()
+        .filter(p -> p.getFileName().toString().equals(sessionId + ".jsonl"))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  @Test
+  void resumedSessionHasItsPredecessorAsParentAndNoDuplicateUuids() throws IOException {
+    List<SourceFile> files = filesOf("syn-resumed");
+
+    Session resumed = SessionAssembler.assemble(RESUMED, files);
+    assertThat(resumed.resumed()).isTrue();
+    assertThat(resumed.parentSessionId()).isEqualTo(RESUMED_PARENT);
+    assertThat(uuids(resumed)).doesNotHaveDuplicates();
+    assertThat(uuids(resumed)).containsExactlyInAnyOrder("r-u1", "r-a1", "r-u2", "r-u3", "r-a2");
+    assertThat(resumed.mainChain()).containsExactly("r-u1", "r-a1", "r-u3", "r-a2");
+
+    Session predecessor = SessionAssembler.assemble(RESUMED_PARENT, files);
+    assertThat(predecessor.resumed()).isFalse();
+    assertThat(predecessor.parentSessionId()).isNull();
+  }
+
+  @Test
+  void forkedSessionKeepsBothBranchesAndMarksTheForkPoint() throws IOException {
+    Session fork = SessionAssembler.assemble(FORKED, filesOf("syn-forked"));
+
+    assertThat(uuids(fork)).contains("f-u2", "f-u3");
+    assertThat(uuids(fork)).doesNotHaveDuplicates();
+    SessionEntry forkPoint =
+        fork.entries().stream()
+            .filter(se -> "f-a1".equals(se.entry().uuid()))
+            .findFirst()
+            .orElseThrow();
+    assertThat(forkPoint.forkPoint()).isTrue();
+    assertThat(fork.mainChain()).endsWith("f-u3", "f-a3");
+    assertThat(fork.mainChain()).doesNotContain("f-u2");
+  }
+
+  @Test
+  void subagentsAreTaggedAndLinkedToTheToolUseThatStartedThem() throws IOException {
+    String sessionId = "1159a48f-75ac-4887-8711-ea48cec27562";
+    String fixture = "real-07-1159a48f";
+    Session s = SessionAssembler.assemble(sessionId, filesOf(fixture));
+
+    long subagentFiles;
+    try (Stream<Path> files = Files.walk(Corpus.path(fixture))) {
+      subagentFiles =
+          files
+              .filter(p -> p.toString().endsWith(".jsonl") && p.toString().contains("/subagents/"))
+              .count();
+    }
+    assertThat(s.agents()).hasSize((int) subagentFiles).isNotEmpty();
+    for (Agent a : s.agents().values()) {
+      assertThat(a.parentToolUseId())
+          .as("agent %s linked to its tool_use", a.agentId())
+          .isNotNull();
+      assertThat(a.entryCount()).isPositive();
+    }
+    for (SessionEntry se : s.entries()) {
+      if (se.agentId() != null && se.entry().uuid() != null) {
+        assertThat(se.entry().header().isSidechain()).isTrue();
+        assertThat(se.onMainChain()).isFalse();
+      }
+    }
+    assertThat(mainFileOf(fixture, sessionId)).isNotNull();
+  }
+
+  @Test
+  void everyCorpusSessionHasNoDuplicateUuidsAndIsIndependentOfInputOrder() throws IOException {
+    for (String fixture : Corpus.fixtures()) {
+      List<SourceFile> files = filesOf(fixture);
+      for (SourceFile f : files) {
+        String name = f.path().getFileName().toString();
+        if (!name.endsWith(".jsonl")
+            || f.path().getParent().getFileName().toString().equals("subagents")) {
+          continue;
+        }
+        String sessionId = name.substring(0, name.length() - ".jsonl".length());
+        Session a = SessionAssembler.assemble(sessionId, files);
+        List<SourceFile> reversed = new ArrayList<>(files);
+        Collections.reverse(reversed);
+        Session b = SessionAssembler.assemble(sessionId, reversed);
+        assertThat(uuids(a)).as("%s/%s", fixture, sessionId).doesNotHaveDuplicates();
+        assertThat(b).as("%s/%s", fixture, sessionId).isEqualTo(a);
+      }
+    }
+  }
+
+  /** The uuids of all entries that have one, in tree order. */
+  private static List<String> uuids(Session s) {
+    Set<String> seen = new HashSet<>();
+    List<String> out = new ArrayList<>();
+    for (SessionEntry se : s.entries()) {
+      String u = se.entry().uuid();
+      if (u != null) {
+        out.add(u);
+        seen.add(u);
+      }
+    }
+    assertThat(seen).hasSize(out.size());
+    return out;
+  }
+}
