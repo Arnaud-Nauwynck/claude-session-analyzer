@@ -1,0 +1,24 @@
+# Maven
+target/
+.mvn/wrapper/maven-wrapper.jar
+
+# Node / Angular (ccsa-web)
+node_modules/
+ccsa-web/dist/
+ccsa-web/.angular/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+
+# ccsa runtime data (~/.ccsa: db, archive, capture) must never be committed
+.ccsa/db/
+.ccsa/archive/
+.ccsa/capture/
