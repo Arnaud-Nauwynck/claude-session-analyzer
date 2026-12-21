@@ -67,7 +67,7 @@ class RepoRootTest {
     assertThat(ctx.clock().instant()).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"));
     assertThat(ctx.settings().includeThinking()).isFalse();
     assertThat(ctx.settings().redact()).isFalse();
-    assertThat(ctx.patterns().patterns()).isEmpty();
+    assertThat(ctx.patterns().names()).isEmpty();
 
     NormalizedPath p = ctx.normalizePath("../x.md", "/home/u/proj/src", null, "/home/u/proj/src");
     assertThat(p.absolute()).isEqualTo("/home/u/proj/x.md");

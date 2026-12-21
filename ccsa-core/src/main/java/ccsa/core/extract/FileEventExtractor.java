@@ -1,0 +1,464 @@
+package ccsa.core.extract;
+
+import ccsa.core.context.ExtractContext;
+import ccsa.core.context.NormalizedPath;
+import ccsa.core.extract.FileEventRow.Confidence;
+import ccsa.core.extract.FileEventRow.Kind;
+import ccsa.core.extract.FileEventRow.Source;
+import ccsa.core.session.Session;
+import ccsa.core.session.ToolCall;
+import ccsa.core.session.ToolCalls;
+import ccsa.core.shell.ParsedCommand;
+import ccsa.core.shell.ParsedCommand.Redirect;
+import ccsa.core.shell.ParsedCommand.Stage;
+import ccsa.core.shell.ParsedCommand.Statement;
+import ccsa.core.shell.ParsedCommand.Token;
+import ccsa.core.shell.ShellCommandParser;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * E18: the files each successful tool call touched, one {@link FileEventRow} per call, path and
+ * kind. The built-in rules are exact for the file tools (Read, NotebookRead, Grep, Glob, LS,
+ * Edit, MultiEdit, Write, NotebookEdit). Bash commands are read by heuristics over the parsed
+ * command, and the scanners among them ({@code grep}, {@code rg}, {@code find}, ...) take their
+ * paths from the output. Events are ordered by time, tool use id and path. Failed calls touch
+ * nothing.
+ *
+ * <p>User-defined rules and YAML loading are not here; they belong to the pattern pack.
+ */
+public final class FileEventExtractor implements Extractor<FileEventRow> {
+
+  public static final String ID = "E18";
+
+  private static final Pattern NUMBERED_LINE = Pattern.compile("^\\s*\\d+\\t.*");
+  private static final Pattern GREP_CONTENT = Pattern.compile("^(.+?):(\\d+)[:-]");
+  private static final Pattern GREP_COUNT = Pattern.compile("^(.+):(\\d+)$");
+  private static final Pattern GREP_PREFIX = Pattern.compile("^(.+?):\\d+[:-]");
+  private static final Pattern EXTENSION = Pattern.compile(".*\\.[A-Za-z][A-Za-z0-9]{0,9}$");
+
+  private static final Comparator<FileEventRow> ORDER =
+      Comparator.comparing(FileEventRow::ts, Comparator.nullsLast(Comparator.naturalOrder()))
+          .thenComparing(FileEventRow::toolUseId, Comparator.nullsLast(Comparator.naturalOrder()))
+          .thenComparing(FileEventRow::absPath)
+          .thenComparing(FileEventRow::kind);
+
+  @Override
+  public String id() {
+    return ID;
+  }
+
+  @Override
+  public Class<FileEventRow> rowType() {
+    return FileEventRow.class;
+  }
+
+  @Override
+  public Stream<FileEventRow> extract(Session s, ExtractContext ctx) {
+    if (s.cwd() == null) {
+      return Stream.empty();
+    }
+    List<FileEventRow> out = new ArrayList<>();
+    for (ToolCall c : ToolCalls.pair(s)) {
+      if (c.name() == null || c.input() == null || c.status() != ToolCall.Status.OK) {
+        continue;
+      }
+      out.addAll(new CallEvents(s, c, ctx).collect());
+    }
+    out.sort(ORDER);
+    return out.stream();
+  }
+
+  /** The events of one tool call, de-duplicated by kind and path (the first wins). */
+  private static final class CallEvents {
+    private final Session s;
+    private final ToolCall c;
+    private final ExtractContext ctx;
+    private final String resultText;
+    private final boolean partial;
+    private final Map<String, FileEventRow> events = new LinkedHashMap<>();
+
+    CallEvents(Session s, ToolCall c, ExtractContext ctx) {
+      this.s = s;
+      this.c = c;
+      this.ctx = ctx;
+      this.resultText =
+          c.result() == null ? "" : ToolCallExtractor.payloadText(c.result().content());
+      this.partial = resultText.startsWith(ToolCallExtractor.PERSISTED_OUTPUT);
+    }
+
+    List<FileEventRow> collect() {
+      switch (c.name()) {
+        case "Read", "NotebookRead" ->
+            read(text(c.input(), c.name().equals("Read") ? "file_path" : "notebook_path"));
+        case "Grep" -> grep();
+        case "Glob" -> scannedLines(resultText);
+        case "LS" ->
+            add(text(c.input(), "path"), null, Kind.SCANNED, Source.TOOL, Confidence.EXACT,
+                null, null, null);
+        case "Edit" -> edit(text(c.input(), "file_path"), List.of(c.input()));
+        case "MultiEdit" -> edit(text(c.input(), "file_path"), editsOf(c.input()));
+        case "Write" -> write(text(c.input(), "file_path"), text(c.input(), "content"));
+        case "NotebookEdit" ->
+            write(text(c.input(), "notebook_path"), text(c.input(), "new_source"));
+        case "Bash" -> bash();
+        default -> { }
+      }
+      return new ArrayList<>(events.values());
+    }
+
+    private void read(String raw) {
+      add(raw, null, Kind.READ, Source.TOOL, Confidence.EXACT, numberedLines(resultText),
+          null, null);
+    }
+
+    private void grep() {
+      String mode = text(c.input(), "output_mode");
+      if ("content".equals(mode)) {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (String line : resultText.split("\n")) {
+          Matcher m = GREP_CONTENT.matcher(line);
+          if (m.find()) {
+            counts.merge(m.group(1), 1L, Long::sum);
+          }
+        }
+        for (Map.Entry<String, Long> e : counts.entrySet()) {
+          add(e.getKey(), null, Kind.SCANNED, Source.TOOL, Confidence.EXACT, e.getValue(),
+              null, null);
+        }
+      } else if ("count".equals(mode)) {
+        for (String line : resultText.split("\n")) {
+          Matcher m = GREP_COUNT.matcher(line.strip());
+          if (m.matches()) {
+            add(m.group(1), null, Kind.SCANNED, Source.TOOL, Confidence.EXACT,
+                Long.parseLong(m.group(2)), null, null);
+          }
+        }
+      } else {
+        scannedLines(resultText);
+      }
+    }
+
+    private void edit(String raw, List<JsonNode> edits) {
+      long added = 0;
+      long removed = 0;
+      for (JsonNode e : edits) {
+        long[] d = diff(text(e, "old_string"), text(e, "new_string"));
+        added += d[0];
+        removed += d[1];
+      }
+      add(raw, null, Kind.WRITTEN, Source.TOOL, Confidence.EXACT, null, added, removed);
+    }
+
+    private void write(String raw, String content) {
+      add(raw, null, Kind.WRITTEN, Source.TOOL, Confidence.EXACT, null,
+          (long) lineCount(content), 0L);
+    }
+
+    /** Scanner output: one path per line. */
+    private void scannedLines(String text) {
+      for (String line : text.split("\n")) {
+        String v = line.strip();
+        if (v.isEmpty()) {
+          continue;
+        }
+        if (partial && !looksLikePath(v)) {
+          continue;
+        }
+        add(v, null, Kind.SCANNED, Source.TOOL, Confidence.EXACT, null, null, null);
+      }
+    }
+
+    private void bash() {
+      String command = text(c.input(), "command");
+      if (command == null) {
+        return;
+      }
+      ParsedCommand parsed = ShellCommandParser.parse(command, s.cwd());
+      walk(parsed.statements());
+    }
+
+    private void walk(List<Statement> statements) {
+      for (Statement st : statements) {
+        for (Stage stage : st.pipeline()) {
+          bashStage(stage, stage.pipeOp() == null);
+          if (stage.nested() != null) {
+            walk(stage.nested().statements());
+          }
+          walk(stage.subshell());
+        }
+      }
+    }
+
+    private void bashStage(Stage stage, boolean lastOfPipeline) {
+      for (Redirect rd : stage.redirects()) {
+        if (BashExtractor.isFileWrite(rd)) {
+          bashAdd(rd.target().text(), stage.cwd(), Kind.WRITTEN);
+        }
+      }
+      List<Token> cmd = stage.command();
+      if (cmd.isEmpty()) {
+        return;
+      }
+      String name = BashExtractor.program(cmd.get(0).text());
+      List<String> args = new ArrayList<>();
+      for (Token t : cmd.subList(1, cmd.size())) {
+        args.add(t.text());
+      }
+      List<String> pos = positional(args);
+      switch (name) {
+        case "sed" -> {
+          if (inPlace(args)) {
+            for (String p : BashExtractor.commandTargets(stage)) {
+              bashAdd(p, stage.cwd(), Kind.WRITTEN);
+            }
+          } else {
+            bashAll(pos.size() > 1 ? pos.subList(1, pos.size()) : List.of(), stage, Kind.READ);
+          }
+        }
+        case "tee", "touch", "patch" -> bashAll(pos, stage, Kind.WRITTEN);
+        case "cp" -> bashLast(pos, stage, Kind.WRITTEN);
+        case "mv" -> {
+          bashAll(pos.isEmpty() ? List.of() : pos.subList(0, pos.size() - 1), stage, Kind.DELETED);
+          bashLast(pos, stage, Kind.WRITTEN);
+        }
+        case "rm" -> bashAll(pos, stage, Kind.DELETED);
+        case "git" -> {
+          if (!args.isEmpty() && args.get(0).equals("rm")) {
+            bashAll(positional(args.subList(1, args.size())), stage, Kind.DELETED);
+          } else if (!args.isEmpty()
+              && (args.get(0).equals("ls-files") || args.get(0).equals("grep"))) {
+            scanStage(lastOfPipeline, stage, false);
+          }
+        }
+        case "cat", "bat", "less", "wc", "diff" -> bashAll(pos, stage, Kind.READ);
+        case "head", "tail" -> bashAll(headTailFiles(args), stage, Kind.READ);
+        case "jq" ->
+            bashAll(pos.size() > 1 ? pos.subList(1, pos.size()) : List.of(), stage, Kind.READ);
+        case "grep", "rg", "ag", "find", "fd" -> scanStage(lastOfPipeline, stage, false);
+        case "ls" -> scanStage(lastOfPipeline, stage, true);
+        default -> { }
+      }
+    }
+
+    /** Scanner output of a command that ends its pipeline: one path per line, or per token. */
+    private void scanStage(boolean lastOfPipeline, Stage stage, boolean tokens) {
+      if (!lastOfPipeline) {
+        return;
+      }
+      for (String line : resultText.split("\n")) {
+        if (tokens) {
+          for (String tok : line.strip().split("\\s+")) {
+            bashScanned(tok, stage);
+          }
+          continue;
+        }
+        String v = line.strip();
+        Matcher m = GREP_PREFIX.matcher(v);
+        bashScanned(m.find() ? m.group(1) : v, stage);
+      }
+    }
+
+    private void bashScanned(String raw, Stage stage) {
+      if (raw.isEmpty() || !looksLikePath(raw)) {
+        return;
+      }
+      bashAdd(raw, stage.cwd(), Kind.SCANNED);
+    }
+
+    private void bashAll(List<String> paths, Stage stage, Kind kind) {
+      for (String p : paths) {
+        bashAdd(p, stage.cwd(), kind);
+      }
+    }
+
+    private void bashLast(List<String> paths, Stage stage, Kind kind) {
+      if (paths.size() >= 2) {
+        bashAdd(paths.get(paths.size() - 1), stage.cwd(), kind);
+      }
+    }
+
+    private void bashAdd(String raw, String cdBase, Kind kind) {
+      add(raw, cdBase, kind, Source.BASH_HEURISTIC, Confidence.HEURISTIC, null, null, null);
+    }
+
+    /** Adds one event for a path, unless the path is empty, /dev/null, or already seen. */
+    private void add(
+        String raw,
+        String cdBase,
+        Kind kind,
+        Source source,
+        Confidence confidence,
+        Long lines,
+        Long added,
+        Long removed) {
+      if (raw == null || raw.isBlank() || raw.equals("/dev/null") || raw.equals("-")) {
+        return;
+      }
+      NormalizedPath np = ctx.normalizePath(raw, s.cwd(), cdBase, s.cwd());
+      String key = kind + "|" + np.absolute();
+      if (events.containsKey(key)) {
+        return;
+      }
+      events.put(
+          key,
+          new FileEventRow(
+              c.toolUseId(),
+              s.id(),
+              c.agentId(),
+              np.absolute(),
+              np.repoRelative(),
+              kind,
+              source,
+              c.name(),
+              confidence,
+              lines,
+              added,
+              removed,
+              partial,
+              c.timestamp(),
+              c.entryUuid()));
+    }
+
+    private static boolean inPlace(List<String> args) {
+      for (String a : args) {
+        boolean shortFlagWithI = a.startsWith("-") && !a.startsWith("--") && a.indexOf('i') > 0;
+        if (a.startsWith("--in-place") || shortFlagWithI) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /** Head and tail skip the numbers that follow {@code -n} and {@code -c}. */
+    private static List<String> headTailFiles(List<String> args) {
+      List<String> out = new ArrayList<>();
+      for (int i = 0; i < args.size(); i++) {
+        String a = args.get(i);
+        if (a.equals("-n") || a.equals("-c")) {
+          i++;
+        } else if (!a.startsWith("-")) {
+          out.add(a);
+        }
+      }
+      return out;
+    }
+  }
+
+  /** The non-option words of a command, quoted or not. */
+  static List<String> positional(List<String> args) {
+    List<String> out = new ArrayList<>();
+    for (String a : args) {
+      if (!a.startsWith("-") || a.equals("-")) {
+        out.add(a);
+      }
+    }
+    return out;
+  }
+
+  /** Number of lines of a text; a last line without a newline counts. */
+  static int lineCount(String text) {
+    if (text == null || text.isEmpty()) {
+      return 0;
+    }
+    int n = 0;
+    for (int i = 0; i < text.length(); i++) {
+      if (text.charAt(i) == '\n') {
+        n++;
+      }
+    }
+    return text.endsWith("\n") ? n : n + 1;
+  }
+
+  /**
+   * Line-diff counts of an edit: {@code [added, removed]}, as multisets of lines. Lines that occur
+   * in both texts are neither added nor removed.
+   */
+  static long[] diff(String oldText, String newText) {
+    List<String> oldLines = lines(oldText);
+    List<String> newLines = lines(newText);
+    Map<String, Integer> remaining = new HashMap<>();
+    for (String l : oldLines) {
+      remaining.merge(l, 1, Integer::sum);
+    }
+    long added = 0;
+    long matched = 0;
+    for (String l : newLines) {
+      Integer left = remaining.get(l);
+      if (left != null && left > 0) {
+        remaining.put(l, left - 1);
+        matched++;
+      } else {
+        added++;
+      }
+    }
+    return new long[] {added, oldLines.size() - matched};
+  }
+
+  private static List<String> lines(String text) {
+    List<String> out = new ArrayList<>();
+    if (text == null || text.isEmpty()) {
+      return out;
+    }
+    for (String l : text.split("\n", -1)) {
+      out.add(l);
+    }
+    if (text.endsWith("\n")) {
+      out.remove(out.size() - 1);
+    }
+    return out;
+  }
+
+  /** Lines of a Read result in {@code cat -n} form, or null when there are none. */
+  static Long numberedLines(String text) {
+    long n = 0;
+    for (String line : text.split("\n")) {
+      if (NUMBERED_LINE.matcher(line).matches()) {
+        n++;
+      }
+    }
+    return n == 0 ? null : n;
+  }
+
+  /** A token that looks like a path: no whitespace, and a slash or a file extension. */
+  static boolean looksLikePath(String token) {
+    if (token.isEmpty() || token.length() > 4096 || token.startsWith("-")) {
+      return false;
+    }
+    if (token.chars().anyMatch(Character::isWhitespace)) {
+      return false;
+    }
+    if (token.chars().anyMatch(c -> "<>\"'`|()*".indexOf(c) >= 0)) {
+      return false;
+    }
+    if (token.matches("[/.]+") || ",;:!?.".indexOf(token.charAt(token.length() - 1)) >= 0) {
+      return false;
+    }
+    return token.contains("/") || EXTENSION.matcher(token).matches();
+  }
+
+  private static List<JsonNode> editsOf(JsonNode input) {
+    List<JsonNode> out = new ArrayList<>();
+    JsonNode edits = input == null ? null : input.get("edits");
+    if (edits != null && edits.isArray()) {
+      edits.forEach(out::add);
+    }
+    return out;
+  }
+
+  private static String text(JsonNode in, String field) {
+    if (in == null) {
+      return null;
+    }
+    JsonNode v = in.get(field);
+    return v != null && v.isTextual() ? v.asText() : null;
+  }
+}

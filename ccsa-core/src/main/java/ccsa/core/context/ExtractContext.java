@@ -1,5 +1,6 @@
 package ccsa.core.context;
 
+import ccsa.core.pattern.PatternSet;
 import java.time.Clock;
 import java.util.Objects;
 

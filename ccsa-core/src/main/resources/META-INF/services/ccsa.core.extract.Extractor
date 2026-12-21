@@ -4,3 +4,6 @@ ccsa.core.extract.ToolCallExtractor
 ccsa.core.extract.BashExtractor
 ccsa.core.extract.ErrorEventExtractor
 ccsa.core.extract.PromptExtractor
+ccsa.core.extract.FileEventExtractor
+ccsa.core.extract.ModifiedFilesExtractor
+ccsa.core.extract.FileReadExtractor

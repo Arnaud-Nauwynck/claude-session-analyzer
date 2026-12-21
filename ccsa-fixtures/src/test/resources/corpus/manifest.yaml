@@ -198,3 +198,8 @@ fixtures:
     cc_versions: [2.1.354]
     entries: 9
     features: [api_error, interrupt]
+  - name: syn-failed-edit
+    source: synthetic
+    cc_versions: [2.1.354]
+    entries: 5
+    features: [edit_tools]
