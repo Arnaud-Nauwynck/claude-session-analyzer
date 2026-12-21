@@ -31,6 +31,12 @@
     </dependency>
 
     <dependency>
+      <groupId>net.jqwik</groupId>
+      <artifactId>jqwik</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+    <dependency>
       <groupId>ccsa</groupId>
       <artifactId>ccsa-fixtures</artifactId>
       <type>test-jar</type>

@@ -1,0 +1,195 @@
+# Redacted session corpus manifest (ccsa-fixtures).
+# Read by CorpusTest. One "  - name:" entry per fixture directory under corpus/.
+# source: real (redacted ~/.claude sessions), synthetic (hand-written edge cases), secondary.
+# features are computed from the files; forked is declared for the synthetic fixture.
+fixtures:
+  - name: real-01-4c4314bf
+    source: real
+    cc_versions: [2.1.334]
+    entries: 769
+    features: [bash_side_effects, compaction, read_tools, thinking]
+  - name: real-02-ff260299
+    source: real
+    cc_versions: [2.1.335]
+    entries: 973
+    features: [bash_side_effects, compaction, edit_tools, read_tools, thinking]
+  - name: real-03-097a7ee0
+    source: real
+    cc_versions: [2.1.332]
+    entries: 1264
+    features: [bash_side_effects, edit_tools, exit_plan_mode, interrupt, read_tools, thinking]
+  - name: real-04-75a53cc2
+    source: real
+    cc_versions: [2.1.346]
+    entries: 145
+    features: [bash_side_effects, mcp, thinking]
+  - name: real-05-1811d9f4
+    source: real
+    cc_versions: [2.1.330]
+    entries: 182
+    features: [bash_side_effects, mcp, read_tools, thinking]
+  - name: real-06-db555c06
+    source: real
+    cc_versions: [2.1.330]
+    entries: 135
+    features: [edit_tools, mcp, read_tools, thinking]
+  - name: real-07-1159a48f
+    source: real
+    cc_versions: [2.1.330]
+    entries: 644
+    features: [bash_side_effects, read_tools, subagents, thinking]
+  - name: real-08-e7af2054
+    source: real
+    cc_versions: [2.1.331]
+    entries: 378
+    features: [bash_side_effects, edit_tools, subagents, thinking]
+  - name: real-09-0c74e5b9
+    source: real
+    cc_versions: [2.1.333]
+    entries: 702
+    features: [bash_side_effects, edit_tools, read_tools, subagents, thinking]
+  - name: real-10-5aeda25e
+    source: real
+    cc_versions: [2.1.354]
+    entries: 34
+    features: [interrupt]
+  - name: real-11-6ebeb90b
+    source: real
+    cc_versions: [2.1.354]
+    entries: 34
+    features: [interrupt]
+  - name: real-12-e0bfaa5e
+    source: real
+    cc_versions: [2.1.354]
+    entries: 34
+    features: [interrupt]
+  - name: real-13-7d17b318
+    source: real
+    cc_versions: [2.1.337]
+    entries: 63
+    features: [edit_tools]
+  - name: real-14-eecfb78c
+    source: real
+    cc_versions: [2.1.337]
+    entries: 63
+    features: [edit_tools, thinking]
+  - name: real-15-47032206
+    source: real
+    cc_versions: [2.1.332]
+    entries: 134
+    features: [bash_side_effects, edit_tools, read_tools, thinking]
+  - name: real-16-30b2c152
+    source: real
+    cc_versions: [2.1.341]
+    entries: 187
+    features: [bash_side_effects, edit_tools, thinking]
+  - name: real-17-6339a5c4
+    source: real
+    cc_versions: [2.1.354]
+    entries: 97
+    features: [bash_side_effects, read_tools, thinking]
+  - name: real-18-028d6f82
+    source: real
+    cc_versions: [2.1.337]
+    entries: 86
+    features: [bash_side_effects, read_tools, thinking]
+  - name: real-19-bc86e471
+    source: real
+    cc_versions: [2.1.354]
+    entries: 80
+    features: [bash_side_effects, thinking]
+  - name: real-20-1e726ffc
+    source: real
+    cc_versions: [2.1.351]
+    entries: 56
+    features: [thinking]
+  - name: real-21-d2620196
+    source: real
+    cc_versions: [2.1.353]
+    entries: 70
+    features: [bash_side_effects, thinking]
+  - name: real-22-0607d7ba
+    source: real
+    cc_versions: [2.1.336]
+    entries: 98
+    features: [bash_side_effects, thinking]
+  - name: real-23-54df50f9
+    source: real
+    cc_versions: [2.1.339]
+    entries: 100
+    features: [bash_side_effects, thinking]
+  - name: real-24-5a3d0ca1
+    source: real
+    cc_versions: [2.1.340]
+    entries: 112
+    features: [bash_side_effects, thinking]
+  - name: real-25-217b99b5
+    source: real
+    cc_versions: [2.1.347]
+    entries: 162
+    features: [bash_side_effects, thinking]
+  - name: real-26-1fa96c40
+    source: real
+    cc_versions: [2.1.337, 2.1.341, 2.1.345]
+    entries: 176
+    features: [bash_side_effects, read_tools, thinking]
+  - name: real-27-640661b6
+    source: real
+    cc_versions: [2.1.337]
+    entries: 56
+    features: [thinking]
+  - name: real-28-43e005ce
+    source: real
+    cc_versions: [2.1.337]
+    entries: 57
+    features: [bash_side_effects, thinking]
+  - name: real-29-adc50d72
+    source: real
+    cc_versions: [2.1.337]
+    entries: 61
+    features: [thinking]
+  - name: real-30-376f96c0
+    source: real
+    cc_versions: [2.1.335, 2.1.337]
+    entries: 64
+    features: []
+  - name: real-secondary
+    source: secondary
+    cc_versions: []
+    entries: 0
+    features: []
+  - name: syn-edge-cases
+    source: synthetic
+    cc_versions: [2.1.354]
+    entries: 7
+    features: [compaction, duplicate_usage, orphan_tool_result, summary_entry, unknown_entry_type, unknown_field]
+  - name: syn-forked
+    source: synthetic
+    cc_versions: [2.1.354]
+    entries: 7
+    features: [forked]
+  - name: syn-images-api-error
+    source: synthetic
+    cc_versions: [2.1.354]
+    entries: 4
+    features: [api_error, image]
+  - name: syn-resumed
+    source: synthetic
+    cc_versions: [2.1.354]
+    entries: 7
+    features: [resumed]
+  - name: syn-sidechain
+    source: synthetic
+    cc_versions: [2.1.354]
+    entries: 5
+    features: [subagents, plans, project_memory, sidechain, todos]
+  - name: syn-tools-extended
+    source: synthetic
+    cc_versions: [2.1.354]
+    entries: 17
+    features: [bash_side_effects, edit_tools, read_tools, todo_tools]
+  - name: syn-truncated
+    source: synthetic
+    cc_versions: [2.1.354]
+    entries: 2
+    features: [truncated_last_line]

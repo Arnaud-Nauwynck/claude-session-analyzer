@@ -1,6 +1,12 @@
-# ccsa fixture corpus
+# Redacted session corpus
 
-Redacted Claude Code sessions used by parser and extractor tests. Real captures are
-added by the corpus bead after running the `redact` tool. Layout mirrors `~/.claude`:
-`corpus/<fixture>/claude/projects/<encoded-cwd>/<sessionId>.jsonl`, plus
-`corpus/manifest.yaml` (fixture -> Claude Code version and covered features).
+Test corpus for every parser and extractor test. Layout: `<fixture>/claude/...` mirrors the
+`~/.claude` tree (`projects/<encoded-cwd>/<sessionId>.jsonl`, `projects/<enc>/<sessionId>/subagents/`,
+`plans/`, `file-history/`), so discovery code can point `CLAUDE_CONFIG_DIR` at one fixture.
+
+- `real-NN-*`: real Claude Code sessions, redacted with the `redact` tool (`ccsa.fixtures.redact.RedactMain`).
+  Home directory and the author's name replaced; secrets and e-mail addresses replaced by placeholders.
+- `syn-*`: hand-written synthetic fixtures for features the real sessions do not contain.
+- `real-secondary`: one redacted plan and one redacted file-history directory.
+
+`manifest.yaml` lists every fixture with its Claude Code versions and the features it covers.

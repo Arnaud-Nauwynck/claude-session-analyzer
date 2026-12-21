@@ -39,4 +39,13 @@ public sealed interface Entry
   default ObjectNode raw() {
     return header().raw();
   }
+
+  /**
+   * This entry as JSON, rebuilt from the typed model: the source object with every mapped field
+   * written from the model, and unmapped fields kept. Comparing it with the source line checks the
+   * typed mapping for loss or alteration.
+   */
+  default ObjectNode toJson() {
+    return EntryJson.toJson(this);
+  }
 }

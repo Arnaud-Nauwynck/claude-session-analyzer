@@ -20,6 +20,7 @@
     <module>ccsa-cli</module>
     <module>ccsa-hook</module>
     <module>ccsa-web</module>
+    <module>ccsa-bench</module>
   </modules>
 
   <properties>

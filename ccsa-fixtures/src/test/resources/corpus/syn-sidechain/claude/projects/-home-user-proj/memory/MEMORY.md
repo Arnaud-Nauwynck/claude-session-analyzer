@@ -1,0 +1,1 @@
+- [Synthetic note](note.md) - fixture memory file
