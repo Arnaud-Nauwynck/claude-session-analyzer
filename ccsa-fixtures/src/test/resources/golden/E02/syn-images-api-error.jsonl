@@ -1,0 +1,2 @@
+{"sessionId":"33333333-0000-4000-8000-000000000001","agentId":null,"messageId":"msg_err","entryUuid":"i-a1","model":"<synthetic>","index":0,"ts":"2026-01-01T10:02:00Z","inputTokens":0,"outputTokens":0,"cacheReadTokens":0,"cacheCreationTokens":0,"contextTokens":0}
+{"sessionId":"33333333-0000-4000-8000-000000000001","agentId":null,"messageId":"msg_i2","entryUuid":"i-a2","model":"claude-sonnet-5-6","index":1,"ts":"2026-01-01T10:04:00Z","inputTokens":10,"outputTokens":5,"cacheReadTokens":0,"cacheCreationTokens":0,"contextTokens":10}

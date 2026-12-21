@@ -1,0 +1,216 @@
+package ccsa.core.extract;
+
+import ccsa.core.context.ExtractContext;
+import ccsa.core.context.NormalizedPath;
+import ccsa.core.model.ToolResultBlock;
+import ccsa.core.session.Session;
+import ccsa.core.session.ToolCall;
+import ccsa.core.session.ToolCalls;
+import ccsa.core.shell.ParsedCommand;
+import ccsa.core.shell.ParsedCommand.Redirect;
+import ccsa.core.shell.ParsedCommand.Stage;
+import ccsa.core.shell.ParsedCommand.Statement;
+import ccsa.core.shell.ParsedCommand.Token;
+import ccsa.core.shell.ShellCommandParser;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/**
+ * E06: one {@link BashCallRow} per Bash tool call of the session, subagents included. Write targets
+ * are heuristic (see {@link BashCallRow}); the command is parsed with {@link ShellCommandParser}.
+ */
+public final class BashExtractor implements Extractor<BashCallRow> {
+
+  public static final String ID = "E06";
+
+  static final String TOOL = "Bash";
+
+  @Override
+  public String id() {
+    return ID;
+  }
+
+  @Override
+  public Class<BashCallRow> rowType() {
+    return BashCallRow.class;
+  }
+
+  @Override
+  public Stream<BashCallRow> extract(Session s, ExtractContext ctx) {
+    return ToolCalls.pair(s).stream()
+        .filter(c -> TOOL.equals(c.name()))
+        .map(c -> row(s, c, ctx));
+  }
+
+  private static BashCallRow row(Session s, ToolCall c, ExtractContext ctx) {
+    JsonNode in = c.input();
+    String command = text(in, "command");
+    ToolResultBlock r = c.result();
+    String resultText = r == null ? "" : ToolCallExtractor.payloadText(r.content());
+
+    ParsedCommand parsed = command == null ? null : ShellCommandParser.parse(command, s.cwd());
+    List<WriteTarget> targets = parsed == null ? List.of() : writeTargets(parsed);
+
+    Set<String> absolute = new LinkedHashSet<>();
+    Set<String> repoRelative = new LinkedHashSet<>();
+    for (WriteTarget t : targets) {
+      if (s.cwd() == null) {
+        continue;
+      }
+      NormalizedPath np = ctx.normalizePath(t.raw(), s.cwd(), t.cdBase(), s.cwd());
+      absolute.add(np.absolute());
+      if (np.repoRelative() != null) {
+        repoRelative.add(np.repoRelative());
+      }
+    }
+
+    return new BashCallRow(
+        c.toolUseId(),
+        s.id(),
+        c.agentId(),
+        c.entryUuid(),
+        c.timestamp(),
+        command,
+        text(in, "description"),
+        r != null && r.isError(),
+        c.status(),
+        resultText.getBytes(StandardCharsets.UTF_8).length,
+        c.latency() == null ? null : c.latency().toMillis(),
+        in != null && in.path("run_in_background").asBoolean(false),
+        List.copyOf(absolute),
+        List.copyOf(repoRelative),
+        parsed == null ? null : firstProgram(parsed));
+  }
+
+  /** A write target as written, with the cd base of its stage when known. */
+  record WriteTarget(String raw, String cdBase) {}
+
+  /**
+   * The write targets of a parsed command line, in order: for each stage, its redirections, then
+   * the destinations of {@code sed -i}, {@code tee}, {@code mv}, {@code cp} and {@code rm}. Nested
+   * {@code bash -c} scripts and subshells are included.
+   */
+  static List<WriteTarget> writeTargets(ParsedCommand parsed) {
+    List<WriteTarget> out = new ArrayList<>();
+    collect(parsed.statements(), out);
+    return out;
+  }
+
+  private static void collect(List<Statement> statements, List<WriteTarget> out) {
+    for (Statement st : statements) {
+      for (Stage stage : st.pipeline()) {
+        for (Redirect rd : stage.redirects()) {
+          if (isFileWrite(rd)) {
+            out.add(new WriteTarget(rd.target().text(), stage.cwd()));
+          }
+        }
+        for (String arg : commandTargets(stage)) {
+          out.add(new WriteTarget(arg, stage.cwd()));
+        }
+        if (stage.nested() != null) {
+          collect(stage.nested().statements(), out);
+        }
+        collect(stage.subshell(), out);
+      }
+    }
+  }
+
+  /** An output redirection to a real file: not an fd duplication, not /dev/null. */
+  static boolean isFileWrite(Redirect rd) {
+    if (rd.target() == null || rd.op() == null || rd.op().contains("<")) {
+      return false;
+    }
+    if (!rd.op().contains(">")) {
+      return false;
+    }
+    String t = rd.target().text();
+    return t != null
+        && !t.isEmpty()
+        && !t.matches("\\d+|-")
+        && !t.equals("/dev/null");
+  }
+
+  /** The destinations written by the command word of a stage, by command name. */
+  static List<String> commandTargets(Stage stage) {
+    List<Token> cmd = stage.command();
+    if (cmd.isEmpty()) {
+      return List.of();
+    }
+    List<Token> args = cmd.subList(1, cmd.size());
+    List<String> positional = new ArrayList<>();
+    List<String> options = new ArrayList<>();
+    for (Token t : args) {
+      String v = t.text();
+      if (v.startsWith("-") && !v.equals("-") && !t.quoted()) {
+        options.add(v);
+      } else {
+        positional.add(v);
+      }
+    }
+    return switch (program(cmd.get(0).text())) {
+      case "sed" -> sedTargets(options, positional);
+      case "tee", "rm" -> positional;
+      case "mv", "cp" -> positional.size() >= 2
+          ? List.of(positional.get(positional.size() - 1))
+          : List.of();
+      default -> List.of();
+    };
+  }
+
+  /** {@code sed -i}: the files after the script, which is skipped unless -e or -f was given. */
+  private static List<String> sedTargets(List<String> options, List<String> positional) {
+    boolean inPlace = false;
+    // The script is the first positional word, unless it is attached to -e or -f (as in -es/a/b/
+    // or --expression=...), in which case every positional word is a file.
+    boolean scriptAttached = false;
+    for (String o : options) {
+      if (o.startsWith("--in-place")) {
+        inPlace = true;
+      } else if (o.startsWith("--expression=") || o.startsWith("--file=")) {
+        scriptAttached = true;
+      } else if (!o.startsWith("--")) {
+        if (o.indexOf('i') > 0) {
+          inPlace = true;
+        }
+        if (o.length() > 2 && (o.indexOf('e') > 0 || o.indexOf('f') > 0)) {
+          scriptAttached = true;
+        }
+      }
+    }
+    if (!inPlace || positional.isEmpty()) {
+      return List.of();
+    }
+    return scriptAttached ? positional : positional.subList(1, positional.size());
+  }
+
+  /** The first word of the first stage, without its directory: {@code /usr/bin/git} is git. */
+  static String firstProgram(ParsedCommand parsed) {
+    if (parsed.statements().isEmpty()) {
+      return null;
+    }
+    List<Stage> pipeline = parsed.statements().get(0).pipeline();
+    if (pipeline.isEmpty() || pipeline.get(0).argv().isEmpty()) {
+      return null;
+    }
+    return program(pipeline.get(0).argv().get(0).text());
+  }
+
+  /** The program name: the part after the last slash. */
+  static String program(String word) {
+    int slash = word.lastIndexOf('/');
+    return slash < 0 ? word : word.substring(slash + 1);
+  }
+
+  private static String text(JsonNode in, String field) {
+    if (in == null) {
+      return null;
+    }
+    JsonNode v = in.get(field);
+    return v != null && v.isTextual() ? v.asText() : null;
+  }
+}

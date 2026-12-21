@@ -1,0 +1,2 @@
+{"sessionId":"77777777-0000-4000-8000-000000000001","agentId":null,"entryUuid":"s-u1","ts":"2026-01-01T10:01:00Z","text":"use a subagent","length":14,"hasAttachments":false,"isMeta":false,"isCommand":false,"isSystemReminder":false,"isCompactSummary":false}
+{"sessionId":"77777777-0000-4000-8000-000000000001","agentId":"a1b2c3d4e5f60718","entryUuid":"sc-u1","ts":"2026-01-01T10:02:00Z","text":"find files","length":10,"hasAttachments":false,"isMeta":false,"isCommand":false,"isSystemReminder":false,"isCompactSummary":false}

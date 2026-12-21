@@ -20,10 +20,10 @@ import java.util.Objects;
 public final class ToolCalls {
 
   /** Text Claude Code writes when the user interrupts a request. */
-  static final String INTERRUPTED_TEXT = "[Request interrupted by user";
+  public static final String INTERRUPTED_TEXT = "[Request interrupted by user";
 
   /** Text of a tool result when the user rejects the tool use. */
-  static final String REJECTED_TEXT = "The user doesn't want to proceed with this tool use";
+  public static final String REJECTED_TEXT = "The user doesn't want to proceed with this tool use";
 
   private ToolCalls() {}
 

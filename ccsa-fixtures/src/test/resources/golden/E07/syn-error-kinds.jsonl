@@ -1,0 +1,6 @@
+{"sessionId":"44444444-0000-4000-8000-000000000001","agentId":null,"entryUuid":"e-u2","toolUseId":"toolu_e1","ts":"2026-01-01T10:03:00Z","kind":"TOOL_ERROR","tool":"Bash","messageHead":"FAIL: 2 tests failed"}
+{"sessionId":"44444444-0000-4000-8000-000000000001","agentId":null,"entryUuid":"e-u3","toolUseId":"toolu_e2","ts":"2026-01-01T10:05:00Z","kind":"TOOL_REJECTED","tool":"Bash","messageHead":"The user doesn't want to proceed with this tool use. The tool use was rejected."}
+{"sessionId":"44444444-0000-4000-8000-000000000001","agentId":null,"entryUuid":"e-u4","toolUseId":null,"ts":"2026-01-01T10:06:00Z","kind":"USER_INTERRUPT","tool":null,"messageHead":"[Request interrupted by user]"}
+{"sessionId":"44444444-0000-4000-8000-000000000001","agentId":null,"entryUuid":"e-s1","toolUseId":null,"ts":"2026-01-01T10:08:00Z","kind":"API_ERROR","tool":null,"messageHead":"request failed before the tool result arrived"}
+{"sessionId":"44444444-0000-4000-8000-000000000001","agentId":null,"entryUuid":"e-a4","toolUseId":null,"ts":"2026-01-01T10:09:00Z","kind":"API_ERROR","tool":null,"messageHead":"API Error: 529 Overloaded"}
+{"sessionId":"44444444-0000-4000-8000-000000000001","agentId":null,"entryUuid":"e-a3","toolUseId":"toolu_e3","ts":"2026-01-01T10:07:00Z","kind":"ORPHAN_TOOL_USE","tool":"Read","messageHead":null}

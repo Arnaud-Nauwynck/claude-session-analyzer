@@ -355,7 +355,8 @@ public final class SessionAssembler {
     return memo;
   }
 
-  private static boolean isPrompt(Entry e) {
+  /** Whether an entry is a user prompt: a non-meta user entry that is not only tool results. */
+  public static boolean isPrompt(Entry e) {
     if (!(e instanceof UserEntry u) || e.raw().path("isMeta").asBoolean(false)) {
       return false;
     }

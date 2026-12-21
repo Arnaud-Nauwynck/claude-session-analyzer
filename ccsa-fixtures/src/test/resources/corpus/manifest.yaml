@@ -193,3 +193,8 @@ fixtures:
     cc_versions: [2.1.354]
     entries: 2
     features: [truncated_last_line]
+  - name: syn-error-kinds
+    source: synthetic
+    cc_versions: [2.1.354]
+    entries: 9
+    features: [api_error, interrupt]
