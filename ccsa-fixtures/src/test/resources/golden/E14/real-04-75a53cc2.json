@@ -1,0 +1,91 @@
+{
+  "sessionId" : "75a53cc2-8283-4b31-8de1-a5f474d5356f",
+  "project" : "-mnt-a-4t-homeData-user-user-downloadTools-llm-Venumadhavmule-LLMate-work",
+  "cwd" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/Venumadhavmule/LLMate.work",
+  "repoRoot" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/Venumadhavmule/LLMate.work",
+  "gitBranch" : "llm-models-router",
+  "gitBranches" : [ "llm-models-router" ],
+  "start" : "2026-12-14T19:41:44.642Z",
+  "end" : "2026-12-14T19:46:58.173Z",
+  "durationMs" : 313531,
+  "models" : [ "claude-haiku-5-5" ],
+  "turns" : 10,
+  "userPrompts" : 2,
+  "toolCalls" : 9,
+  "title" : "<command-name>/clear</command-name>",
+  "ccVersion" : "2.1.346",
+  "ccVersions" : [ "2.1.346" ],
+  "resumed" : false,
+  "parentSessionId" : null,
+  "subagentCount" : 0,
+  "tokens" : {
+    "input" : 20,
+    "output" : 3544,
+    "cacheRead" : 417585,
+    "cacheCreation" : 26155
+  },
+  "goal" : null,
+  "lastPrompts" : [ ],
+  "filesChanged" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "heuristicOnlyFilesHidden" : 0,
+  "commands" : {
+    "total" : 7,
+    "shown" : [ {
+      "command" : "bd ready --json",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "sleep 60; cat /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-Venumadhavmule-LLMate-work/b6b542ee-2a55-49e2-a06d-7b46543d796c/tasks/bf8a422tr.output; echo \"---\"; ps aux | grep -E 'dolt|bd ' | grep -v grep | head",
+      "count" : 1,
+      "failed" : true,
+      "agentId" : null
+    }, {
+      "command" : "ps aux | grep -E 'dolt|bd ' | grep -v grep | head; echo \"---\"; cat /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-Venumadhavmule-LLMate-work/b6b542ee-2a55-49e2-a06d-7b46543d796c/tasks/bf8a422tr.output",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "date; timeout 100 bash -c 'until [ -s /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-Venumadhavmule-LLMate-work/b6b542ee-2a55-49e2-a06d-7b46543d796c/tasks/bf8a422tr.output ]; do sleep 5; done'; echo \"exit=$?\"; date",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "timeout 40 bd doctor 2>&1 | head -40; echo \"exit=${PIPESTATUS[0]}\"",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "for p in $(pgrep -x bd); do echo \"pid=$p cwd=$(readlink /proc/$p/cwd) start=$(ps -o lstart= -p $p)\"; done; echo; ls -la /mnt/a_4t/homeData/user/user/downloadTools/llm/Venumadhavmule/LLMate.work/.beads/ 2>&1 | head -30",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "timeout 60 bd ready --json; echo \"exit=$?\"",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    } ]
+  },
+  "errors" : {
+    "total" : 2,
+    "shown" : [ {
+      "kind" : "TOOL_ERROR",
+      "tool" : "Bash",
+      "ts" : "2026-12-14T19:43:58.027Z",
+      "message" : "<tool_use_error>Blocked: sleep 60 followed by: cat /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-Venumadhavmule-LLMate-work/b6b542ee-2a55-49e2-a06d-7b46543d796c/tasks/bf8a422tr.outpu…",
+      "agentId" : null
+    }, {
+      "kind" : "TOOL_ERROR",
+      "tool" : "mcp__claude-code-remote__list_events",
+      "ts" : "2026-12-14T19:45:52.847Z",
+      "message" : "Could not read the cloud session: session_id is required",
+      "agentId" : null
+    } ]
+  },
+  "openItems" : [ ]
+}
+

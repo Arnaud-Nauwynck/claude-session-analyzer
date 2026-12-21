@@ -1,0 +1,82 @@
+{
+  "sessionId" : "bc86e471-e88b-4f6a-a261-f0a84d30cdd7",
+  "project" : "-mnt-nvme970-arn-clause-session-analyzer",
+  "cwd" : "/mnt/nvme970/arn/clause-session-analyzer",
+  "repoRoot" : "/mnt/nvme970/arn/clause-session-analyzer",
+  "gitBranch" : "main",
+  "gitBranches" : [ "main" ],
+  "start" : "2026-12-21T19:52:12.844Z",
+  "end" : "2026-12-21T19:52:22.802Z",
+  "durationMs" : 9958,
+  "models" : [ "claude-haiku-5-5" ],
+  "turns" : 5,
+  "userPrompts" : 1,
+  "toolCalls" : 4,
+  "title" : "<command-message>next-bead-small</command-message>",
+  "ccVersion" : "2.1.354",
+  "ccVersions" : [ "2.1.354" ],
+  "resumed" : false,
+  "parentSessionId" : null,
+  "subagentCount" : 0,
+  "tokens" : {
+    "input" : 10,
+    "output" : 1522,
+    "cacheRead" : 119774,
+    "cacheCreation" : 19127
+  },
+  "goal" : null,
+  "lastPrompts" : [ ],
+  "filesChanged" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "heuristicOnlyFilesHidden" : 0,
+  "commands" : {
+    "total" : 4,
+    "shown" : [ {
+      "command" : "ls -la && ls -la .beads 2>/dev/null; which bd bead; cat /home/user/.claude/projects/-mnt-nvme970-arn-clause-session-analyzer/memory/beads-tool-is-bead-rs.md 2>/dev/null",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "bead --help 2>&1 | head -50; echo ---; bead list --ready --help 2>&1 | head -30; echo ---; bead list --ready 2>&1 | head -80",
+      "count" : 1,
+      "failed" : true,
+      "agentId" : null
+    }, {
+      "command" : "bead list --ready",
+      "count" : 1,
+      "failed" : true,
+      "agentId" : null
+    }, {
+      "command" : "bd ready -l \"size=S\" -n 1 --json",
+      "count" : 1,
+      "failed" : true,
+      "agentId" : null
+    } ]
+  },
+  "errors" : {
+    "total" : 3,
+    "shown" : [ {
+      "kind" : "TOOL_ERROR",
+      "tool" : "Bash",
+      "ts" : "2026-12-21T19:52:16.904Z",
+      "message" : "This Bash command contains multiple operations. The following parts require approval: bead --help 2>&1, head -50; echo ---; bead list --ready --help 2>&1, head -30; echo ---; bead list --ready 2>&1",
+      "agentId" : null
+    }, {
+      "kind" : "TOOL_ERROR",
+      "tool" : "Bash",
+      "ts" : "2026-12-21T19:52:17.762Z",
+      "message" : "This command requires approval",
+      "agentId" : null
+    }, {
+      "kind" : "TOOL_ERROR",
+      "tool" : "Bash",
+      "ts" : "2026-12-21T19:52:19.281Z",
+      "message" : "This command requires approval",
+      "agentId" : null
+    } ]
+  },
+  "openItems" : [ "Unresolved: Bash error — This command requires approval" ]
+}
+

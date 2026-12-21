@@ -1,0 +1,44 @@
+{
+  "sessionId" : "376f96c0-fa83-4330-8b7f-350eb85ede3e",
+  "project" : "-mnt-a-4t-homeData-user-user-downloadTools-llm-qxoticai-qxotic-latest",
+  "cwd" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic.latest",
+  "repoRoot" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic.latest",
+  "gitBranch" : "jota-backend-isolated",
+  "gitBranches" : [ "jota-backend-isolated" ],
+  "start" : "2026-12-03T11:30:07.399Z",
+  "end" : "2026-12-05T13:06:13.946Z",
+  "durationMs" : 178566547,
+  "models" : [ "claude-sonnet-5-5" ],
+  "turns" : 1,
+  "userPrompts" : 2,
+  "toolCalls" : 0,
+  "title" : "<command-name>/clear</command-name>",
+  "ccVersion" : "2.1.337",
+  "ccVersions" : [ "2.1.335", "2.1.337" ],
+  "resumed" : false,
+  "parentSessionId" : null,
+  "subagentCount" : 0,
+  "tokens" : {
+    "input" : 2,
+    "output" : 564,
+    "cacheRead" : 18843,
+    "cacheCreation" : 18100
+  },
+  "goal" : "<pasted_content id=\"ae8c\"> /mnt/a_4t/homeData/user/user/downloadTools/llm/open-webui/open-webui$ pip install open-webui WARNING: pip is being invoked by an old script wrapper. This will fail in a future version of pip. Please see https://github.com/pypa/pip/issues/5599 for advice on fixing the under…",
+  "lastPrompts" : [ ],
+  "filesChanged" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "heuristicOnlyFilesHidden" : 0,
+  "commands" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "errors" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "openItems" : [ ]
+}
+

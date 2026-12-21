@@ -1,0 +1,7 @@
+{"pattern":"(unclassified)","group":null,"count":8}
+{"pattern":"agent-task","group":"agents","count":1}
+{"pattern":"edit-md","group":"edits","count":1}
+{"pattern":"git-diff","group":"vcs","count":3}
+{"pattern":"git-other","group":"vcs","count":7}
+{"pattern":"git-push","group":"vcs","count":3}
+{"pattern":"git-status","group":"vcs","count":2}

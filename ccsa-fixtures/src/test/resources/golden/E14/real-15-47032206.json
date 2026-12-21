@@ -1,0 +1,78 @@
+{
+  "sessionId" : "47032206-7177-4f0d-b948-9aa6e73d86f6",
+  "project" : "-mnt-a-4t-homeData-user-user-downloadTools-llm-qxoticai-qxotic",
+  "cwd" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic",
+  "repoRoot" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic",
+  "gitBranch" : "stablehlo-prototype",
+  "gitBranches" : [ "stablehlo-prototype" ],
+  "start" : "2026-11-30T18:01:51.162Z",
+  "end" : "2026-11-30T18:07:41.419Z",
+  "durationMs" : 350257,
+  "models" : [ "claude-opus-5-5" ],
+  "turns" : 10,
+  "userPrompts" : 3,
+  "toolCalls" : 8,
+  "title" : "<command-name>/clear</command-name>",
+  "ccVersion" : "2.1.332",
+  "ccVersions" : [ "2.1.332" ],
+  "resumed" : false,
+  "parentSessionId" : null,
+  "subagentCount" : 0,
+  "tokens" : {
+    "input" : 22,
+    "output" : 7002,
+    "cacheRead" : 523477,
+    "cacheCreation" : 39768
+  },
+  "goal" : "update _user/isolated-jvms/TODO-backend-jvm-isolation.md , to let only what remain, compared to the description in ./jota/jota-backend-isolated/README.md . Update the README.md if needed",
+  "lastPrompts" : [ "update _user/isolated-jvms/TODO-backend-jvm-isolation.md to explain the overall goal, and reference jota/jota-backend-isolated/README.md" ],
+  "filesChanged" : {
+    "total" : 1,
+    "shown" : [ {
+      "repoRelPath" : "_user/isolated-jvms/TODO-backend-jvm-isolation.md",
+      "absPath" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/_user/isolated-jvms/TODO-backend-jvm-isolation.md",
+      "op" : "UPDATE",
+      "editCount" : 2,
+      "failed" : false,
+      "linesAdded" : 48,
+      "linesRemoved" : 1,
+      "agentId" : null
+    } ]
+  },
+  "heuristicOnlyFilesHidden" : 0,
+  "commands" : {
+    "total" : 5,
+    "shown" : [ {
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic; cat _user/isolated-jvms/TODO-backend-jvm-isolation.md; echo ======; cat jota/jota-backend-isolated/README.md",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/jota/jota-backend-isolated; find src/main -name '*.java' | sed 's|src/main/java/com/qxotic/jota/runtime/isolated/||'; cat src/main/java/com/qxotic/jota/runtime/isolated/*/FrameType.java src/main/java/com/qxotic/jota/runtime/isolated/FrameType.java 2>/dev/null | grep -v '^\\s*//\\|^\\s*\\*'; grep -rn \"maxFrame\\|MAX_FRAME\\|256\" src/main/java/com/qxotic/jota/runtime/isolated/IsolationConfig.java | head; git status --short . ; ls ../../_user/isolated-jvms/",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "python3 - <<'EOF'\np='README.md'; s=open(p).read()\nold=\"Pure Java, no native code. The process and transport core uses nothing from jota; the `isolated` device (package `device`) depends on `jota-stablehlo`. Design and plan: `../../_user/isolated-jvms/TODO-backend-jvm-isolation.md`.\\n\"\nnew=\"\"\"Pure Java, no native code. The process and transport core uses nothing from jota; the `isolated` device (package `device`) depends on `jota-stablehlo`. Remaining work: `../../_user/isolated-jvms/TODO-backend-jvm-isolation.md`.\n\nWhy a separate process: HotSpot turns only a few native faults into Java errors, a SIGSEGV in a foreign function is fatal; native libraries (LLVM inside the IREE compiler and the XLA plugins) install their own signal handlers, so restoring the JVM's after each call narrows the window but does not make a crash recoverable; `abort()`, `exit()`, `std::terminate` or a GPU driver hang cannot be intercepted at all; GraalVM isolates and class loaders separate the heap, not the address space.\nIt is not a security sandbox: the child runs as the same user, with the same rights.\n\nTwo levels of use:\n- **service level** (coarse, cheap): the child loads what it needs from a path (model weights never cross the channel) and exposes a few methods (`load`, `generate`...); per call traffic is kilobytes, negligible against the work done;\n- **device level** (fine, transparent): the `isolated` jota device ships whole graphs and their tensors to a child running a real backend.\n\"\"\"\nassert old in s; s=s.replace(old,new)\nold=\"- The parent binds the socket in a private (`rwx------`) temp directory; the child connects and proves itself with a random token passed in its environment.\\n\"\nnew=\"\"\"- The parent binds the socket in a private (`rwx------`) temp directory; the child connects and proves itself with a random token passed in its environment (not on the command line, visible in `ps`). No port, no network exposure.\n- Frames are `int length | byte type | long callId | payload`, big-endian, length-checked (`maxFrameBytes`, default 256 MiB); types `HELLO`, `REQUEST`, `RESPONSE`, `ERROR`, `STREAM`, `CANCEL`, `GOODBYE`, `PING` / `PONG`. Payloads are opaque bytes, never Java serialization; a remote exception arrives as `IsolatedRemoteException` (remote class name, message, the child's stack trace as its cause), never as the remote class itself.\n- Each side writes frames from a single writer thread (a thread interrupted while writing would close the channel).\n\"\"\"\nassert old in s; s=s.replace(old,new)\nold=\"## Test\\n\"\nnew=\"\"\"## Costs and limits\n\n- A child start costs a JVM start (≈ 0.3–1 s with the parent's classpath); a model load usually dominates. `warmSpare` hides it after a crash.\n- A small frame round trip over the Unix socket is ≈ 10–30 µs: free per token, too much per tensor op, hence the device ships whole graphs only.\n- The child has its own heap; data loaded there from a file (a mapped model) lives only in the child.\n- Device: a multi-output graph returns its first output only (as every jota engine); a view of a resident buffer that is not the whole memory (offset, slice, strided) is fetched and uploaded again instead of sliced in the child; the child keeps every buffer until the parent's memory is collected, and the parent's GC does not see the child's memory pressure.\n- Streams have no back-pressure: a consumer slower than the producer buffers items in the parent.\n- Tested on Linux only; Windows (NTSTATUS exit codes decoded, temp dir instead of `/dev/shm`) and macOS (short socket path fallback) have not been run.\n\n## Test\n\"\"\"\nassert old in s; s=s.replace(old,new)\nopen(p,'w').write(s)\nEOF",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "grep -n \"STREAM\\|onItem\" src/main/java/com/qxotic/jota/runtime/isolated/IsolatedJvm.java | head -20",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "python3 - <<'EOF'\np='README.md'; s=open(p).read()\nold=\"- Streams have no back-pressure: a consumer slower than the producer buffers items in the parent.\\n\"\nnew=\"- Stream items are handed to `onItem` on the parent's reader thread: a slow consumer delays every other call's frames of that child (and the socket then throttles the child). Hand items off to another thread if the consumer can be slow.\\n\"\nassert old in s; open(p,'w').write(s.replace(old,new))\nEOF",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    } ]
+  },
+  "errors" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "openItems" : [ ]
+}
+

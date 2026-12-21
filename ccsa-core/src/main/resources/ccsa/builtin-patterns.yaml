@@ -1,0 +1,162 @@
+# Built-in pattern pack: the patterns every user gets out of the box. Read by
+# ccsa.core.pattern.PatternLibrary; a user file can disable the whole pack (builtinPack: false)
+# or override one pattern by giving it the same name. Expressions are quoted: they start with
+# characters YAML reads as syntax.
+version: 1
+matchMode: FIRST
+patterns:
+  # build: the most specific commands first (priority), the generic tool last
+  - name: maven-test
+    group: build
+    syntax: RULE
+    expression: "Bash(mvn*test*)"
+    priority: 30
+  - name: maven-build
+    group: build
+    syntax: RULE
+    expression: "Bash(mvn*)"
+    priority: 20
+  - name: gradle-test
+    group: build
+    syntax: RULE
+    expression: "Bash(*gradle*test*)"
+    priority: 30
+  - name: gradle-build
+    group: build
+    syntax: RULE
+    expression: "Bash(*gradle*)"
+    priority: 20
+  - name: npm-install
+    group: build
+    syntax: RULE
+    expression: "Bash(npm install:*)"
+    priority: 30
+  - name: npm-test
+    group: build
+    syntax: RULE
+    expression: "Bash(npm test:*)"
+    priority: 30
+  - name: npm-run
+    group: build
+    syntax: RULE
+    expression: "Bash(npm run:*)"
+    priority: 20
+  - name: docker-build
+    group: build
+    syntax: RULE
+    expression: "Bash(docker build:*)"
+    priority: 30
+  - name: docker-run
+    group: build
+    syntax: RULE
+    expression: "Bash(docker run:*)"
+    priority: 30
+  - name: docker-other
+    group: build
+    syntax: RULE
+    expression: "Bash(docker:*)"
+    priority: 0
+
+  # vcs
+  - name: git-commit
+    group: vcs
+    syntax: RULE
+    expression: "Bash(git commit:*)"
+    priority: 30
+  - name: git-push
+    group: vcs
+    syntax: RULE
+    expression: "Bash(git push:*)"
+    priority: 30
+  - name: git-status
+    group: vcs
+    syntax: RULE
+    expression: "Bash(git status:*)"
+    priority: 30
+  - name: git-diff
+    group: vcs
+    syntax: RULE
+    expression: "Bash(git diff:*)"
+    priority: 30
+  - name: git-log
+    group: vcs
+    syntax: RULE
+    expression: "Bash(git log:*)"
+    priority: 30
+  - name: git-other
+    group: vcs
+    syntax: RULE
+    expression: "Bash(git:*)"
+    priority: 0
+
+  # k8s
+  - name: kubectl-get
+    group: k8s
+    syntax: RULE
+    expression: "Bash(kubectl get:*)"
+    priority: 30
+  - name: kubectl-apply
+    group: k8s
+    syntax: RULE
+    expression: "Bash(kubectl apply:*)"
+    priority: 30
+  - name: kubectl-delete
+    group: k8s
+    syntax: RULE
+    expression: "Bash(kubectl delete:*)"
+    priority: 30
+  - name: kubectl-other
+    group: k8s
+    syntax: RULE
+    expression: "Bash(kubectl:*)"
+    priority: 0
+
+  # edits, by file language
+  - name: edit-java
+    group: edits
+    syntax: RULE
+    expression: "Edit|MultiEdit|Write(**/*.java)"
+    priority: 20
+  - name: edit-ts
+    group: edits
+    syntax: RULE
+    expression: "Edit|MultiEdit|Write(**/*.ts)"
+    priority: 20
+  - name: edit-tsx
+    group: edits
+    syntax: RULE
+    expression: "Edit|MultiEdit|Write(**/*.tsx)"
+    priority: 20
+  - name: edit-py
+    group: edits
+    syntax: RULE
+    expression: "Edit|MultiEdit|Write(**/*.py)"
+    priority: 20
+  - name: edit-md
+    group: edits
+    syntax: RULE
+    expression: "Edit|MultiEdit|Write(**/*.md)"
+    priority: 20
+
+  # search
+  - name: search-grep-glob
+    group: search
+    syntax: RULE
+    expression: "Grep|Glob(*)"
+    priority: 10
+
+  # agents, by subagent type
+  - name: agent-task
+    group: agents
+    syntax: GLOB
+    tool: "Agent|Task"
+    expression: "*"
+    field: subagent_type
+    priority: 10
+
+  # MCP servers: one generic pattern; a per-server pattern is a user pattern
+  - name: mcp-any
+    group: mcp
+    syntax: RULE
+    expression: "mcp__*(*)"
+    priority: 0

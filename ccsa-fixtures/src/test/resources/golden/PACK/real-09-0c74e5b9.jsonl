@@ -1,0 +1,4 @@
+{"pattern":"(unclassified)","group":null,"count":76}
+{"pattern":"edit-java","group":"edits","count":2}
+{"pattern":"edit-md","group":"edits","count":1}
+{"pattern":"git-diff","group":"vcs","count":5}

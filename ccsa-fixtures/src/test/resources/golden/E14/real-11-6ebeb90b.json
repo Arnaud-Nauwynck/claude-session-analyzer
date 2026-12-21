@@ -1,0 +1,50 @@
+{
+  "sessionId" : "6ebeb90b-e649-413e-bba1-01cfbc373b66",
+  "project" : "-mnt-nvme970-arn-clause-session-analyzer",
+  "cwd" : "/mnt/nvme970/arn/clause-session-analyzer",
+  "repoRoot" : "/mnt/nvme970/arn/clause-session-analyzer",
+  "gitBranch" : "main",
+  "gitBranches" : [ "main" ],
+  "start" : "2026-12-21T19:52:52.437Z",
+  "end" : "2026-12-21T19:52:53.998Z",
+  "durationMs" : 1561,
+  "models" : [ ],
+  "turns" : 0,
+  "userPrompts" : 2,
+  "toolCalls" : 0,
+  "title" : "<command-message>next-bead-small</command-message>",
+  "ccVersion" : "2.1.354",
+  "ccVersions" : [ "2.1.354" ],
+  "resumed" : false,
+  "parentSessionId" : null,
+  "subagentCount" : 0,
+  "tokens" : {
+    "input" : 0,
+    "output" : 0,
+    "cacheRead" : 0,
+    "cacheCreation" : 0
+  },
+  "goal" : "[Request interrupted by user]",
+  "lastPrompts" : [ ],
+  "filesChanged" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "heuristicOnlyFilesHidden" : 0,
+  "commands" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "errors" : {
+    "total" : 1,
+    "shown" : [ {
+      "kind" : "USER_INTERRUPT",
+      "tool" : null,
+      "ts" : "2026-12-21T19:52:53.998Z",
+      "message" : "[Request interrupted by user]",
+      "agentId" : null
+    } ]
+  },
+  "openItems" : [ ]
+}
+

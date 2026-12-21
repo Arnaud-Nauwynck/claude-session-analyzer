@@ -1,0 +1,3 @@
+{"pattern":"(unclassified)","group":null,"count":6}
+{"pattern":"git-other","group":"vcs","count":1}
+{"pattern":"maven-test","group":"build","count":2}

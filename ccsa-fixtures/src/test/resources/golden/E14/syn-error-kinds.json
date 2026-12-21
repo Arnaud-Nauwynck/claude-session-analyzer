@@ -1,0 +1,90 @@
+{
+  "sessionId" : "44444444-0000-4000-8000-000000000001",
+  "project" : "-home-user-proj",
+  "cwd" : "/home/user/proj",
+  "repoRoot" : "/home/user/proj",
+  "gitBranch" : "main",
+  "gitBranches" : [ "main" ],
+  "start" : "2026-01-01T10:01:00Z",
+  "end" : "2026-01-01T10:09:00Z",
+  "durationMs" : 480000,
+  "models" : [ "<synthetic>", "claude-sonnet-5-6" ],
+  "turns" : 4,
+  "userPrompts" : 2,
+  "toolCalls" : 3,
+  "title" : "run the tests and clean up",
+  "ccVersion" : "2.1.354",
+  "ccVersions" : [ "2.1.354" ],
+  "resumed" : false,
+  "parentSessionId" : null,
+  "subagentCount" : 0,
+  "tokens" : {
+    "input" : 36,
+    "output" : 15,
+    "cacheRead" : 0,
+    "cacheCreation" : 0
+  },
+  "goal" : "run the tests and clean up",
+  "lastPrompts" : [ "[Request interrupted by user]" ],
+  "filesChanged" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "heuristicOnlyFilesHidden" : 0,
+  "commands" : {
+    "total" : 2,
+    "shown" : [ {
+      "command" : "npm test",
+      "count" : 1,
+      "failed" : true,
+      "agentId" : null
+    }, {
+      "command" : "rm -rf dist",
+      "count" : 1,
+      "failed" : true,
+      "agentId" : null
+    } ]
+  },
+  "errors" : {
+    "total" : 6,
+    "shown" : [ {
+      "kind" : "TOOL_ERROR",
+      "tool" : "Bash",
+      "ts" : "2026-01-01T10:03:00Z",
+      "message" : "FAIL: 2 tests failed",
+      "agentId" : null
+    }, {
+      "kind" : "TOOL_REJECTED",
+      "tool" : "Bash",
+      "ts" : "2026-01-01T10:05:00Z",
+      "message" : "The user doesn't want to proceed with this tool use. The tool use was rejected.",
+      "agentId" : null
+    }, {
+      "kind" : "USER_INTERRUPT",
+      "tool" : null,
+      "ts" : "2026-01-01T10:06:00Z",
+      "message" : "[Request interrupted by user]",
+      "agentId" : null
+    }, {
+      "kind" : "API_ERROR",
+      "tool" : null,
+      "ts" : "2026-01-01T10:08:00Z",
+      "message" : "request failed before the tool result arrived",
+      "agentId" : null
+    }, {
+      "kind" : "API_ERROR",
+      "tool" : null,
+      "ts" : "2026-01-01T10:09:00Z",
+      "message" : "API Error: 529 Overloaded",
+      "agentId" : null
+    }, {
+      "kind" : "ORPHAN_TOOL_USE",
+      "tool" : "Read",
+      "ts" : "2026-01-01T10:07:00Z",
+      "message" : null,
+      "agentId" : null
+    } ]
+  },
+  "openItems" : [ "Unresolved: Read orphan — no error text" ]
+}
+

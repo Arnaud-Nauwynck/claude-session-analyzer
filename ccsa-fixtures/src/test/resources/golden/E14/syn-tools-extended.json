@@ -1,0 +1,67 @@
+{
+  "sessionId" : "55555555-0000-4000-8000-000000000001",
+  "project" : "-home-user-proj",
+  "cwd" : "/home/user/proj",
+  "repoRoot" : "/home/user/proj",
+  "gitBranch" : "main",
+  "gitBranches" : [ "main" ],
+  "start" : "2026-01-01T10:00:00Z",
+  "end" : "2026-01-01T10:08:00Z",
+  "durationMs" : 480000,
+  "models" : [ "claude-sonnet-5-6" ],
+  "turns" : 8,
+  "userPrompts" : 1,
+  "toolCalls" : 8,
+  "title" : "exercise tools",
+  "ccVersion" : "2.1.354",
+  "ccVersions" : [ "2.1.354" ],
+  "resumed" : false,
+  "parentSessionId" : null,
+  "subagentCount" : 0,
+  "tokens" : {
+    "input" : 80,
+    "output" : 40,
+    "cacheRead" : 0,
+    "cacheCreation" : 0
+  },
+  "goal" : "exercise tools",
+  "lastPrompts" : [ ],
+  "filesChanged" : {
+    "total" : 2,
+    "shown" : [ {
+      "repoRelPath" : "A.java",
+      "absPath" : "/home/user/proj/A.java",
+      "op" : "UPDATE",
+      "editCount" : 1,
+      "failed" : false,
+      "linesAdded" : 1,
+      "linesRemoved" : 1,
+      "agentId" : null
+    }, {
+      "repoRelPath" : "n.ipynb",
+      "absPath" : "/home/user/proj/n.ipynb",
+      "op" : "UPDATE",
+      "editCount" : 1,
+      "failed" : false,
+      "linesAdded" : 1,
+      "linesRemoved" : 0,
+      "agentId" : null
+    } ]
+  },
+  "heuristicOnlyFilesHidden" : 5,
+  "commands" : {
+    "total" : 1,
+    "shown" : [ {
+      "command" : "sed -i 's/a/b/' notes.txt && rm -f old.txt && mv x.txt y.txt && echo hi > out.txt",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    } ]
+  },
+  "errors" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "openItems" : [ ]
+}
+

@@ -1,0 +1,3 @@
+{"pattern":"(unclassified)","group":null,"count":8}
+{"pattern":"git-diff","group":"vcs","count":1}
+{"pattern":"git-log","group":"vcs","count":1}

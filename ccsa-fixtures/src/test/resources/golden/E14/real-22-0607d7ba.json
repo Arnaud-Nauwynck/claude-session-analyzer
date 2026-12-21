@@ -1,0 +1,74 @@
+{
+  "sessionId" : "0607d7ba-8324-4a26-9193-14630370f097",
+  "project" : "-mnt-a-4t-homeData-user-user-downloadTools-llm-qxoticai-qxotic",
+  "cwd" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic",
+  "repoRoot" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic",
+  "gitBranch" : "prototype-all",
+  "gitBranches" : [ "prototype-all" ],
+  "start" : "2026-12-05T08:03:13.904Z",
+  "end" : "2026-12-05T08:44:51.285Z",
+  "durationMs" : 2497381,
+  "models" : [ "claude-opus-5-5" ],
+  "turns" : 8,
+  "userPrompts" : 4,
+  "toolCalls" : 6,
+  "title" : "<command-name>/clear</command-name>",
+  "ccVersion" : "2.1.336",
+  "ccVersions" : [ "2.1.336" ],
+  "resumed" : false,
+  "parentSessionId" : null,
+  "subagentCount" : 0,
+  "tokens" : {
+    "input" : 18,
+    "output" : 2714,
+    "cacheRead" : 296442,
+    "cacheCreation" : 23531
+  },
+  "goal" : "<task-notification> <task-id>bn611z7u5</task-id> <tool-use-id>toolu_018dNS9QiXFLLEkj95EhPkKT</tool-use-id> <output-file>/tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-qxoticai-qxotic/e38886a5-35c9-43eb-aef8-213f80f6b190/tasks/bn611z7u5.output</output-file> <status>completed</status>…",
+  "lastPrompts" : [ "explain what is pp64 and tg16 in the benchmarks" ],
+  "filesChanged" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "heuristicOnlyFilesHidden" : 0,
+  "commands" : {
+    "total" : 6,
+    "shown" : [ {
+      "command" : "tail -40 /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-qxoticai-qxotic/e38886a5-35c9-43eb-aef8-213f80f6b190/tasks/bn611z7u5.output",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/_user/benchmarks/matrix && python3 -I aggregate.py results/v1-tier-m 2>&1 | tail -30; grep -il flag /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-qxoticai-qxotic/e38886a5-35c9-43eb-aef8-213f80f6b190/tasks/bn611z7u5.output >/dev/null && grep -i -B2 -A3 'flag' /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-qxoticai-qxotic/e38886a5-35c9-43eb-aef8-213f80f6b190/tasks/bn611z7u5.output | head -30",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "python3 -I aggregate.py results/v1-tier-m 2>&1 | grep -iE 'flag|fail|warn|gemma4' | grep -v '| pass |' | head -20",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "python3 -I aggregate.py results/v1-tier-m 2>&1 | grep -E '^\\[1\\]|^- \\[1\\]|\\[1\\]:' | head; python3 -I aggregate.py results/v1-tier-m 2>&1 | sed -n '1,20p'",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "grep -rnE 'pp64|tg16|\"pp\"|\"tg\"|settle' --include=*.py --include=*.sh --include=Makefile --include=*.md . 2>/dev/null | grep -v results/ | head -20",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    }, {
+      "command" : "sed -n 370,382p bench_matrix.py",
+      "count" : 1,
+      "failed" : false,
+      "agentId" : null
+    } ]
+  },
+  "errors" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "openItems" : [ ]
+}
+
