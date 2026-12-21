@@ -5,12 +5,13 @@ import java.util.concurrent.Callable;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 
-/** Root of the {@code ccsa} command line. Subcommands are added by later beads. */
+/** Root of the {@code ccsa} command line. */
 @Command(
     name = "ccsa",
     mixinStandardHelpOptions = true,
     version = "ccsa 0.1.0-SNAPSHOT",
-    description = "Claude Session Analyzer")
+    description = "Claude Session Analyzer",
+    subcommands = {DriftCommand.class})
 public final class Main implements Callable<Integer> {
 
   @Override

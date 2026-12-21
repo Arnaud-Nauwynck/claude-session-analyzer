@@ -15,6 +15,13 @@
   <name>ccsa-fixtures</name>
   <description>Redacted Claude Code session corpus and golden outputs, shipped as a test-jar.</description>
 
+  <dependencies>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+  </dependencies>
+
   <build>
     <plugins>
       <plugin>

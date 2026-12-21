@@ -1,0 +1,9 @@
+ccsa drift report
+files: 2  entries: 6  skipped lines: 0
+drift: found
+version 2.0.1
+  unknown-entry-type file-history-snapshot  count=1  first=projects/-work-demo/s1.jsonl:2
+  unknown-block-type server_tool_use  count=1  first=projects/-work-demo/s1.jsonl:3
+version 2.1.0
+  unknown-field assistant.message.extra  count=1  first=projects/-work-demo/s1.jsonl:5  example=number
+  unknown-field user.newField  count=1  first=projects/-work-demo/s1.jsonl:4  example=string(12)
