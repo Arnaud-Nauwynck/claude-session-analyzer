@@ -1,0 +1,10 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 8 of 10 calls (80.0%)
+sample (5 of 8):
+  1fa96c40-50cf-4b05-92a8-92ba86493a9a Bash OK toolu_01UpJpUrLcg2jzZ8eSCEuXCL {"command":"cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/_user/benchmarks && ls && cat TODO-benchmark-compares.md && echo ------- && cat DO…
+  1fa96c40-50cf-4b05-92a8-92ba86493a9a Bash OK toolu_018LfedcSWFChmL2KKa5FAX5 {"command":"wc -l TODO-benchmark-compares.md DONE-benchmark-compares.md && grep -n '^## \\|^### ' TODO-benchmark-compares.md"}
+  1fa96c40-50cf-4b05-92a8-92ba86493a9a Bash OK toolu_01CJCoLp5ALWWyDYvqJr68c8 {"command":"tail -60 DONE-benchmark-compares.md; git log --oneline -5 -- .; ls matrix; ps aux | grep -i -E 'matrix|jinfer-bench' | grep -v grep | head"}
+  1fa96c40-50cf-4b05-92a8-92ba86493a9a Bash OK toolu_01LAmXi9cVfgsx1ck2K1g4or {"command":"grep -n '§12\\|^## 12' -A40 TODO-benchmark-findings.md | head -90; uptime; git -C ../.. log --oneline -8 --format='%h %ad %s' --date=short"}
+  1fa96c40-50cf-4b05-92a8-92ba86493a9a Bash OK toolu_01UHVZDhnGET9o8LKLvuLnod {"command":"cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic && git diff --stat 740032d64 5ded0f1e4 -- jam jinfer/jinfer-kernels jinfer/jinfer-…

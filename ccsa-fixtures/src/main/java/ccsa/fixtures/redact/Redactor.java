@@ -161,11 +161,12 @@ public final class Redactor {
       Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
       while (fields.hasNext()) {
         Map.Entry<String, JsonNode> field = fields.next();
-        JsonNode value =
-            STRUCTURAL_FIELDS.contains(field.getKey())
-                ? field.getValue()
-                : redactNode(field.getValue());
-        out.set(field.getKey(), value);
+        String key = field.getKey();
+        // Keys can carry paths (e.g. trackedFileBackups, _user/ dirs), so they are redacted too.
+        boolean structural = STRUCTURAL_FIELDS.contains(key);
+        String outKey = structural ? key : redactText(key);
+        JsonNode value = structural ? field.getValue() : redactNode(field.getValue());
+        out.set(outKey, value);
       }
       return out;
     }

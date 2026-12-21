@@ -1,0 +1,6 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 1 of 2 calls (50.0%)
+sample (1 of 1):
+  eecfb78c-bbed-45e3-815d-7cf8e4dd8829 Bash OK toolu_01XMLXVAMcWgykFoPPXXfuQS {"command":"grep -n -B3 -A15 \"maven-compiler-plugin\" pom.xml; grep -n -A4 \"lombok\" pom.xml"}

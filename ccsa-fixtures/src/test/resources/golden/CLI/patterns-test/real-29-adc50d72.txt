@@ -1,0 +1,7 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 2 of 2 calls (100.0%)
+sample (2 of 2):
+  adc50d72-ee0a-46df-b15e-cef0a6fece5b Bash OK toolu_01XPDo4f18QXWnjaRahzat2R {"command":"git log --oneline --graph --all -8 && git show --stat --format=%h 0620e87 && git stash list"}
+  adc50d72-ee0a-46df-b15e-cef0a6fece5b Bash OK toolu_01P4S2kXJ1vUdoZ644zut37w {"command":"git merge --ff-only 0620e87 && git branch -f main 522311c && git log --oneline --graph --all -4 --decorate && git status --short | wc -l"}

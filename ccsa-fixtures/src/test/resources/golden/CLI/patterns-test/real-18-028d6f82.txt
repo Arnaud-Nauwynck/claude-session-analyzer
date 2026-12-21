@@ -1,0 +1,7 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 2 of 5 calls (40.0%)
+sample (2 of 2):
+  028d6f82-60a3-4a6e-a642-9acdb028ac6c Bash OK toolu_01VSDYJEuw3Je5XVY2693sBs {"command":"grep -rn \"@[a-zA-Z.]*@\" src/main/resources | head"}
+  028d6f82-60a3-4a6e-a642-9acdb028ac6c Bash OK toolu_01XEaRVxfLraYPTu6wvsnhY6 {"command":"mvn -o compile 2>&1 | grep -E \"ERROR|WARN\" | head -8; git stash -q -- pom.xml && mvn -q -o compile 2>&1 | grep -c \"ERROR.*java\"; git stash pop -…

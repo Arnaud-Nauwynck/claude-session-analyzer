@@ -1,0 +1,7 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 2 of 3 calls (66.7%)
+sample (2 of 2):
+  7d17b318-b594-43dd-b0b7-e7e4cd38e922 Bash OK toolu_01EvUukubvVCgmKqU1px6iu6 {"command":"cd /mnt/a_4t/homeData/user/user/downloadTools/llm/Venumadhavmule/LLMate; grep -n -i -E \"test|mvn|properties|config\" README.md | head -50; cat .git…
+  7d17b318-b594-43dd-b0b7-e7e4cd38e922 Bash OK toolu_01948wRowsHkcdXcLTk2oKqr {"command":"cd /mnt/a_4t/homeData/user/user/downloadTools/llm/Venumadhavmule/LLMate; sed -n 520,538p README.md"}

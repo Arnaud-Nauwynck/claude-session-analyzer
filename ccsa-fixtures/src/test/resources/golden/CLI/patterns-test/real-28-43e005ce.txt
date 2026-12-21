@@ -1,0 +1,6 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 1 of 2 calls (50.0%)
+sample (1 of 1):
+  43e005ce-a7d3-4ae0-a9a3-713a4594879e Bash OK toolu_01MnXprBgeQHQTBTTDZborXv {"command":"cd /mnt/a_4t/homeData/user/user/downloadTools/llm/Venumadhavmule/LLMate; find . -name banner.txt -not -path './target/*'; cat src/main/resources/ban…

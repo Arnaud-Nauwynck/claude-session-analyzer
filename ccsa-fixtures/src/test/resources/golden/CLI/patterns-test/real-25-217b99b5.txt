@@ -1,0 +1,10 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 8 of 9 calls (88.9%)
+sample (5 of 8):
+  217b99b5-985e-409e-8b34-08a4c49c454f Bash OK toolu_01KRGwG7YoXZJMhdPTzv2EtT {"command":"f=$(git ls-files | grep -E 'LlmGatewayCallLoopTest.java'); echo $f; sed -n 95,135p $f"}
+  217b99b5-985e-409e-8b34-08a4c49c454f Bash OK toolu_014b17yoNua6ewZiE3rhrKmv {"command":"grep -rn \"timeout-penalty-ms\\|timeoutPenalty\\|recordLatency\\|streamTimeout\" src/main --include=*.java | head -30; git status --short | head"}
+  217b99b5-985e-409e-8b34-08a4c49c454f Bash OK toolu_01MMns9WeRVz6Wzz6JD5Vsn6 {"command":"sed -n 70,110p src/main/java/com/llmate/gateway/StreamCallLoop.java; sed -n 235,310p src/main/java/com/llmate/gateway/StreamCallLoop.java"}
+  217b99b5-985e-409e-8b34-08a4c49c454f Bash OK toolu_01GQj16nPzKLtD58rg3Uo72g {"command":"grep -rn \"failureKind\" src/main --include=*.java | head; sed -n 215,236p src/main/java/com/llmate/gateway/StreamCallLoop.java; git log --oneline -…
+  217b99b5-985e-409e-8b34-08a4c49c454f Bash OK toolu_011UDnddtDjfPGhXhUxMkRHi {"command":"mvn -q -o test -Dtest=LlmGatewayCallLoopTest 2>&1 | tail -30; grep -n \"void end\\|double latency\" -A14 src/main/java/com/llmate/routing/Deployment…

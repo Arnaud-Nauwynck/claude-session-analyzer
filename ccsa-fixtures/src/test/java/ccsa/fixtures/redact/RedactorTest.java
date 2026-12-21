@@ -129,6 +129,20 @@ class RedactorTest {
   }
 
   @Test
+  void pathsInObjectKeysAreRedacted() {
+    assertThat(
+            redactor()
+                .redactLine(
+                    "{\"type\":\"file-history-snapshot\",\"snapshot\":{\"trackedFileBackups\":"
+                        + "{\"/home/alice/proj/A.java\":{\"backupFileName\":\"x\"}}},"
+                        + "\"projects\":{\"-home-alice-proj\":1}}"))
+        .isEqualTo(
+            "{\"type\":\"file-history-snapshot\",\"snapshot\":{\"trackedFileBackups\":"
+                + "{\"/home/user/proj/A.java\":{\"backupFileName\":\"x\"}}},"
+                + "\"projects\":{\"-home-user-proj\":1}}");
+  }
+
+  @Test
   void secretInsideNestedContentIsRedacted() {
     assertThat(
             redactor()

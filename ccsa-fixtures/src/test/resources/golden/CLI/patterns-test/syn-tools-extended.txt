@@ -1,0 +1,6 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 1 of 8 calls (12.5%)
+sample (1 of 1):
+  55555555-0000-4000-8000-000000000001 Bash OK toolu_x8 {"command":"sed -i 's/a/b/' notes.txt && rm -f old.txt && mv x.txt y.txt && echo hi > out.txt"}

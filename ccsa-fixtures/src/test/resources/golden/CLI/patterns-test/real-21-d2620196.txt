@@ -1,0 +1,7 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 2 of 2 calls (100.0%)
+sample (2 of 2):
+  d2620196-94ff-46df-a78e-60015120f747 Bash OK toolu_017ZWLHxc4ZLYidFkY57ZA9g {"command":"lsblk -o NAME,KNAME,TYPE,SIZE,FSTYPE,FSVER,LABEL,UUID,PARTUUID,MOUNTPOINTS,MODEL,TRAN,ROTA -e 7 2>/dev/null; echo \"---BLKID---\"; sudo -n blkid 2>/…
+  d2620196-94ff-46df-a78e-60015120f747 Bash OK toolu_01V6VHBv9P9ExsMYLj8WeHTK {"command":"ls -A /mnt/nvme970 | head; echo \"count=$(ls -A /mnt/nvme970 | wc -l)\"; sudo -n tune2fs -l /dev/nvme0n1p1 2>/dev/null | grep -Ei 'volume name|last …

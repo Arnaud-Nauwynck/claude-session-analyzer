@@ -1,0 +1,5 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 0 of 0 calls (0.0%)
+sample (0 of 0):

@@ -1,0 +1,10 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 6 of 7 calls (85.7%)
+sample (5 of 6):
+  6339a5c4-2f78-4b60-8329-6530744083d9 Bash ERROR toolu_01WWDWjNac8gJmR5v9uQ9hDY {"command":"ls -la && (which bd bead; true) && bd ready -l \"size=S\" -n 1 --json 2>&1 | head -50","description":"Check repo layout and find ready small bead"}
+  6339a5c4-2f78-4b60-8329-6530744083d9 Bash OK toolu_01DFCEpkPtTdyGMJAEeAvbmh {"command":"ls -la && which bd bead","description":"List repo files and locate bead CLIs"}
+  6339a5c4-2f78-4b60-8329-6530744083d9 Bash ERROR toolu_01WmVczN1MsS3AopMYgm4eks {"command":"bead ready -l \"size=S\" -n 1 --json 2>&1 | head -60","description":"Read beads tool memory and list ready small beads"}
+  6339a5c4-2f78-4b60-8329-6530744083d9 Bash ERROR toolu_011MSxor4XbjRnLVcRRaVpkM {"command":"bead list --ready","description":"List ready beads"}
+  6339a5c4-2f78-4b60-8329-6530744083d9 Bash ERROR toolu_01SLQ1ouzAg8jc4RcYphyjt5 {"command":"bead --help","description":"Show bead CLI help"}

@@ -11,7 +11,12 @@ import picocli.CommandLine.Command;
     mixinStandardHelpOptions = true,
     version = "ccsa 0.1.0-SNAPSHOT",
     description = "Claude Session Analyzer",
-    subcommands = {DriftCommand.class})
+    subcommands = {
+      DriftCommand.class,
+      ExtractCommand.class,
+      DigestCommand.class,
+      PatternsCommand.class
+    })
 public final class Main implements Callable<Integer> {
 
   @Override

@@ -1,0 +1,9 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 4 of 4 calls (100.0%)
+sample (4 of 4):
+  bc86e471-e88b-4f6a-a261-f0a84d30cdd7 Bash OK toolu_01DkUXWzPrj4SfUWco2NPb1w {"command":"ls -la && ls -la .beads 2>/dev/null; which bd bead; cat /home/user/.claude/projects/-mnt-nvme970-arn-clause-session-analyzer/memory/beads-tool-is-be…
+  bc86e471-e88b-4f6a-a261-f0a84d30cdd7 Bash ERROR toolu_01KohPa7iWtM5anYa83onH3u {"command":"bead --help 2>&1 | head -50; echo ---; bead list --ready --help 2>&1 | head -30; echo ---; bead list --ready 2>&1 | head -80","description":"Show be…
+  bc86e471-e88b-4f6a-a261-f0a84d30cdd7 Bash ERROR toolu_01KaoSv3mVMwo43cvXYHchrL {"command":"bead list --ready","description":"List ready beads"}
+  bc86e471-e88b-4f6a-a261-f0a84d30cdd7 Bash ERROR toolu_01ATbo2hVfqqy39NZ6AnUPjg {"command":"bd ready -l \"size=S\" -n 1 --json","description":"Find highest-priority ready small bead"}

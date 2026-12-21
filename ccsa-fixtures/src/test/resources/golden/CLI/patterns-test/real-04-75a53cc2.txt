@@ -1,0 +1,10 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 7 of 9 calls (77.8%)
+sample (5 of 7):
+  75a53cc2-8283-4b31-8de1-a5f474d5356f Bash OK toolu_019cUAXApemytQ6PE4FiJTLs {"command":"bd ready --json","description":"List ready beads"}
+  75a53cc2-8283-4b31-8de1-a5f474d5356f Bash ERROR toolu_01GC3RfFiDytPwk7mQQTzGJT {"command":"sleep 60; cat /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-Venumadhavmule-LLMate-work/b6b542ee-2a55-49e2-a06d-7b46543d796c/tasks/…
+  75a53cc2-8283-4b31-8de1-a5f474d5356f Bash OK toolu_01F1Hf8v9vUtGY3md3eJMWJs {"command":"ps aux | grep -E 'dolt|bd ' | grep -v grep | head; echo \"---\"; cat /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-Venumadhavmule-…
+  75a53cc2-8283-4b31-8de1-a5f474d5356f Bash OK toolu_01PkAntV417TiqZyAeyB2ecF {"command":"date; timeout 100 bash -c 'until [ -s /tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-Venumadhavmule-LLMate-work/b6b542ee-2a55-49e2-…
+  75a53cc2-8283-4b31-8de1-a5f474d5356f Bash OK toolu_0182ASd3KxWaNuBQfXioWxPG {"command":"timeout 40 bd doctor 2>&1 | head -40; echo \"exit=${PIPESTATUS[0]}\"","description":"Run bd doctor with a 40s timeout"}

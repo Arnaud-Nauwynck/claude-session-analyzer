@@ -1,0 +1,8 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 3 of 8 calls (37.5%)
+sample (3 of 3):
+  db555c06-4cbd-4181-9b42-25e7f88466c9 Bash OK toolu_01JmFw1DPPsX4uR1nZopTamc {"command":"cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/jota/jota-memory; ls docs; wc -l docs/*; find src/main/java -name '*.java' | sed '…
+  db555c06-4cbd-4181-9b42-25e7f88466c9 Bash OK toolu_018BM6ZyiLfJuHTq6rzUBCYj {"command":"cd src/main/java/com/qxotic/jota/memory; cat package-info.java; grep -n \"jota.memory.checks\\|getProperty\" MemoryAccessChecks.java; grep -n \"stat…
+  db555c06-4cbd-4181-9b42-25e7f88466c9 Bash OK toolu_01GiX9vFb4cQQf88qKDWz2iY {"command":"sed -n 40,140p MemoryDomain.java; sed -n 85,140p MemoryOperations.java","description":"Read copy routing code"}
