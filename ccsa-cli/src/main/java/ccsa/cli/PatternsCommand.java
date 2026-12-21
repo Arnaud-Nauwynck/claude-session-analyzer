@@ -5,7 +5,11 @@ import ccsa.core.pattern.PatternCompiler;
 import ccsa.core.pattern.PatternDef;
 import ccsa.core.pattern.PatternError;
 import ccsa.core.pattern.PatternException;
+import ccsa.core.pattern.PatternFile;
+import ccsa.core.pattern.PatternFileException;
+import ccsa.core.pattern.PatternFileLoader;
 import ccsa.core.pattern.PatternId;
+import ccsa.core.pattern.PatternLibrary;
 import ccsa.core.pattern.PatternSet;
 import ccsa.core.pattern.Syntax;
 import ccsa.core.session.Session;
@@ -78,6 +82,13 @@ final class PatternsCommand implements Callable<Integer> {
         description = "Claude config directory (default: $CLAUDE_CONFIG_DIR, else ~/.claude)")
     Path configDir;
 
+    @Option(
+        names = "--patterns",
+        paramLabel = "FILE",
+        description =
+            "Pattern file (default: the nearest .ccsa/patterns.yaml above the current directory)")
+    Path patternsFile;
+
     @Override
     public Integer call() {
       Syntax parsed;
@@ -86,6 +97,10 @@ final class PatternsCommand implements Callable<Integer> {
       } catch (IllegalArgumentException e) {
         System.err.println("ccsa patterns test: --syntax must be rule, glob, regex or jsonpath");
         return 2;
+      }
+      int fileStatus = checkPatternFile();
+      if (fileStatus != 0) {
+        return fileStatus;
       }
       PatternSet set;
       try {
@@ -138,6 +153,46 @@ final class PatternsCommand implements Callable<Integer> {
         System.err.println("ccsa patterns test: " + e.getMessage());
         return 1;
       }
+    }
+
+    /**
+     * Reads the pattern file, given or discovered, and checks that its patterns compile. Prints
+     * every problem to stderr. Returns 0 when the file is fine or absent, 1 when it cannot be
+     * read, and 2 when it is invalid.
+     */
+    private int checkPatternFile() {
+      Path source;
+      if (patternsFile != null) {
+        source = patternsFile.toAbsolutePath();
+      } else {
+        source = PatternFileLoader.discover(Path.of("")).orElse(null);
+        if (source == null) {
+          return 0;
+        }
+      }
+      PatternFile file;
+      try {
+        file = PatternFileLoader.read(source);
+      } catch (IOException e) {
+        System.err.println("ccsa patterns test: cannot read " + source + ": " + e.getMessage());
+        return 1;
+      } catch (PatternFileException e) {
+        for (String err : e.errors()) {
+          System.err.println("ccsa patterns test: " + source + ": " + err);
+        }
+        return 2;
+      }
+      try {
+        PatternLibrary.compile(file);
+      } catch (PatternException e) {
+        for (PatternError err : e.errors()) {
+          String where = err.pattern() == null ? "" : " (" + err.pattern() + ")";
+          System.err.println(
+              "ccsa patterns test: " + source + where + ": " + err.message());
+        }
+        return 2;
+      }
+      return 0;
     }
 
     private List<SessionLocator.Located> targets(Path dir)
