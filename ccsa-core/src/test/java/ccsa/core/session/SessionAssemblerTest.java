@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class SessionAssemblerTest {
 
@@ -137,5 +138,40 @@ class SessionAssemblerTest {
     }
     assertThat(seen).hasSize(out.size());
     return out;
+  }
+
+  @Test
+  void resumedPredecessorIsFoundThroughTheResolverWhenItsFileIsAbsent(@TempDir Path dir)
+      throws IOException {
+    String predecessor = "33333333-0000-4000-8000-000000000001";
+    String resumed = "33333333-0000-4000-8000-000000000002";
+    // The resumed file names no foreign session: its first entry's parent is in the predecessor.
+    Path main = dir.resolve(resumed + ".jsonl");
+    Files.writeString(
+        main,
+        line("c-u1", "gone-1", resumed, "user", "2026-01-02T10:00:00.000Z")
+            + line("c-a1", "c-u1", resumed, "assistant", "2026-01-02T10:01:00.000Z"));
+    Path other = dir.resolve(predecessor + ".jsonl");
+    Files.writeString(
+        other, line("gone-1", null, predecessor, "user", "2026-01-01T10:00:00.000Z"));
+    List<SourceFile> files = List.of(SourceFile.read(main));
+
+    Session without = SessionAssembler.assemble(resumed, files);
+    assertThat(without.resumed()).isFalse();
+    assertThat(without.parentSessionId()).isNull();
+
+    PredecessorResolver resolver = PredecessorResolver.inMemory(List.of(SourceFile.read(other)));
+    Session with = SessionAssembler.assemble(resumed, files, resolver);
+    assertThat(with.resumed()).isTrue();
+    assertThat(with.parentSessionId()).isEqualTo(predecessor);
+    assertThat(uuids(with)).containsExactlyInAnyOrder("c-u1", "c-a1");
+  }
+
+  private static String line(String uuid, String parent, String sid, String type, String ts) {
+    return "{\"parentUuid\": " + (parent == null ? "null" : "\"" + parent + "\"")
+        + ", \"isSidechain\": false, \"userType\": \"external\", \"cwd\": \"/home/user/proj\","
+        + " \"sessionId\": \"" + sid + "\", \"version\": \"2.1.354\", \"gitBranch\": \"main\","
+        + " \"type\": \"" + type + "\", \"message\": {\"role\": \"" + type
+        + "\", \"content\": \"x\"}, \"uuid\": \"" + uuid + "\", \"timestamp\": \"" + ts + "\"}\n";
   }
 }

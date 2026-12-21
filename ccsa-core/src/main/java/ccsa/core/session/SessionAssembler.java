@@ -54,6 +54,17 @@ public final class SessionAssembler {
    * @throws IllegalArgumentException if there is no main file for {@code sessionId}
    */
   public static Session assemble(String sessionId, List<SourceFile> files) {
+    return assemble(sessionId, files, null);
+  }
+
+  /**
+   * As {@link #assemble(String, List)}, with a {@link PredecessorResolver} for resumed predecessors
+   * whose files are not given. When the main file names no foreign session, but an entry's {@code
+   * parentUuid} points to an entry that is not in the files, the resolver names the session that
+   * owns it; that session becomes the parent. A null resolver gives the two-argument behaviour.
+   */
+  public static Session assemble(
+      String sessionId, List<SourceFile> files, PredecessorResolver resolver) {
     List<SourceFile> sorted = new ArrayList<>(files);
     sorted.sort(Comparator.comparing(f -> f.path().toString()));
     SourceFile main = null;
@@ -102,6 +113,13 @@ public final class SessionAssembler {
         break;
       }
       break;
+    }
+    if (!resumed && resolver != null) {
+      String owner = predecessorOf(nodes, resolver);
+      if (owner != null && !owner.equals(sessionId)) {
+        resumed = true;
+        parentSessionId = owner;
+      }
     }
 
     Set<String> branches = new TreeSet<>();
@@ -370,6 +388,29 @@ public final class SessionAssembler {
       }
     }
     return false;
+  }
+
+  /**
+   * The session owning the first dangling parent reference: an entry whose {@code parentUuid} is
+   * not among the kept nodes, and that the resolver knows. Null when there is none.
+   */
+  private static String predecessorOf(List<Node> nodes, PredecessorResolver resolver) {
+    Set<String> present = new java.util.HashSet<>();
+    for (Node n : nodes) {
+      if (n.uuid != null) {
+        present.add(n.uuid);
+      }
+    }
+    for (Node n : nodes) {
+      String p = n.entry.parentUuid();
+      if (p != null && !present.contains(p)) {
+        String owner = resolver.sessionIdOf(p);
+        if (owner != null) {
+          return owner;
+        }
+      }
+    }
+    return null;
   }
 
   /** Depth-first tree order: roots and children by (timestamp, position); cycles last. */

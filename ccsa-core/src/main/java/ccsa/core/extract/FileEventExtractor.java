@@ -271,7 +271,9 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       if (raw.isEmpty() || !looksLikePath(raw)) {
         return;
       }
-      bashAdd(raw, stage.cwd(), Kind.SCANNED);
+      // Scanner output names real files, so it is not subject to the unexpanded-variable check.
+      add(raw, stage.cwd(), Kind.SCANNED, Source.BASH_HEURISTIC, Confidence.HEURISTIC, null,
+          null, null);
     }
 
     private void bashAll(List<String> paths, Stage stage, Kind kind) {
@@ -286,7 +288,15 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       }
     }
 
+    /**
+     * Adds a path taken from the command text. A target that still holds an unexpanded shell
+     * variable or command substitution ({@code $P/program/x.java}, {@code $F}, a backtick) cannot
+     * be resolved statically, so it is dropped rather than recorded as a path.
+     */
     private void bashAdd(String raw, String cdBase, Kind kind) {
+      if (isUnexpanded(raw)) {
+        return;
+      }
       add(raw, cdBase, kind, Source.BASH_HEURISTIC, Confidence.HEURISTIC, null, null, null);
     }
 
@@ -351,6 +361,11 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       }
       return out;
     }
+  }
+
+  /** True when a command-text path holds a shell variable reference or a backtick. */
+  static boolean isUnexpanded(String raw) {
+    return raw.indexOf('$') >= 0 || raw.indexOf('`') >= 0;
   }
 
   /** The non-option words of a command, quoted or not. */

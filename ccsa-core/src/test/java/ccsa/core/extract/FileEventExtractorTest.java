@@ -248,6 +248,19 @@ class FileEventExtractorTest {
     assertThat(rows.stream().filter(r -> r.kind() == Kind.SCANNED)).isEmpty();
   }
 
+  @Test
+  void bashTargetsWithUnexpandedVariablesAreDropped() throws IOException {
+    List<FileEventRow> rows =
+        events(
+            use("b6", "Bash",
+                "{\"command\":\"echo x > $P/program/StateCheckpoints.java && cat $F"
+                    + " && cat real.txt && cp real.txt `pwd`/copy.txt\"}"),
+            result("b6", json(""), false));
+    assertThat(rows).noneMatch(r -> r.absPath().contains("$") || r.absPath().contains("`"));
+    assertThat(find(rows, "real.txt", Kind.READ)).isNotNull();
+    assertThat(rows.stream().filter(r -> r.kind() == Kind.WRITTEN)).isEmpty();
+  }
+
   // ---- Ordering -----------------------------------------------------------------------------
 
   @Test

@@ -30,7 +30,7 @@
     "total" : 0,
     "shown" : [ ]
   },
-  "heuristicOnlyFilesHidden" : 10,
+  "heuristicOnlyFilesHidden" : 2,
   "commands" : {
     "total" : 81,
     "shown" : [ {

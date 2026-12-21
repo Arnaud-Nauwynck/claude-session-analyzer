@@ -57,7 +57,7 @@
       "agentId" : null
     } ]
   },
-  "heuristicOnlyFilesHidden" : 12,
+  "heuristicOnlyFilesHidden" : 0,
   "commands" : {
     "total" : 98,
     "shown" : [ {

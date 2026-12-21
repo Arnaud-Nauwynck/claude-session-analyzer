@@ -215,4 +215,59 @@ class PatternFileTest {
                 ResultFilter.ANY, 30, false, 1));
     assertThat(PatternLibrary.compile(f).names()).doesNotContain("git-commit");
   }
+
+  // ---- per-MCP-server patterns -------------------------------------------------------------
+
+  @Test
+  void mcpPatternPerSeenServerBeatsGenericMcpAny() {
+    PatternSet set =
+        PatternLibrary.compile(
+            PatternFile.empty(),
+            List.of("Bash", "mcp__jira__search", "mcp__jira__get", "mcp__github__create_issue"));
+    assertThat(set.names()).contains("mcp-jira", "mcp-github", "mcp-any");
+    assertThat(classify(set, call("mcp__jira__search", "{}"))).isEqualTo("mcp-jira");
+    assertThat(classify(set, call("mcp__github__create_issue", "{}"))).isEqualTo("mcp-github");
+  }
+
+  @Test
+  void unseenMcpServerFallsBackToGenericMcpAny() {
+    PatternSet set =
+        PatternLibrary.compile(PatternFile.empty(), List.of("mcp__jira__search"));
+    assertThat(set.names()).doesNotContain("mcp-other");
+    assertThat(classify(set, call("mcp__other__x", "{}"))).isEqualTo("mcp-any");
+  }
+
+  @Test
+  void serverNameWithUnderscoresIsKeptWhole() {
+    PatternSet set =
+        PatternLibrary.compile(
+            PatternFile.empty(), List.of("mcp__claude_ai_Claude_Docs__batch"));
+    assertThat(set.names()).contains("mcp-claude_ai_Claude_Docs");
+    assertThat(classify(set, call("mcp__claude_ai_Claude_Docs__batch", "{}")))
+        .isEqualTo("mcp-claude_ai_Claude_Docs");
+  }
+
+  @Test
+  void generatedNameTakenByTheFileIsSkipped() {
+    PatternFile f = userFile(true, PatternDef.of("mcp-jira", Syntax.RULE, "mcp__jira__*(*)"));
+    PatternSet set = PatternLibrary.compile(f, List.of("mcp__jira__search"));
+    assertThat(set.names().stream().filter("mcp-jira"::equals)).hasSize(1);
+  }
+
+  @Test
+  void compileWithoutSeenToolsAddsNoServerPatterns() {
+    assertThat(PatternLibrary.compile(PatternFile.empty(), List.of()).names())
+        .isEqualTo(PatternLibrary.compile(PatternFile.empty()).names());
+  }
+
+  @Test
+  void mcpServerPatternsIgnoreNonMcpAndMalformedNames() {
+    assertThat(
+            PatternLibrary.mcpServerPatterns(
+                    List.of("Bash", "mcp__", "mcp____x", "mcp__bad*name__x", "mcp__ok__y"),
+                    List.of())
+                .stream()
+                .map(PatternDef::name))
+        .containsExactly("mcp-ok");
+  }
 }

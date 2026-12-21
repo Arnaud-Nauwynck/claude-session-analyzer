@@ -1,19 +1,19 @@
 {
   "active_root": {
-    "path": "objects/695266a85a7be703035c2cc42ac59159d5bae70420b4ef65c238497f0c6b4fd1.jsonl",
-    "sha256": "695266a85a7be703035c2cc42ac59159d5bae70420b4ef65c238497f0c6b4fd1"
+    "path": "objects/f1b42ae7974292490ce7f05579c7f3ac5445756ff1d3363aa1ba363528da3639.jsonl",
+    "sha256": "f1b42ae7974292490ce7f05579c7f3ac5445756ff1d3363aa1ba363528da3639"
   },
   "added_paths": [
-    "objects/695266a85a7be703035c2cc42ac59159d5bae70420b4ef65c238497f0c6b4fd1.jsonl"
+    "objects/f1b42ae7974292490ce7f05579c7f3ac5445756ff1d3363aa1ba363528da3639.jsonl"
   ],
   "attempt_outcome_count": 0,
-  "created_at": "2026-12-21T22:24:49.273524422Z",
+  "created_at": "2026-12-21T22:38:27.174624602Z",
   "deleted_paths": [
-    "objects/cd8a3603250a67b4ce78b0cee688ea7fa0b1cfbe38511a3b8d0801bc1df81916.jsonl"
+    "objects/6801078f8678cc7ed0a5fe5031950c8e276e4747e16c0d6e871911a0a342bf95.jsonl"
   ],
-  "event_count": 400,
-  "generation_id": "gen-deb949098d23ef8e7a43696cba19e0db",
-  "issue_count": 99,
+  "event_count": 424,
+  "generation_id": "gen-a758cde4649e3a140a12a121605784c9",
+  "issue_count": 100,
   "mode": "monolithic",
   "receipt_count": 0,
   "redaction_record_count": 0,
@@ -22,7 +22,7 @@
     "forensic.jsonl"
   ],
   "schema_version": 1,
-  "snapshot_sequence": 400,
+  "snapshot_sequence": 424,
   "store_uuid": "0abb2b68-9591-4970-302b-af46bdd27b22",
-  "total_record_count": 499
+  "total_record_count": 524
 }
