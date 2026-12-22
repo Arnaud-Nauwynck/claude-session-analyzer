@@ -55,6 +55,13 @@ final class ExtractCommand implements Callable<Integer> {
   @Option(names = "--no-subagents", description = "Leave out the rows of subagents")
   boolean noSubagents;
 
+  @Option(
+      names = "--patterns",
+      paramLabel = "FILE",
+      description =
+          "Pattern file (default: the nearest .ccsa/patterns.yaml above the current directory)")
+  Path patternsFile;
+
   @Override
   public Integer call() {
     ExtractorRegistry registry = ExtractorRegistry.load();
@@ -81,7 +88,14 @@ final class ExtractCommand implements Callable<Integer> {
     try {
       SessionLocator.Located located = SessionLocator.find(dir, session);
       Session s = SessionLocator.load(located);
-      ExtractContext ctx = CliContext.forConfigDir(dir);
+      RunPatterns.Loaded patterns = RunPatterns.load("extract", patternsFile, s);
+      if (!patterns.ok()) {
+        return patterns.exitCode();
+      }
+      ExtractContext ctx =
+          CliContext.forConfigDir(dir)
+              .withPatterns(patterns.patterns())
+              .withFileRules(patterns.fileRules());
       RowSchema schema = RowSchema.of(extractor.rowType());
       List<? extends Record> rows = rows(extractor, s, ctx, !noSubagents);
       System.out.print(

@@ -37,6 +37,13 @@ final class DigestCommand implements Callable<Integer> {
       description = "Claude config directory (default: $CLAUDE_CONFIG_DIR, else ~/.claude)")
   Path configDir;
 
+  @Option(
+      names = "--patterns",
+      paramLabel = "FILE",
+      description =
+          "Pattern file (default: the nearest .ccsa/patterns.yaml above the current directory)")
+  Path patternsFile;
+
   @Override
   public Integer call() {
     DigestRenderer.Format f;
@@ -52,7 +59,17 @@ final class DigestCommand implements Callable<Integer> {
     try {
       SessionLocator.Located located = SessionLocator.find(dir, session);
       Session s = SessionLocator.load(located);
-      String text = DigestRenderer.render(s, CliContext.forConfigDir(dir), f);
+      RunPatterns.Loaded patterns = RunPatterns.load("digest", patternsFile, s);
+      if (!patterns.ok()) {
+        return patterns.exitCode();
+      }
+      String text =
+          DigestRenderer.render(
+              s,
+              CliContext.forConfigDir(dir)
+                  .withPatterns(patterns.patterns())
+                  .withFileRules(patterns.fileRules()),
+              f);
       System.out.print(text);
       if (f == DigestRenderer.Format.JSON) {
         System.out.println();

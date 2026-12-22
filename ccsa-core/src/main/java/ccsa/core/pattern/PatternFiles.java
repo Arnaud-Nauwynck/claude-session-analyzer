@@ -17,7 +17,8 @@ import java.util.Set;
  * Reads and writes pattern files in YAML.
  *
  * <p>The file has {@code version}, optionally {@code matchMode} ({@code FIRST} or {@code ALL}),
- * {@code builtinPack} (default true) and {@code patterns}. Each pattern has {@code name},
+ * {@code builtinPack} (default true), {@code patterns} and {@code fileRules} (the user file-access
+ * rules of E18: a list, kept as written). Each pattern has {@code name},
  * {@code syntax} and {@code expression}, and optionally {@code group}, {@code tool} (default
  * {@code *}), {@code field}, {@code resultFilter} ({@code OK}, {@code ERROR} or {@code ANY}; default
  * {@code ANY}), {@code priority} (default 0), {@code enabled} (default true) and {@code version}
@@ -32,8 +33,9 @@ public final class PatternFiles {
   private static final String MATCH_MODE = "matchMode";
   private static final String BUILTIN_PACK = "builtinPack";
   private static final String PATTERNS = "patterns";
+  private static final String FILE_RULES = "fileRules";
   private static final Set<String> FILE_KEYS =
-      Set.of(FILE_VERSION, MATCH_MODE, BUILTIN_PACK, PATTERNS);
+      Set.of(FILE_VERSION, MATCH_MODE, BUILTIN_PACK, PATTERNS, FILE_RULES);
   private static final Set<String> PATTERN_KEYS =
       Set.of(
           "name",
@@ -113,10 +115,19 @@ public final class PatternFiles {
         }
       }
     }
+    List<JsonNode> fileRules = new ArrayList<>();
+    JsonNode fr = root.get(FILE_RULES);
+    if (fr != null && !fr.isNull()) {
+      if (!fr.isArray()) {
+        errors.add(FILE_RULES + ": must be a list");
+      } else {
+        fr.forEach(fileRules::add);
+      }
+    }
     if (!errors.isEmpty()) {
       throw new PatternFileException(errors);
     }
-    return new PatternFile(version, mode, builtin, List.copyOf(patterns));
+    return new PatternFile(version, mode, builtin, List.copyOf(patterns), fileRules);
   }
 
   private static PatternDef pattern(JsonNode n, String where, List<String> errors) {
@@ -288,6 +299,10 @@ public final class PatternFiles {
       p.put("priority", d.priority());
       p.put("enabled", d.enabled());
       p.put("version", d.version());
+    }
+    if (!file.fileRules().isEmpty()) {
+      ArrayNode rules = root.putArray(FILE_RULES);
+      file.fileRules().forEach(rules::add);
     }
     try {
       return YAML.writeValueAsString(root);

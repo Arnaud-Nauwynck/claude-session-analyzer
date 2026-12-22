@@ -42,7 +42,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
   private static final Pattern NUMBERED_LINE = Pattern.compile("^\\s*\\d+\\t.*");
   private static final Pattern GREP_CONTENT = Pattern.compile("^(.+?):(\\d+)[:-]");
   private static final Pattern GREP_COUNT = Pattern.compile("^(.+):(\\d+)$");
-  private static final Pattern GREP_PREFIX = Pattern.compile("^(.+?):\\d+[:-]");
+  static final Pattern GREP_PREFIX = Pattern.compile("^(.+?):\\d+[:-]");
   private static final Pattern EXTENSION = Pattern.compile(".*\\.[A-Za-z][A-Za-z0-9]{0,9}$");
 
   private static final Comparator<FileEventRow> ORDER =
@@ -71,7 +71,14 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       if (c.name() == null || c.input() == null || c.status() != ToolCall.Status.OK) {
         continue;
       }
-      out.addAll(new CallEvents(s, c, ctx).collect());
+      CallEvents events = new CallEvents(s, c, ctx);
+      events.collect();
+      for (FileRule rule : ctx.fileRules()) {
+        if (rule.matches(c)) {
+          events.applyRule(rule);
+        }
+      }
+      out.addAll(events.rows());
     }
     out.sort(ORDER);
     return out.stream();
@@ -95,7 +102,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       this.partial = resultText.startsWith(ToolCallExtractor.PERSISTED_OUTPUT);
     }
 
-    List<FileEventRow> collect() {
+    void collect() {
       switch (c.name()) {
         case "Read", "NotebookRead" ->
             read(text(c.input(), c.name().equals("Read") ? "file_path" : "notebook_path"));
@@ -112,7 +119,70 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
         case "Bash" -> bash();
         default -> { }
       }
+    }
+
+    /** The events so far: built-in and user rules, one per path and kind. */
+    List<FileEventRow> rows() {
       return new ArrayList<>(events.values());
+    }
+
+    /**
+     * Adds the paths a user rule reads from this call: from the input, the output, or the
+     * positional arguments of the Bash command stages. Heuristic for Bash, exact otherwise.
+     */
+    void applyRule(FileRule rule) {
+      boolean bash = "Bash".equals(c.name());
+      Source source = bash ? Source.BASH_HEURISTIC : Source.TOOL;
+      Confidence confidence = bash ? Confidence.HEURISTIC : Confidence.EXACT;
+      switch (rule.from()) {
+        case INPUT -> {
+          for (String raw : FileRules.jsonPathValues(c.input(), rule.jsonPath())) {
+            ruleAdd(raw, null, rule, source, confidence);
+          }
+        }
+        case OUTPUT -> {
+          for (String raw : FileRules.outputPaths(resultText, rule.parser(), rule.regex())) {
+            ruleAdd(raw, null, rule, source, confidence);
+          }
+        }
+        case COMMAND_ARGS -> {
+          if (bash) {
+            String command = text(c.input(), "command");
+            if (command != null) {
+              commandArgs(ShellCommandParser.parse(command, s.cwd()).statements(), rule);
+            }
+          }
+        }
+      }
+    }
+
+    private void commandArgs(List<Statement> statements, FileRule rule) {
+      for (Statement st : statements) {
+        for (Stage stage : st.pipeline()) {
+          List<Token> cmd = stage.command();
+          if (!cmd.isEmpty()) {
+            List<String> args = new ArrayList<>();
+            for (Token t : cmd.subList(1, cmd.size())) {
+              args.add(t.text());
+            }
+            for (String p : positional(args)) {
+              // The same unexpanded-variable check as the built-in command rules.
+              if (!isUnexpanded(p)) {
+                ruleAdd(p, stage.cwd(), rule, Source.BASH_HEURISTIC, Confidence.HEURISTIC);
+              }
+            }
+          }
+          if (stage.nested() != null) {
+            commandArgs(stage.nested().statements(), rule);
+          }
+          commandArgs(stage.subshell(), rule);
+        }
+      }
+    }
+
+    private void ruleAdd(
+        String raw, String cdBase, FileRule rule, Source source, Confidence confidence) {
+      addPath(raw, cdBase, rule.kind(), source, confidence, null, null, null, rule);
     }
 
     private void read(String raw) {
@@ -310,10 +380,27 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
         Long lines,
         Long added,
         Long removed) {
+      addPath(raw, cdBase, kind, source, confidence, lines, added, removed, null);
+    }
+
+    /** As {@link #add}; a user rule's filters, when given, drop the paths they exclude. */
+    private void addPath(
+        String raw,
+        String cdBase,
+        Kind kind,
+        Source source,
+        Confidence confidence,
+        Long lines,
+        Long added,
+        Long removed,
+        FileRule rule) {
       if (raw == null || raw.isBlank() || raw.equals("/dev/null") || raw.equals("-")) {
         return;
       }
       NormalizedPath np = ctx.normalizePath(raw, s.cwd(), cdBase, s.cwd());
+      if (rule != null && !rule.keeps(np)) {
+        return;
+      }
       String key = kind + "|" + np.absolute();
       if (events.containsKey(key)) {
         return;

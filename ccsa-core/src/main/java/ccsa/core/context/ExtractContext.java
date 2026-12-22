@@ -1,7 +1,9 @@
 package ccsa.core.context;
 
+import ccsa.core.extract.FileRule;
 import ccsa.core.pattern.PatternSet;
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -13,13 +15,15 @@ import java.util.Objects;
  * @param patterns user-defined tool patterns; may be empty
  * @param clock fixed per run, so output never depends on wall-clock time
  * @param settings per-run switches
+ * @param fileRules user-defined file-access rules (E18); may be empty
  */
 public record ExtractContext(
     RepoRootResolver repoRoots,
     PathNormalizer paths,
     PatternSet patterns,
     Clock clock,
-    ExtractSettings settings) {
+    ExtractSettings settings,
+    List<FileRule> fileRules) {
 
   public ExtractContext {
     Objects.requireNonNull(repoRoots, "repoRoots");
@@ -27,6 +31,7 @@ public record ExtractContext(
     Objects.requireNonNull(patterns, "patterns");
     Objects.requireNonNull(clock, "clock");
     Objects.requireNonNull(settings, "settings");
+    fileRules = List.copyOf(fileRules);
   }
 
   /**
@@ -44,7 +49,18 @@ public record ExtractContext(
         new PathNormalizer(homeDir, claudeConfigDir),
         PatternSet.EMPTY,
         clock,
-        ExtractSettings.DEFAULTS);
+        ExtractSettings.DEFAULTS,
+        List.of());
+  }
+
+  /** The same context with the given user-defined patterns in place of the current ones. */
+  public ExtractContext withPatterns(PatternSet newPatterns) {
+    return new ExtractContext(repoRoots, paths, newPatterns, clock, settings, fileRules);
+  }
+
+  /** The same context with the given user-defined file-access rules in place of the current. */
+  public ExtractContext withFileRules(List<FileRule> newFileRules) {
+    return new ExtractContext(repoRoots, paths, patterns, clock, settings, newFileRules);
   }
 
   /**
