@@ -310,15 +310,7 @@ public final class CorpusGenerator {
     private void syntheticCall(OutputStream os, Output out) throws IOException {
       String n = "synthetic-" + out.toolCalls;
       String toolUseId = mapId("tool_use_id", "toolu_" + n);
-      String file =
-          cwd
-              + "/"
-              + any(DIRS)
-              + "/"
-              + any(STEMS)
-              + random.nextInt(40)
-              + "."
-              + any(EXTS);
+      String file = cwd + "/" + any(DIRS) + "/" + any(STEMS) + random.nextInt(40) + "." + any(EXTS);
       boolean error = random.nextInt(20) == 0;
 
       ObjectNode input = JSON.createObjectNode();

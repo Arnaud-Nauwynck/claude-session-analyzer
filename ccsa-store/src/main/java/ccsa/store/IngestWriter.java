@@ -216,6 +216,7 @@ public final class IngestWriter {
             counts.put(table, insertRows(c, table, rows.getOrDefault(table, List.of())));
           }
         }
+        insertToolCallSequence(c, sessionId);
         List<Map<String, Object>> toolCalls = rows.getOrDefault("tool_call", List.of());
         Map<String, Long> patternIds =
             patterns.definitions().isEmpty()
@@ -266,6 +267,31 @@ public final class IngestWriter {
         ps.setString(1, sessionId);
         ps.executeUpdate();
       }
+    }
+  }
+
+  /**
+   * Fills {@code tool_call_sequence} for the calls of one session, once its turns and calls are in.
+   * The rows of the replaced calls went with them (ON DELETE CASCADE).
+   */
+  private static void insertToolCallSequence(Connection c, String sessionId) throws SQLException {
+    String turnsOfCall =
+        " FROM assistant_turn a"
+            + " WHERE a.session_id = t.session_id AND a.message_id = t.assistant_message_id";
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "INSERT INTO tool_call_sequence (tool_call_id, seq, token_share, model)"
+                + " SELECT t.id,"
+                + " ROW_NUMBER() OVER (PARTITION BY t.agent_id ORDER BY t.ts, t.id),"
+                + " CAST((SELECT MAX(a.output_tokens)"
+                + turnsOfCall
+                + ") AS DOUBLE PRECISION)"
+                + " / COUNT(*) OVER (PARTITION BY t.assistant_message_id),"
+                + " (SELECT MAX(a.model)"
+                + turnsOfCall
+                + ") FROM tool_call t WHERE t.session_id = ?")) {
+      ps.setString(1, sessionId);
+      ps.executeUpdate();
     }
   }
 

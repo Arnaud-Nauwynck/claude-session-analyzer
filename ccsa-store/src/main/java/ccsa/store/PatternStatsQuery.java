@@ -54,7 +54,7 @@ public final class PatternStatsQuery {
           + "PARTITION BY x.pattern_id, x.session, x.agent_id ORDER BY x.seq"
           + " ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) <= 3 THEN 1 ELSE 0 END AS retry"
           + " FROM (SELECT m.pattern_id, p.name AS pattern, g.name AS pattern_group, t.tool,"
-          + " s.project, t.session_id AS session, t.agent_id, a.model,"
+          + " s.project, t.session_id AS session, t.agent_id, q.model,"
           + " CASE WHEN t.agent_id IS NULL THEN 'main' ELSE 'sub' END AS agent,"
           + " CAST(CAST(t.ts AS DATE) AS VARCHAR) AS d,"
           + " CAST(CAST(DATE_TRUNC(ISO_WEEK, t.ts) AS DATE) AS VARCHAR) AS w,"
@@ -64,10 +64,7 @@ public final class PatternStatsQuery {
           + " JOIN tool_call_sequence q ON q.tool_call_id = t.id"
           + " JOIN pattern p ON p.id = m.pattern_id"
           + " LEFT JOIN pattern_group g ON g.id = p.group_id"
-          + " JOIN session s ON s.session_id = t.session_id"
-          + " LEFT JOIN (SELECT session_id, message_id, MAX(model) AS model FROM assistant_turn"
-          + " GROUP BY session_id, message_id) a"
-          + " ON a.session_id = t.session_id AND a.message_id = t.assistant_message_id) x)";
+          + " JOIN session s ON s.session_id = t.session_id) x)";
 
   private PatternStatsQuery() {}
 

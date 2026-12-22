@@ -222,6 +222,21 @@ class PatternStoreTest {
   }
 
   @Test
+  void reingestReplacesTheToolCallSequenceOfTheSession() throws Exception {
+    String sql =
+        "SELECT t.tool_use_id, q.seq, q.token_share, q.model FROM tool_call_sequence q"
+            + " JOIN tool_call t ON t.id = q.tool_call_id ORDER BY 1";
+    try (Database db = Database.open(dir.resolve("sequence"))) {
+      IngestWriter writer = new IngestWriter(db);
+      for (int run = 0; run < 2; run++) {
+        writer.ingest(session(), ExtractorRegistry.load(), context(), List.of());
+
+        assertThat(rows(db, sql)).containsExactly("t1|1|5.0|claude-test", "t2|2|7.0|claude-test");
+      }
+    }
+  }
+
+  @Test
   void rebuildDeleteOrderClearsStatsBeforeTheProjectsTheyReference() throws Exception {
     try (Database db = Database.open(dir.resolve("rebuild"))) {
       PatternStore.seedBuiltins(db);

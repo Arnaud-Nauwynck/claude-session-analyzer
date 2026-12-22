@@ -70,6 +70,11 @@ class PatternApiTest {
           "INSERT INTO tool_call (tool_use_id, session_id, agent_id, tool, input, status, ts)"
               + " VALUES ('r', 's1', 'a1', 'Read', JSON '{\"file_path\":\"/x\"}', 'OK',"
               + " TIMESTAMP WITH TIME ZONE '2026-12-02 00:00:00Z')");
+      // The calls bypass ingest, which fills tool_call_sequence for the statistics.
+      st.execute(
+          "INSERT INTO tool_call_sequence (tool_call_id, seq) SELECT id,"
+              + " ROW_NUMBER() OVER (PARTITION BY session_id, agent_id ORDER BY ts, id)"
+              + " FROM tool_call");
     }
   }
 

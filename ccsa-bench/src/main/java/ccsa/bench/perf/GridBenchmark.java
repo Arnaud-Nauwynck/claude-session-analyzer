@@ -38,8 +38,7 @@ final class GridBenchmark {
    * Latency of one case, in milliseconds. A case that timed out reports the timeout as its latency
    * and -1 as its row count.
    */
-  record Result(
-      String name, double p50, double p95, double max, long lastRow, boolean timedOut) {}
+  record Result(String name, double p50, double p95, double max, long lastRow, boolean timedOut) {}
 
   private record Case(String name, String path, IntFunction<String> body) {}
 
@@ -87,8 +86,7 @@ final class GridBenchmark {
     cases.add(new Case("e03-first-page", e03, i -> body(i * 100, "", "", null)));
     cases.add(new Case("e03-sort-ts", e03, i -> body(i * 100, sort("ts", "desc"), "", null)));
     cases.add(
-        new Case(
-            "e03-sort-latency", e03, i -> body(i * 100, sort("latencyMs", "desc"), "", null)));
+        new Case("e03-sort-latency", e03, i -> body(i * 100, sort("latencyMs", "desc"), "", null)));
     // Filtered cases move by one row per iteration: they may match only a few hundred rows.
     cases.add(
         new Case(
@@ -218,8 +216,7 @@ final class GridBenchmark {
         c.name(), percentile(ms, 50), percentile(ms, 95), ms[ms.length - 1], lastRow, false);
   }
 
-  private record Launcher(
-      String java, String classpath, Path ccsaHome, Path configDir, Path log) {
+  private record Launcher(String java, String classpath, Path ccsaHome, Path configDir, Path log) {
 
     /** Starts a server on a free loopback port and waits until it is healthy. */
     Server start(HttpClient http) throws IOException, InterruptedException {

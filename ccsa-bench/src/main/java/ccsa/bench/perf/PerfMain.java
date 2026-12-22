@@ -44,8 +44,7 @@ public final class PerfMain {
     }
     boolean generateOnly = opts.containsKey("--generate-only");
     if (!opts.containsKey("--work")
-        || (!generateOnly
-            && !(opts.containsKey("--cli-cp") && opts.containsKey("--server-cp")))) {
+        || (!generateOnly && !(opts.containsKey("--cli-cp") && opts.containsKey("--server-cp")))) {
       System.err.println(USAGE);
       System.exit(2);
     }
@@ -72,11 +71,7 @@ public final class PerfMain {
     CorpusGenerator.Summary corpus = CorpusGenerator.generate(configDir, spec);
     System.out.printf(
         "corpus: %d bytes, %d tool calls, %d sessions, %d files (%.0f s)%n",
-        corpus.bytes(),
-        corpus.toolCalls(),
-        corpus.sessions(),
-        corpus.files(),
-        seconds(t0));
+        corpus.bytes(), corpus.toolCalls(), corpus.sessions(), corpus.files(), seconds(t0));
     if (generateOnly) {
       return 0;
     }
@@ -204,9 +199,7 @@ public final class PerfMain {
       b.append(
           String.format(
               "| %s | %.1f | %.1f |%n",
-              g.path("name").asText(),
-              g.path("p50Ms").asDouble(),
-              g.path("p95Ms").asDouble()));
+              g.path("name").asText(), g.path("p50Ms").asDouble(), g.path("p95Ms").asDouble()));
     }
     violations.forEach(v -> b.append("\n- exceeded: ").append(v));
     Files.writeString(

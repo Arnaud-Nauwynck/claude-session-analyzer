@@ -75,8 +75,7 @@ class CorpusGeneratorTest {
             + "\"grid\":[{\"name\":\"q\",\"p95Ms\":400}]}";
     String limits = "{\"ingestMaxSeconds\":180,\"dbMaxRatio\":0.1,\"gridP95MaxMs\":300";
 
-    assertThat(PerfMain.violations(json.readTree(results), json.readTree(limits + "}")))
-        .hasSize(2);
+    assertThat(PerfMain.violations(json.readTree(results), json.readTree(limits + "}"))).hasSize(2);
     assertThat(
             PerfMain.violations(
                 json.readTree(results),
