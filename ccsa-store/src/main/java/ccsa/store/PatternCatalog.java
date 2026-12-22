@@ -1,5 +1,6 @@
 package ccsa.store;
 
+import ccsa.core.pattern.MatchMode;
 import ccsa.core.pattern.PatternDef;
 import ccsa.core.pattern.PatternId;
 import ccsa.core.pattern.PatternSet;
@@ -76,6 +77,42 @@ public final class PatternCatalog {
    */
   public record Preview(
       int scanned, int toolCalls, int matches, double share, List<Sample> samples) {}
+
+  private static final String MATCH_MODE = "patterns.match-mode";
+
+  /** The match mode set through the API; empty when it was never changed. */
+  public static Optional<MatchMode> matchMode(Database db) {
+    try (Connection c = db.dataSource().getConnection()) {
+      return matchMode(c);
+    } catch (SQLException e) {
+      throw new IllegalStateException("cannot read the match mode", e);
+    }
+  }
+
+  static Optional<MatchMode> matchMode(Connection c) throws SQLException {
+    try (PreparedStatement ps =
+        c.prepareStatement("SELECT setting FROM app_setting WHERE name = ?")) {
+      ps.setString(1, MATCH_MODE);
+      try (ResultSet rs = ps.executeQuery()) {
+        return rs.next() ? Optional.of(MatchMode.valueOf(rs.getString(1))) : Optional.empty();
+      }
+    }
+  }
+
+  /** Stores the match mode, which then overrides the one of the pattern file. */
+  public static void setMatchMode(Database db, MatchMode mode) {
+    db.write(
+        () -> {
+          try (Connection c = db.dataSource().getConnection();
+              PreparedStatement ps =
+                  c.prepareStatement(
+                      "MERGE INTO app_setting (name, setting) KEY (name) VALUES (?, ?)")) {
+            ps.setString(1, MATCH_MODE);
+            ps.setString(2, mode.name());
+            return ps.executeUpdate();
+          }
+        });
+  }
 
   /** All patterns, by group then name. */
   public static List<Stored> list(Database db) {

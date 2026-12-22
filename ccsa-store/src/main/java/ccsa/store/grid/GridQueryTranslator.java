@@ -7,12 +7,15 @@ import ccsa.core.schema.RowSchema;
 import ccsa.store.grid.GridRequest.Filter;
 import ccsa.store.grid.GridRequest.SortItem;
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,7 +46,8 @@ import org.jooq.impl.DSL;
  *   <li>Text filters compare case-insensitively, with null read as the empty string. Number and
  *       date comparisons never match null, except for {@code blank} and {@code notBlank}. Dates
  *       compare by UTC day.
- *   <li>A multi filter with an empty value list matches nothing.
+ *   <li>A multi filter with an empty value list matches nothing. On a string array column it
+ *       matches the rows whose array holds any of the values; a null value matches empty arrays.
  *   <li>{@code groupBy} runs {@code GROUP BY} over the declared aggregations. The output has one
  *       column per group key, one per declared aggregation named {@code <colId>_<agg>} (lower
  *       case), and {@code count}. Sort keys must be group keys or those output names.
@@ -227,6 +231,9 @@ public final class GridQueryTranslator {
   public List<String> distinctValues(String colId, String q) {
     GridColumn c = column(colId);
     requireFilterable(c);
+    if (c.kind() == ColumnKind.STRING_ARRAY) {
+      return distinctElements(c, q);
+    }
     Field<String> value = c.field().cast(String.class);
     Condition where = value.isNotNull();
     if (q != null && !q.isEmpty()) {
@@ -240,6 +247,40 @@ public final class GridQueryTranslator {
         .orderBy(DSL.count().desc(), value.asc())
         .limit(DISTINCT_LIMIT)
         .fetch(value);
+  }
+
+  /** The distinct elements of an array column, most frequent first, then by value. */
+  private List<String> distinctElements(GridColumn c, String q) {
+    String needle = q == null ? "" : q.toLowerCase(Locale.ROOT);
+    Map<String, Long> counts = new HashMap<>();
+    // One row per distinct array, so the elements are counted here and not row by row.
+    var arrays = dsl.select(c.field(), DSL.count()).from(table).groupBy(c.field()).fetch();
+    for (org.jooq.Record r : arrays) {
+      long rows = ((Number) r.get(1)).longValue();
+      for (Object element : elements(r.get(0))) {
+        if (element != null && element.toString().toLowerCase(Locale.ROOT).contains(needle)) {
+          counts.merge(element.toString(), rows, Long::sum);
+        }
+      }
+    }
+    return counts.entrySet().stream()
+        .sorted(
+            Map.Entry.<String, Long>comparingByValue(Comparator.reverseOrder())
+                .thenComparing(Map.Entry.comparingByKey()))
+        .limit(DISTINCT_LIMIT)
+        .map(Map.Entry::getKey)
+        .toList();
+  }
+
+  private static Object[] elements(Object array) {
+    if (array instanceof java.sql.Array a) {
+      try {
+        return (Object[]) a.getArray();
+      } catch (SQLException e) {
+        throw new IllegalStateException("cannot read an array column", e);
+      }
+    }
+    return array instanceof Object[] values ? values : new Object[0];
   }
 
   /**
@@ -443,7 +484,7 @@ public final class GridQueryTranslator {
   }
 
   private void requireFilterable(GridColumn c) {
-    if (c.kind() == ColumnKind.JSON || c.kind() == ColumnKind.STRING_ARRAY) {
+    if (c.kind() == ColumnKind.JSON) {
       throw new BadGridRequestException("column cannot be filtered: " + c.colId());
     }
   }
@@ -566,6 +607,16 @@ public final class GridQueryTranslator {
       }
     }
     Field<Object> field = c.field();
+    if (c.kind() == ColumnKind.STRING_ARRAY) {
+      List<Condition> any = new ArrayList<>();
+      for (Object member : members) {
+        any.add(DSL.condition("ARRAY_CONTAINS({0}, {1})", field, DSL.val((String) member)));
+      }
+      if (withNull) {
+        any.add(DSL.condition("COALESCE(CARDINALITY({0}), 0) = 0", field));
+      }
+      return any.isEmpty() ? DSL.falseCondition() : DSL.or(any);
+    }
     Condition in = members.isEmpty() ? DSL.falseCondition() : field.in(members);
     return withNull ? in.or(field.isNull()) : in;
   }
@@ -585,7 +636,7 @@ public final class GridQueryTranslator {
       throw new BadGridRequestException("missing value on " + c.colId());
     }
     ColumnKind kind = c.kind();
-    if (isText(kind)) {
+    if (isText(kind) || kind == ColumnKind.STRING_ARRAY) {
       if (raw instanceof String s) {
         return s;
       }

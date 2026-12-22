@@ -25,6 +25,11 @@
       <artifactId>ccsa-store</artifactId>
     </dependency>
     <dependency>
+      <groupId>ccsa</groupId>
+      <artifactId>ccsa-cli</artifactId>
+      <!-- so that the one runnable jar also serves the command line (see Launcher) -->
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter</artifactId>
     </dependency>
@@ -57,11 +62,16 @@
   </dependencies>
 
   <build>
+    <!-- the distributable is target/ccsa.jar -->
+    <finalName>ccsa</finalName>
     <plugins>
       <plugin>
-        <!-- executable jar: java -jar target/ccsa-server-*.jar -->
+        <!-- executable jar: java -jar target/ccsa.jar -->
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <mainClass>ccsa.server.Launcher</mainClass>
+        </configuration>
         <executions>
           <execution>
             <goals>

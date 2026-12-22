@@ -1,0 +1,64 @@
+<div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+  <h2 class="h6 mb-0">Message context</h2>
+  <button
+    type="button"
+    class="btn-close"
+    aria-label="Close context"
+    (click)="closed.emit()"
+  ></button>
+</div>
+
+@if (context.error()) {
+  <div class="alert alert-warning" role="alert">The context could not be loaded.</div>
+} @else if (value(); as c) {
+  <p class="small text-body-secondary mb-2">{{ c.tool }} · {{ time(c.ts) }} · {{ c.status }}</p>
+  <div class="d-flex gap-3 mb-2">
+    <a class="timeline-link" [routerLink]="['/sessions', c.sessionId, 'timeline']">
+      Session timeline
+    </a>
+    @if (c.entryUuid) {
+      <button type="button" class="raw-entry btn btn-link p-0" (click)="raw.set(true)">
+        Raw entry
+      </button>
+    }
+  </div>
+
+  <h3 class="h6">User prompt</h3>
+  @if (c.prompt) {
+    <app-lazy-message-viewer kind="prompt" [content]="c.prompt" />
+  } @else {
+    <p class="text-body-secondary">No prompt.</p>
+  }
+  <h3 class="h6 mt-2">Assistant text</h3>
+  @if (c.assistantText) {
+    <app-lazy-message-viewer kind="assistant-text" [content]="c.assistantText" />
+  } @else {
+    <p class="text-body-secondary">No text in this turn.</p>
+  }
+  <h3 class="h6 mt-2">Tool input</h3>
+  <app-lazy-message-viewer
+    kind="tool-input"
+    contentFormat="json"
+    [content]="c.input ?? ''"
+    [filePath]="input().filePath"
+    [edits]="input().edits"
+  />
+  <h3 class="h6 mt-2">Result head</h3>
+  @if (c.resultHead) {
+    <app-lazy-message-viewer kind="tool-result" [content]="c.resultHead" />
+    @if (c.resultTruncated) {
+      <p class="small text-body-secondary">Only the first lines of the result are shown.</p>
+    }
+  } @else {
+    <p class="text-body-secondary">No result.</p>
+  }
+
+  @if (raw() && c.sessionId && c.entryUuid) {
+    <app-raw-entry-panel
+      [entry]="{ sessionId: c.sessionId, entryUuid: c.entryUuid }"
+      (closed)="raw.set(false)"
+    />
+  }
+} @else {
+  <p role="status">Loading…</p>
+}

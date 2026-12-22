@@ -9,7 +9,7 @@ AG Grid Community and AG Charts Community. Routes and their parameters are liste
 `mvn verify` in the repository root builds this module through `frontend-maven-plugin` (pinned Node
 and npm versions, `npm ci`, unit tests, `npm run build`). The production build is packaged under
 `static/` in this module's jar, and `ccsa-server` serves it from `classpath:/static/`, so
-`java -jar ccsa-server/target/ccsa-server-*.jar` serves the UI at http://127.0.0.1:7878/.
+`java -jar ccsa-server/target/ccsa.jar` serves the UI at http://127.0.0.1:7878/.
 
 Node-only commands (from this directory):
 
@@ -19,6 +19,35 @@ npm start          # ng serve on :4200, /api, /v3 and /actuator proxied to 127.0
 npm test           # Vitest unit tests (includes the WCAG AA contrast checks for both themes)
 npm run build      # production build into dist/ccsa-app/browser
 ```
+
+## Message viewer
+
+Screens show message bodies with `LazyMessageViewer` (`src/app/viewer/lazy-message-viewer.ts`),
+which loads the viewer and its libraries on first use. Import only types from the other files of
+`src/app/viewer/`, or those libraries end up in the main bundle. `npm run build` checks this
+(`scripts/check-bundle.mjs`, using the small app in `src/bundle-check/`).
+
+## Extract grid
+
+`ExtractGrid` (`src/app/grid/extract-grid.ts`, `<app-extract-grid>`) is the grid of every extract
+view. Columns come from `/extracts/{id}/schema`; paths below are relative to `/api/v1`:
+
+```html
+<app-extract-grid gridId="e03" endpoint="/extracts/E03/query" schemaUrl="/extracts/E03/schema" />
+<app-extract-grid
+  gridId="session-tools"
+  rowModel="clientSide"
+  [endpoint]="'/sessions/' + id() + '/extracts/E03'"
+  schemaUrl="/extracts/E03/schema"
+/>
+```
+
+Optional inputs: `filters` (fixed filters, in the grid request format), `groupBy` and `height`.
+Column state is kept in localStorage under `ccsa.grid.<gridId>`.
+
+`multi` columns (enum and boolean) use `MultiSelectFilter` (`multi-select-filter.ts`), the
+replacement for the Enterprise set filter: a searchable check list backed by
+`/extracts/{id}/values/{col}`, whose model is `{ "filterType": "multi", "values": [...] }`.
 
 ## Theme
 

@@ -1,5 +1,6 @@
 package ccsa.server.api;
 
+import ccsa.core.pattern.MatchMode;
 import ccsa.core.pattern.PatternCompiler;
 import ccsa.core.pattern.PatternDef;
 import ccsa.core.pattern.PatternFile;
@@ -104,6 +105,38 @@ public class PatternService {
     return PatternCatalog.list(db);
   }
 
+  /** The mode set through the API, or else the one of the pattern file. */
+  MatchMode matchMode() {
+    return PatternCatalog.matchMode(db).orElse(serverPatterns.patterns().mode());
+  }
+
+  /**
+   * Changes the global match mode and re-matches every enabled pattern.
+   *
+   * @return the id of the re-match job; null when the mode is already in force
+   */
+  Long setMatchMode(MatchMode mode) {
+    if (mode == null) {
+      throw new IllegalArgumentException("mode must be FIRST or ALL");
+    }
+    lock.lock();
+    try {
+      if (mode == matchMode()) {
+        return null;
+      }
+      PatternCatalog.setMatchMode(db, mode);
+      List<String> names =
+          list().stream()
+              .map(Stored::def)
+              .filter(PatternDef::enabled)
+              .map(PatternDef::name)
+              .toList();
+      return rematch(names, List.of()).id();
+    } finally {
+      lock.unlock();
+    }
+  }
+
   Stored get(long id) {
     return PatternCatalog.find(db, id)
         .orElseThrow(
@@ -165,7 +198,7 @@ public class PatternService {
             d.priority(),
             true,
             1);
-    return PatternCompiler.compile(List.of(def), serverPatterns.patterns().mode());
+    return PatternCompiler.compile(List.of(def), matchMode());
   }
 
   /** Every stored pattern as a YAML pattern file; the built-in ones are written out. */
@@ -173,7 +206,7 @@ public class PatternService {
     return PatternFiles.write(
         new PatternFile(
             PatternFile.CURRENT_VERSION,
-            serverPatterns.patterns().mode(),
+            matchMode(),
             false,
             list().stream().map(Stored::def).toList()));
   }
@@ -245,7 +278,7 @@ public class PatternService {
           try {
             PatternSet full =
                 PatternCompiler.compile(
-                    list().stream().map(Stored::def).toList(), serverPatterns.patterns().mode());
+                    list().stream().map(Stored::def).toList(), matchMode());
             long[] done = {0};
             long[] calls = {
               PatternCatalog.tools(db).stream().mapToLong(PatternCatalog.ToolCount::calls).sum()
@@ -285,7 +318,7 @@ public class PatternService {
       }
     }
     PatternCompiler.compile(
-        defs.stream().map(d -> enabled(d)).toList(), serverPatterns.patterns().mode());
+        defs.stream().map(d -> enabled(d)).toList(), matchMode());
   }
 
   private static PatternDef enabled(PatternDef d) {

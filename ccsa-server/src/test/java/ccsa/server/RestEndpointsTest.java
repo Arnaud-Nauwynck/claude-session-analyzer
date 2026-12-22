@@ -62,7 +62,14 @@ class RestEndpointsTest {
             + "\",\"sessionId\":\""
             + S2
             + "\",\"timestamp\":\"2026-12-20T11:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"hello\"}}\n";
-    Files.writeString(jsonl, line, StandardCharsets.UTF_8);
+    String reply =
+        "{\"type\":\"assistant\",\"uuid\":\"uuid-rest-reply\",\"parentUuid\":\""
+            + ENTRY_UUID
+            + "\",\"sessionId\":\""
+            + S2
+            + "\",\"timestamp\":\"2026-12-20T11:00:01Z\",\"message\":{\"id\":\"m1\","
+            + "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hi there\"}]}}\n";
+    Files.writeString(jsonl, line + reply, StandardCharsets.UTF_8);
 
     try (Connection c = db.dataSource().getConnection()) {
       exec(
@@ -149,7 +156,88 @@ class RestEndpointsTest {
           jsonl.toString(),
           S2,
           Files.size(jsonl));
+      exec(
+          c,
+          "UPDATE session SET git_branch = 'main', models = ARRAY['opus', 'haiku']"
+              + " WHERE session_id = ?",
+          S1);
+      exec(
+          c,
+          "UPDATE session SET git_branch = 'dev', models = ARRAY['opus'] WHERE session_id = ?",
+          S2);
+      // Two writes of one file, one delete of another and a read: two files changed.
+      String[][] events = {
+        {"/x/a", "WRITTEN"}, {"/x/a", "WRITTEN"}, {"/x/b", "DELETED"}, {"/x/c", "READ"}
+      };
+      for (String[] event : events) {
+        exec(
+            c,
+            "INSERT INTO file_event (session_id, abs_path, kind, source, confidence)"
+                + " VALUES (?, ?, ?, 'TOOL', 'EXACT')",
+            S1,
+            event[0],
+            event[1]);
+      }
+      exec(c, "INSERT INTO error_event (session_id, kind) VALUES (?, 'TOOL_ERROR')", S1);
     }
+  }
+
+  @Test
+  void sessionGridCountsChangedFilesAndErrorsAndSortsByThem() throws IOException {
+    JsonNode rows =
+        sessions("{\"sortModel\":[{\"colId\":\"filesChanged\",\"sort\":\"desc\"}]}").get("rows");
+    assertThat(rows.get(0).get("sessionId").asText()).isEqualTo(S1);
+    assertThat(rows.get(0).get("filesChanged").asLong()).isEqualTo(2);
+    assertThat(rows.get(0).get("errors").asLong()).isEqualTo(1);
+    assertThat(rows.get(1).get("filesChanged").asLong()).isZero();
+
+    JsonNode filtered =
+        sessions(
+            "{\"filterModel\":{\"errors\":{\"filterType\":\"number\",\"type\":\"greaterThan\","
+                + "\"filter\":0}}}");
+    assertThat(filtered.get("lastRow").asLong()).isEqualTo(1);
+
+    assertThat(rest.getForEntity("/api/v1/extracts/E01/schema", String.class).getBody())
+        .contains("filesChanged")
+        .contains("errors");
+    assertThat(
+            postJson("/api/v1/extracts/E01/export?format=csv", "{}")
+                .getBody()
+                .lines()
+                .findFirst()
+                .orElseThrow())
+        .contains("files")
+        .contains("errors");
+  }
+
+  @Test
+  void sessionGridTakesMultiFiltersOnProjectBranchAndModel() throws IOException {
+    assertThat(multi("models", "haiku").get("lastRow").asLong()).isEqualTo(1);
+    assertThat(multi("models", "opus").get("lastRow").asLong()).isEqualTo(2);
+    assertThat(multi("gitBranch", "dev").get("rows").get(0).get("sessionId").asText())
+        .isEqualTo(S2);
+    assertThat(multi("project", "-rest-proj").get("lastRow").asLong()).isEqualTo(2);
+
+    String models = rest.getForEntity("/api/v1/extracts/E01/values/models", String.class).getBody();
+    assertThat(JSON.readTree(models)).extracting(JsonNode::asText).containsExactly("opus", "haiku");
+    String searched =
+        rest.getForEntity("/api/v1/extracts/E01/values/models?q=HAI", String.class).getBody();
+    assertThat(JSON.readTree(searched)).extracting(JsonNode::asText).containsExactly("haiku");
+  }
+
+  private JsonNode multi(String column, String value) throws IOException {
+    return sessions(
+        "{\"filterModel\":{\""
+            + column
+            + "\":{\"filterType\":\"multi\",\"values\":[\""
+            + value
+            + "\"]}}}");
+  }
+
+  private JsonNode sessions(String request) throws IOException {
+    ResponseEntity<String> r = postJson("/api/v1/sessions/query", request);
+    assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+    return JSON.readTree(r.getBody());
   }
 
   @Test
@@ -196,6 +284,26 @@ class RestEndpointsTest {
                 .getBody());
     assertThat(second.get("items")).hasSize(2);
     assertThat(second.get("nextCursor").isNull()).isTrue();
+  }
+
+  @Test
+  void conversationTimelineHasAssistantTextAndNoSubagentRows() throws IOException {
+    JsonNode s1 =
+        JSON.readTree(
+            rest.getForEntity(
+                    "/api/v1/sessions/" + S1 + "/timeline?conversation=true", String.class)
+                .getBody());
+    // 2 prompts + 3 main-agent tool calls; S1 has no file, hence no assistant text
+    assertThat(s1.get("items")).hasSize(5);
+
+    JsonNode s2 =
+        JSON.readTree(
+            rest.getForEntity(
+                    "/api/v1/sessions/" + S2 + "/timeline?conversation=true", String.class)
+                .getBody());
+    assertThat(s2.get("items")).hasSize(1);
+    assertThat(s2.get("items").get(0).get("kind").asText()).isEqualTo("assistant_text");
+    assertThat(s2.get("items").get(0).get("text").asText()).isEqualTo("Hi there");
   }
 
   @Test

@@ -41,6 +41,7 @@ export class ThemeService {
   private apply(mode: ThemeMode): void {
     const root = this.document.documentElement;
     root.dataset['theme'] = mode;
+    root.dataset['bsTheme'] = mode; // Bootstrap's own dark mode, for its components
     root.style.colorScheme = mode;
     const palette = PALETTES[mode];
     root.style.setProperty('--ccsa-background', palette.background);

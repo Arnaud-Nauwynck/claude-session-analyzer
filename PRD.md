@@ -329,7 +329,7 @@ Indexing is incremental per file, keyed on byte offset. Results go to an embedde
 - MVStore engine with row-level locking. One writer thread does all ingest writes; API reads run concurrently.
 - Connection pool: HikariCP, 10 connections. Cache: `CACHE_SIZE` set to 256 MB by default (configurable).
 - Maintenance: `ccsa db compact` runs `SHUTDOWN COMPACT` offline; `ccsa db backup` runs `BACKUP TO '~/.ccsa/backup/ccsa-<date>.zip'`.
-- Large payloads stay out of the database. `tool_call.input` is stored as H2 `JSON`, but tool\_result bodies are not: only their size and an error head (512 chars) are kept, and the full body is re-read on demand from the JSONL or the archive by `SourcePos`. This keeps the database at an estimated 5–10% of the raw corpus size.
+- Large payloads stay out of the database. `tool_call.input` is stored as H2 `JSON`, but tool\_result bodies are not: only their size and an error head (512 chars) are kept, and the full body is re-read on demand from the JSONL or the archive by `SourcePos`. This keeps the database near 30% of the raw corpus size after compaction (measured 30.7% on a 100 MB corpus); the database size limit is 35% (bead-8ve, see docs/perf.md).
 
 **Ingest pipeline**
 

@@ -1,5 +1,14 @@
-import { Routes } from '@angular/router';
+import { Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 import { Screen } from './pages/screen';
+
+/** `sessions/:id` and `sessions/:id/:tab`. */
+export function sessionMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  const [root, id, tab] = segments;
+  if (root?.path !== 'sessions' || !id || segments.length > 3) {
+    return null;
+  }
+  return { consumed: segments, posParams: tab ? { id, tab } : { id } };
+}
 
 /**
  * Client routes (PRD §Angular client). Each screen is a placeholder until its bead lands; the
@@ -9,36 +18,29 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'projects' },
   {
     path: 'projects',
-    component: Screen,
-    data: {
-      title: 'Projects',
-      description: 'Projects with sessions, last activity, tokens and top patterns.',
-    },
+    title: 'Projects',
+    loadComponent: () => import('./pages/projects').then((m) => m.ProjectsPage),
   },
   {
     path: 'sessions',
-    component: Screen,
-    data: { title: 'Sessions', description: 'All sessions (E01).' },
+    title: 'Sessions',
+    loadComponent: () => import('./pages/sessions').then((m) => m.SessionsPage),
   },
   {
-    path: 'sessions/:id',
-    component: Screen,
-    data: { title: 'Session detail', description: 'Header and tabs for one session.' },
-  },
-  {
-    path: 'sessions/:id/:tab',
-    component: Screen,
-    data: { title: 'Session detail', description: 'Header and tabs for one session.' },
+    // One route for `sessions/:id` and `sessions/:id/:tab`, so that changing tabs keeps the page.
+    matcher: sessionMatcher,
+    title: 'Session detail',
+    loadComponent: () => import('./pages/session/session-detail').then((m) => m.SessionDetailPage),
   },
   {
     path: 'projects/:id/files',
-    component: Screen,
-    data: { title: 'File tree', description: 'Project directory and file structure (E18).' },
+    title: 'File tree',
+    loadComponent: () => import('./pages/files').then((m) => m.FilesPage),
   },
   {
     path: 'projects/:id/files/:pathId',
-    component: Screen,
-    data: { title: 'File focus', description: 'Counters and activity for one file or directory.' },
+    title: 'File focus',
+    loadComponent: () => import('./pages/focus/focus').then((m) => m.FocusPage),
   },
   {
     path: 'extracts/:extractId',

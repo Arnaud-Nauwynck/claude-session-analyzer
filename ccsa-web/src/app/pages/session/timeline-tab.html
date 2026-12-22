@@ -1,0 +1,69 @@
+@if (failed()) {
+  <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+    The timeline could not be loaded.
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="load()">Retry</button>
+  </div>
+}
+@if (done() && !rows().length) {
+  <p class="text-body-secondary empty-state">The timeline of this session is empty.</p>
+}
+
+<cdk-virtual-scroll-viewport class="border rounded" data-testid="timeline">
+  <div
+    *cdkVirtualFor="let row of rows(); trackBy: trackRow; templateCacheSize: 0"
+    class="timeline-row border-bottom overflow-hidden d-flex flex-column"
+    [class.expanded]="expanded().has(row.index)"
+  >
+    <div class="summary d-flex align-items-center gap-2 px-2 flex-shrink-0">
+      <button
+        type="button"
+        class="toggle btn btn-sm btn-link text-reset text-decoration-none p-0"
+        [attr.aria-expanded]="expanded().has(row.index)"
+        [attr.aria-label]="(expanded().has(row.index) ? 'Collapse ' : 'Expand ') + row.label"
+        (click)="toggle(row.index)"
+      >
+        {{ expanded().has(row.index) ? '▾' : '▸' }}
+      </button>
+      <span class="small text-body-secondary text-nowrap">{{ time(row.item.ts) }}</span>
+      <span class="badge" [class]="row.badge">{{ row.label }}</span>
+      @if (row.item.errorHead) {
+        <span class="badge text-bg-danger">error</span>
+      }
+      <span class="text-truncate flex-grow-1">{{ row.preview }}</span>
+      @if (row.item.entryUuid; as uuid) {
+        <button
+          type="button"
+          class="raw-entry btn btn-sm btn-link p-0 font-monospace"
+          [title]="'Show raw entry ' + uuid"
+          (click)="entry.set(uuid)"
+        >
+          {{ uuid.slice(0, 8) }}
+        </button>
+      }
+    </div>
+    @if (expanded().has(row.index)) {
+      <div class="flex-grow-1 overflow-auto px-2">
+        @if (row.item.errorHead) {
+          <pre class="alert alert-danger py-1 mb-2">{{ row.item.errorHead }}</pre>
+        }
+        <app-lazy-message-viewer
+          [content]="row.content"
+          [kind]="row.kind"
+          [contentFormat]="row.contentFormat"
+          [filePath]="row.filePath"
+          [edits]="row.edits"
+        />
+      </div>
+    }
+  </div>
+</cdk-virtual-scroll-viewport>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+}
+@if (entry(); as uuid) {
+  <app-raw-entry-panel
+    [entry]="{ sessionId: sessionId(), entryUuid: uuid }"
+    (closed)="entry.set(null)"
+  />
+}

@@ -1,0 +1,9 @@
+.git
+.beads
+.dolt
+.ccsa
+**/target
+**/node_modules
+ccsa-web/dist
+ccsa-web/.angular
+*.log

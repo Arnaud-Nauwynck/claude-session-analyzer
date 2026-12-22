@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class MigrationRerunTest {
 
-  private static final int LATEST_VERSION = 9;
+  private static final int LATEST_VERSION = 11;
 
   @TempDir Path dir;
 

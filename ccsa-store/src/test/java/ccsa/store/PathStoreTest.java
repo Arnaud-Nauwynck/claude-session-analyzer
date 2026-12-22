@@ -127,6 +127,29 @@ class PathStoreTest {
     }
   }
 
+  @Test
+  void fullRollupInSmallRangesGivesTheSameRows() throws Exception {
+    try (Database db = Database.open(dir.resolve("home"))) {
+      ingest(db, session());
+      try (Connection c = db.dataSource().getConnection()) {
+        PathStore.refreshAllDirStats(c, Long.MAX_VALUE);
+        Map<String, Map<String, Object>> oneRange = snapshot(c);
+        long totals =
+            count(c, "SELECT SUM(path_id * 1000000 + files * 1000 + sessions) FROM dir_total");
+        // Budget 1: every ancestor gets its own range. 6: several ancestors share one.
+        for (long budget : new long[] {1, 6}) {
+          PathStore.refreshAllDirStats(c, budget);
+          assertThat(snapshot(c)).isEqualTo(oneRange);
+          assertThat(
+                  count(
+                      c, "SELECT SUM(path_id * 1000000 + files * 1000 + sessions) FROM dir_total"))
+              .isEqualTo(totals);
+        }
+        assertThat(sumEvents(c)).isEqualTo(4L);
+      }
+    }
+  }
+
   /** The dir_stat row of a path and kind, keyed by the counter names. */
   private static Map<String, Object> stat(Connection c, String relPath, String kind)
       throws SQLException {

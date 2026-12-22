@@ -340,7 +340,8 @@ public final class IngestWriter {
       List<PatternCatalog.Stored> stored = PatternCatalog.listEnabled(c);
       classifier =
           PatternCompiler.compile(
-              stored.stream().map(PatternCatalog.Stored::def).toList(), patterns.mode());
+              stored.stream().map(PatternCatalog.Stored::def).toList(),
+              PatternCatalog.matchMode(c).orElse(patterns.mode()));
       patternIds = new HashMap<>();
       for (PatternCatalog.Stored s : stored) {
         patternIds.put(s.def().name(), s.id());

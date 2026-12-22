@@ -1,0 +1,135 @@
+<div class="d-flex align-items-center justify-content-between mb-2">
+  <h1 class="mb-0">File tree</h1>
+  <button type="button" class="btn btn-sm btn-outline-secondary reset" (click)="reset()">
+    Reset columns
+  </button>
+</div>
+
+<div class="row g-2 align-items-end mb-2" data-testid="files-filters">
+  <div class="col-auto">
+    <label class="form-label small mb-0" for="files-project">Project</label>
+    <select
+      #project
+      id="files-project"
+      class="form-select form-select-sm"
+      (change)="setProject(project.value)"
+    >
+      @for (option of projectOptions(); track option.value) {
+        <option [value]="option.value" [selected]="option.value === id()">{{ option.label }}</option>
+      }
+    </select>
+  </div>
+  <div class="col-auto">
+    <label class="form-label small mb-0" for="files-from">From (UTC)</label>
+    <input
+      #fromInput
+      id="files-from"
+      type="date"
+      class="form-control form-control-sm"
+      [value]="from() ?? ''"
+      (change)="setFilter('from', fromInput.value)"
+    />
+  </div>
+  <div class="col-auto">
+    <label class="form-label small mb-0" for="files-to">To (UTC)</label>
+    <input
+      #toInput
+      id="files-to"
+      type="date"
+      class="form-control form-control-sm"
+      [value]="to() ?? ''"
+      (change)="setFilter('to', toInput.value)"
+    />
+  </div>
+  <div class="col-auto">
+    <label class="form-label small mb-0" for="files-session">Session</label>
+    <input
+      #sessionInput
+      id="files-session"
+      type="text"
+      class="form-control form-control-sm"
+      placeholder="session id"
+      [value]="session() ?? ''"
+      (change)="setFilter('session', sessionInput.value)"
+    />
+  </div>
+  <div class="col-auto">
+    <label class="form-label small mb-0" for="files-branch">Branch</label>
+    <input
+      #branchInput
+      id="files-branch"
+      type="text"
+      class="form-control form-control-sm"
+      [value]="branch() ?? ''"
+      (change)="setFilter('branch', branchInput.value)"
+    />
+  </div>
+  <div class="col-auto">
+    <label class="form-label small mb-0" for="files-pattern">Pattern</label>
+    <select
+      #patternSelect
+      id="files-pattern"
+      class="form-select form-select-sm"
+      (change)="setFilter('pattern', patternSelect.value)"
+    >
+      <option value="" [selected]="!pattern()">Any</option>
+      @for (name of patternOptions(); track name) {
+        <option [value]="name" [selected]="name === pattern()">{{ name }}</option>
+      }
+    </select>
+  </div>
+  <div class="col-auto">
+    <div class="form-check mb-0">
+      <input
+        #heuristics
+        id="files-heuristics"
+        type="checkbox"
+        class="form-check-input"
+        [checked]="source() !== 'tool'"
+        (change)="setFilter('source', heuristics.checked ? '' : 'tool')"
+      />
+      <label class="form-check-label small" for="files-heuristics">Include heuristics</label>
+    </div>
+    <div class="form-check mb-0">
+      <input
+        #subagents
+        id="files-subagents"
+        type="checkbox"
+        class="form-check-input"
+        [checked]="includeSubagents() !== 'false'"
+        (change)="setFilter('includeSubagents', subagents.checked ? '' : 'false')"
+      />
+      <label class="form-check-label small" for="files-subagents">Include subagents</label>
+    </div>
+  </div>
+  <div class="col-auto">
+    <button type="button" class="btn btn-sm btn-outline-secondary clear" (click)="clearFilters()">
+      Clear filters
+    </button>
+  </div>
+</div>
+
+@if (failed()) {
+  <div class="alert alert-warning" role="alert">The files could not be loaded.</div>
+}
+
+<ag-grid-angular
+  class="d-block w-100"
+  data-testid="grid-files"
+  [style.height]="'70vh'"
+  [theme]="gridTheme()"
+  [gridOptions]="gridOptions"
+  [columnDefs]="columnDefs"
+  [defaultColDef]="defaultColDef"
+  [rowData]="rows()"
+  [loading]="loading()"
+  [maintainColumnOrder]="true"
+  (gridReady)="onGridReady($event)"
+  (rowClicked)="open($event)"
+  (cellKeyDown)="open($any($event))"
+  (sortChanged)="save()"
+  (columnMoved)="save()"
+  (columnPinned)="save()"
+  (columnVisible)="save()"
+  (columnResized)="save()"
+/>

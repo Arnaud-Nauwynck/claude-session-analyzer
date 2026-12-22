@@ -1,5 +1,7 @@
 package ccsa.core.extract;
 
+import ccsa.core.schema.Column;
+import ccsa.core.schema.FilterType;
 import java.time.Instant;
 import java.util.List;
 
@@ -35,15 +37,15 @@ import java.util.List;
  */
 public record SessionSummaryRow(
     String sessionId,
-    String project,
+    @Column(filter = FilterType.MULTI) String project,
     String cwd,
     String repoRoot,
-    String gitBranch,
+    @Column(filter = FilterType.MULTI) String gitBranch,
     List<String> gitBranches,
     Instant start,
     Instant end,
     Long durationMs,
-    List<String> models,
+    @Column(filter = FilterType.MULTI) List<String> models,
     int turns,
     int userPrompts,
     int toolCalls,

@@ -1,5 +1,6 @@
 package ccsa.server.api;
 
+import ccsa.core.pattern.MatchMode;
 import ccsa.server.api.PatternService.ImportMode;
 import ccsa.server.api.PatternService.ImportResult;
 import ccsa.server.api.PatternService.PatternInput;
@@ -73,6 +74,12 @@ public class PatternController {
   /** A saved pattern and the job that re-matches the stored calls. */
   public record SavedPattern(Pattern pattern, long jobId) {}
 
+  /** The global match mode: how many patterns a tool call is classified by. */
+  public record MatchModeSetting(MatchMode mode) {}
+
+  /** The mode now in force and the re-match job; {@code jobId} is null when nothing changed. */
+  public record SavedMatchMode(MatchMode mode, Long jobId) {}
+
   private final PatternService patterns;
   private final RedactionService redaction;
   private final Database db;
@@ -87,6 +94,21 @@ public class PatternController {
   @Operation(operationId = "listPatterns", summary = "All patterns, by group then name")
   public List<Pattern> list() {
     return patterns.list().stream().map(Pattern::of).toList();
+  }
+
+  @GetMapping("/patterns/match-mode")
+  @Operation(operationId = "getMatchMode", summary = "The global match mode")
+  public MatchModeSetting matchMode() {
+    return new MatchModeSetting(patterns.matchMode());
+  }
+
+  @PutMapping("/patterns/match-mode")
+  @Operation(
+      operationId = "setMatchMode",
+      summary = "Changes the global match mode and starts a re-match job")
+  public SavedMatchMode setMatchMode(@RequestBody MatchModeSetting input) {
+    Long jobId = patterns.setMatchMode(input.mode());
+    return new SavedMatchMode(patterns.matchMode(), jobId);
   }
 
   @GetMapping("/patterns/{id}")

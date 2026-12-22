@@ -262,6 +262,54 @@ class PatternApiTest {
     assertThat(stats("", "{}").get("lastRow").asLong()).isEqualTo(1);
   }
 
+  @Test
+  @Order(10)
+  void changingTheMatchModeRematchesEveryPattern() throws Exception {
+    assertThat(get("/patterns/match-mode").get("mode").asText()).isEqualTo("FIRST");
+    for (String name : new String[] {"npm-one", "npm-two"}) {
+      ResponseEntity<String> r =
+          send(
+              HttpMethod.POST,
+              "/patterns",
+              "{\"name\":\""
+                  + name
+                  + "\",\"syntax\":\"RULE\",\"expression\":\"Bash(npm run:*)\"}");
+      awaitJob(JSON.readTree(r.getBody()).get("jobId").asLong());
+    }
+    assertThat(matchesOf("npm-one")).isEqualTo(5);
+    assertThat(matchesOf("npm-two")).isZero();
+
+    awaitJob(setMode("ALL").get("jobId").asLong());
+    assertThat(get("/patterns/match-mode").get("mode").asText()).isEqualTo("ALL");
+    assertThat(matchesOf("npm-one")).isEqualTo(5);
+    assertThat(matchesOf("npm-two")).isEqualTo(5);
+    assertThat(setMode("ALL").get("jobId").isNull()).isTrue();
+
+    awaitJob(setMode("FIRST").get("jobId").asLong());
+    assertThat(matchesOf("npm-two")).isZero();
+  }
+
+  private JsonNode setMode(String mode) throws IOException {
+    ResponseEntity<String> r =
+        send(HttpMethod.PUT, "/patterns/match-mode", "{\"mode\":\"" + mode + "\"}");
+    assertThat(r.getStatusCode()).as(r.getBody()).isEqualTo(HttpStatus.OK);
+    return JSON.readTree(r.getBody());
+  }
+
+  private long matchesOf(String pattern) throws Exception {
+    try (Connection c = db.dataSource().getConnection();
+        Statement st = c.createStatement();
+        var rs =
+            st.executeQuery(
+                "SELECT COUNT(*) FROM tool_call_match m JOIN pattern p ON p.id = m.pattern_id"
+                    + " WHERE p.name = '"
+                    + pattern
+                    + "'")) {
+      rs.next();
+      return rs.getLong(1);
+    }
+  }
+
   private JsonNode stats(String query, String body) throws IOException {
     ResponseEntity<String> r = send(HttpMethod.POST, "/stats/patterns/query" + query, body);
     assertThat(r.getStatusCode()).as(r.getBody()).isEqualTo(HttpStatus.OK);

@@ -5,9 +5,12 @@ import ccsa.core.context.FileSystemRepoRootResolver;
 import ccsa.core.digest.DigestRenderer;
 import ccsa.core.extract.TodoFile;
 import ccsa.core.extract.TodoFileReader;
+import ccsa.core.model.AssistantEntry;
+import ccsa.core.model.TextBlock;
 import ccsa.core.parse.SessionFileParser;
 import ccsa.core.session.Session;
 import ccsa.core.session.SessionAssembler;
+import ccsa.core.session.SessionEntry;
 import ccsa.core.session.SourceFile;
 import ccsa.server.api.ExtractService.RowsPage;
 import ccsa.server.api.ExtractService.SessionRows;
@@ -35,6 +38,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -169,16 +173,18 @@ public class SessionController {
   @Operation(
       operationId = "getSessionTimeline",
       summary =
-          "Prompts and tool calls of a session, in time order, secrets masked, paged by cursor")
+          "Prompts and tool calls of a session, in time order, secrets masked, paged by cursor;"
+              + " conversation=true keeps the main agent only and adds its assistant text")
   public Timeline timeline(
       @PathVariable("id") String id,
       @RequestParam(name = "cursor", required = false) String cursor,
-      @RequestParam(name = "limit", defaultValue = "" + DEFAULT_TIMELINE_PAGE) int limit) {
+      @RequestParam(name = "limit", defaultValue = "" + DEFAULT_TIMELINE_PAGE) int limit,
+      @RequestParam(name = "conversation", defaultValue = "false") boolean conversation) {
     if (limit < 1 || limit > MAX_TIMELINE_PAGE) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_TIMELINE_PAGE);
     }
-    List<TimelineRow> all = rows(id);
+    List<TimelineRow> all = conversation ? conversation(id) : rows(id);
     int from = cursor == null ? 0 : decodeCursor(cursor);
     if (from > all.size()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "cursor is past the timeline");
@@ -304,14 +310,7 @@ public class SessionController {
     }
     List<Path> temps = new ArrayList<>();
     try {
-      List<SourceFile> files = new ArrayList<>();
-      for (FileRef ref : refs) {
-        Path file = readable(ref, temps);
-        if (file != null) {
-          files.add(SourceFile.read(file));
-        }
-      }
-      Session session = SessionAssembler.assemble(id, files);
+      Session session = SessionAssembler.assemble(id, sourceFiles(refs, temps));
       ExtractContext ctx =
           ExtractContext.of(
                   System.getProperty("user.home"),
@@ -354,6 +353,76 @@ public class SessionController {
     } catch (SQLException e) {
       throw new IllegalStateException("cannot read the timeline of session " + id, e);
     }
+  }
+
+  /**
+   * The stored rows of the main agent, with the assistant text read from the JSONL files (it is not
+   * stored). A session whose files are gone has no assistant text.
+   */
+  private List<TimelineRow> conversation(String id) {
+    List<TimelineRow> out =
+        new ArrayList<>(rows(id).stream().filter(r -> r.agentId() == null).toList());
+    out.addAll(assistantText(id));
+    // Stable: rows of one kind keep their stored order.
+    out.sort(
+        Comparator.comparing(
+                TimelineRow::ts, Comparator.nullsLast(Comparator.<Instant>naturalOrder()))
+            .thenComparingInt(r -> kindRank(r.kind())));
+    return out;
+  }
+
+  private static int kindRank(String kind) {
+    return switch (kind) {
+      case "prompt" -> 0;
+      case "assistant_text" -> 1;
+      default -> 2;
+    };
+  }
+
+  private List<TimelineRow> assistantText(String id) {
+    List<FileRef> refs = sessionFiles(id);
+    List<Path> temps = new ArrayList<>();
+    try {
+      List<SourceFile> files = sourceFiles(refs, temps);
+      if (files.isEmpty()) {
+        return List.of();
+      }
+      List<TimelineRow> out = new ArrayList<>();
+      for (SessionEntry se : SessionAssembler.assemble(id, files).entries()) {
+        if (se.agentId() != null || !(se.entry() instanceof AssistantEntry a)) {
+          continue;
+        }
+        String text =
+            a.message().content().stream()
+                .filter(TextBlock.class::isInstance)
+                .map(b -> ((TextBlock) b).text())
+                .collect(Collectors.joining("\n\n"));
+        if (!text.isBlank()) {
+          out.add(
+              new TimelineRow(
+                  "assistant_text", a.timestamp(), null, a.uuid(), null, null, text, null, null));
+        }
+      }
+      return out;
+    } catch (IOException e) {
+      LOG.warn("cannot read the assistant text of session {}: {}", id, e.getMessage());
+      return List.of();
+    } finally {
+      deleteAll(temps);
+    }
+  }
+
+  /** The parsed files of a session that are still readable, live or archived. */
+  private static List<SourceFile> sourceFiles(List<FileRef> refs, List<Path> temps)
+      throws IOException {
+    List<SourceFile> files = new ArrayList<>();
+    for (FileRef ref : refs) {
+      Path file = readable(ref, temps);
+      if (file != null) {
+        files.add(SourceFile.read(file));
+      }
+    }
+    return files;
   }
 
   /** A JSONL file of a session: the live path and, once archived, the archive path. */

@@ -4,6 +4,7 @@ import ccsa.core.schema.ColumnDef;
 import ccsa.core.schema.RowSchema;
 import ccsa.server.redact.RedactionService;
 import ccsa.store.Database;
+import ccsa.store.grid.GridColumn;
 import ccsa.store.grid.GridQueryTranslator;
 import ccsa.store.grid.GridRequest;
 import ccsa.store.grid.GridRequest.Filter;
@@ -80,9 +81,11 @@ public class ExtractService {
                     HttpStatus.NOT_FOUND, "no stored extract " + extractId));
   }
 
-  /** The column definitions of an extract, in schema order. */
+  /** The column definitions of an extract, in schema order, then its derived columns. */
   public List<ColumnDef> schema(ExtractCatalog.Entry e) {
-    return RowSchema.of(e.rowType()).columns();
+    List<ColumnDef> columns = new ArrayList<>(RowSchema.of(e.rowType()).columns());
+    e.derived().forEach(d -> columns.add(d.column()));
+    return List.copyOf(columns);
   }
 
   /** Runs a grid request against one extract. */
@@ -213,7 +216,25 @@ public class ExtractService {
 
   private GridQueryTranslator translator(ExtractCatalog.Entry e) {
     return translators.computeIfAbsent(
-        e.id(), k -> GridQueryTranslator.of(dsl(), e.rowType(), e.table(), e.keys()));
+        e.id(),
+        k ->
+            new GridQueryTranslator(
+                dsl(),
+                e.rowType(),
+                e.table(),
+                e.keys(),
+                e.derived().stream().map(ExtractService::gridColumn).toList()));
+  }
+
+  private static GridColumn gridColumn(ExtractCatalog.Derived d) {
+    ColumnDef c = d.column();
+    return new GridColumn(
+        c.name(),
+        DSL.field(d.sql(), Object.class),
+        c.kind(),
+        c.sortable(),
+        c.groupable(),
+        c.aggregations());
   }
 
   private DSLContext dsl() {

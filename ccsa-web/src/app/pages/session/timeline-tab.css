@@ -1,0 +1,13 @@
+/* The heights match ROW_PX and EXPANDED_PX: the scroll strategy relies on them. */
+cdk-virtual-scroll-viewport {
+  height: 65vh;
+}
+.timeline-row {
+  height: 40px;
+}
+.timeline-row.expanded {
+  height: 400px;
+}
+.summary {
+  height: 39px;
+}

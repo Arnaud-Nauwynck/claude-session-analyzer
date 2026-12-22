@@ -113,6 +113,11 @@
       </dependency>
       <dependency>
         <groupId>ccsa</groupId>
+        <artifactId>ccsa-cli</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ccsa</groupId>
         <artifactId>ccsa-web</artifactId>
         <version>${project.version}</version>
       </dependency>

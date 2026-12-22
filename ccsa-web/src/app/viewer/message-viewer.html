@@ -1,0 +1,74 @@
+<div class="mv-toolbar">
+  <div class="mv-tabs" role="tablist" aria-label="Format">
+    @for (t of analysis().tabs; track t.id) {
+      <button
+        type="button"
+        role="tab"
+        [attr.data-tab]="t.id"
+        [attr.aria-selected]="t.id === tab()"
+        (click)="select(t.id)"
+      >
+        {{ t.label }}
+      </button>
+    }
+  </div>
+  <div class="mv-actions">
+    @if (tab() === 'markdown') {
+      <button
+        type="button"
+        class="mv-source"
+        [attr.aria-pressed]="markdownSource()"
+        (click)="markdownSource.set(!markdownSource())"
+      >
+        Source
+      </button>
+    }
+    @if (tab() === 'diff') {
+      <button
+        type="button"
+        class="mv-split"
+        [attr.aria-pressed]="sideBySide()"
+        (click)="sideBySide.set(!sideBySide())"
+      >
+        Side by side
+      </button>
+    }
+    @if (inEditor()) {
+      <button type="button" class="mv-search" (click)="openSearch()">Search</button>
+    } @else {
+      <input
+        #term
+        type="search"
+        class="mv-find"
+        placeholder="Find (Enter)"
+        aria-label="Find in content"
+        (keydown.enter)="find(term.value)"
+      />
+    }
+    <button type="button" class="mv-copy" (click)="copy()">
+      {{ copied() === 'yes' ? 'Copied' : copied() === 'failed' ? 'Copy failed' : 'Copy' }}
+    </button>
+  </div>
+</div>
+
+<div class="mv-body" role="tabpanel">
+  @if (inEditor()) {
+    <div #editor class="mv-editor"></div>
+  } @else if (rendered(); as markdown) {
+    <div class="mv-markdown-layout">
+      @if (markdown.outline.length) {
+        <nav class="mv-outline" aria-label="Headings">
+          @for (h of markdown.outline; track h.id) {
+            <button type="button" [style.padding-left.rem]="(h.level - 1) * 0.75" (click)="jump(h.id)">
+              {{ h.text }}
+            </button>
+          }
+        </nav>
+      }
+      <div #markdownBody class="mv-markdown" [innerHTML]="markdown.html"></div>
+    </div>
+  } @else if (preview(); as document) {
+    <!-- No allow-scripts. allow-same-origin only lets the find box read the preview. -->
+    <iframe #frame sandbox="allow-same-origin" title="HTML preview" [srcdoc]="document"></iframe>
+  }
+</div>

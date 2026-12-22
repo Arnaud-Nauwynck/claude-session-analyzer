@@ -33,7 +33,7 @@ jobs:
       # Inputs are passed through the environment, never spliced into the script text.
       PERF_SIZE: ${{ inputs.size || '5GB' }}
       PERF_TOOL_CALLS: ${{ inputs.tool_calls || '1000000' }}
-      # /mnt has more free space than the workspace disk: the run needs about 20 GB.
+      # /mnt has more free space than the workspace disk: the run needs 35 GB or more.
       CCSA_PERF_WORK: /mnt/ccsa-perf
     steps:
       - name: Checkout

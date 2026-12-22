@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.spacer {
+  flex: 1;
+}
+
+ag-grid-angular {
+  display: block;
+  width: 100%;
+}
+
+.warning {
+  margin: 0 0 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-left: 4px solid #d97706;
+  background: var(--ccsa-surface);
+}

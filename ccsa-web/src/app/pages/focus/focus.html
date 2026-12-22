@@ -1,0 +1,191 @@
+<nav aria-label="Path">
+  <ol class="breadcrumb mb-2" data-testid="breadcrumb">
+    <li class="breadcrumb-item">
+      <a [routerLink]="['/projects', id(), 'files']" [queryParams]="filters()">File tree</a>
+    </li>
+    @for (crumb of info()?.breadcrumb ?? []; track crumb.id; let last = $last) {
+      @if (last) {
+        <li class="breadcrumb-item active text-break" aria-current="page">{{ crumb.name }}</li>
+      } @else {
+        <li class="breadcrumb-item">
+          <a [routerLink]="['/projects', id(), 'files', crumb.id]" [queryParams]="pageParams()">
+            {{ crumb.name }}
+          </a>
+        </li>
+      }
+    }
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h1 class="mb-0 me-auto text-break">{{ info()?.path ?? 'File focus' }}</h1>
+  @for (filter of filterList(); track filter[0]) {
+    <span class="badge text-bg-secondary">{{ filter[0] }}: {{ filter[1] }}</span>
+  }
+  <div class="btn-group btn-group-sm" role="group" aria-label="Scope">
+    <button
+      type="button"
+      class="scope-subtree btn btn-outline-secondary"
+      [class.active]="activeScope() === 'subtree'"
+      [attr.aria-pressed]="activeScope() === 'subtree'"
+      (click)="setScope('subtree')"
+    >
+      Subtree
+    </button>
+    <button
+      type="button"
+      class="scope-node btn btn-outline-secondary"
+      [class.active]="activeScope() === 'node'"
+      [attr.aria-pressed]="activeScope() === 'node'"
+      (click)="setScope('node')"
+    >
+      This node only
+    </button>
+  </div>
+</div>
+
+@if (summary.error()) {
+  <div class="alert alert-warning" role="alert">
+    {{ notFound() ? 'There is no path ' + pathId() + '.' : 'The path could not be loaded.' }}
+  </div>
+} @else {
+  <div class="row row-cols-2 row-cols-md-4 row-cols-xl-7 g-2 mb-3" data-testid="tiles">
+    @for (tile of tiles(); track tile.title) {
+      <div class="col">
+        <div class="card card-body p-2 h-100">
+          <div class="small text-body-secondary">{{ tile.title }}</div>
+          <div class="fw-semibold">{{ tile.value || '–' }}</div>
+          @if (tile.note) {
+            <div class="small text-body-secondary">{{ tile.note }}</div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <h2 class="h5">Activity per day</h2>
+  @if (seriesFailed()) {
+    <div class="alert alert-warning" role="alert">The activity could not be loaded.</div>
+  } @else if (days(); as d) {
+    @if (d.length) {
+      <app-focus-chart [days]="d" />
+    } @else {
+      <p class="text-body-secondary">No dated activity.</p>
+    }
+  }
+
+  <h2 class="h5 mt-3">Messages</h2>
+  <ul ngbNav class="nav-tabs mb-2" [activeId]="activeKind()" (navChange)="selectKind($event)">
+    @for (t of tabs; track t.id) {
+      <li [ngbNavItem]="t.id">
+        <button type="button" ngbNavLink>{{ t.title }}</button>
+      </li>
+    }
+  </ul>
+  @if (loadError()) {
+    <div class="alert alert-warning" role="alert">{{ loadError() }}</div>
+  }
+  <div class="row g-2">
+    <div [class]="selected() ? 'col-12 col-lg-7' : 'col-12'">
+      <ag-grid-angular
+        class="d-block w-100"
+        data-testid="grid-messages"
+        [style.height]="'60vh'"
+        [theme]="gridTheme()"
+        [columnDefs]="messageColumns"
+        [defaultColDef]="defaultColDef"
+        rowModelType="infinite"
+        [cacheBlockSize]="blockSize"
+        [maxBlocksInCache]="maxBlocks"
+        [maintainColumnOrder]="true"
+        (gridReady)="onMessagesReady($event)"
+        (gridPreDestroyed)="onMessagesDestroyed()"
+        (rowClicked)="openMessage($event)"
+        (cellKeyDown)="openMessage($any($event))"
+        (sortChanged)="save()"
+        (filterChanged)="save()"
+        (columnMoved)="save()"
+        (columnPinned)="save()"
+        (columnVisible)="save()"
+        (columnResized)="save()"
+      />
+    </div>
+    @if (selected(); as call) {
+      <div class="col-12 col-lg-5">
+        <app-context-panel
+          class="overflow-auto"
+          [style.height]="'60vh'"
+          [pathId]="pathId()"
+          [call]="call"
+          (closed)="selected.set(null)"
+        />
+      </div>
+    }
+  </div>
+
+  @if (isDir()) {
+    <h2 class="h5 mt-3">Children</h2>
+    @if (childrenFailed()) {
+      <div class="alert alert-warning" role="alert">The children could not be loaded.</div>
+    }
+    <ag-grid-angular
+      class="d-block w-100"
+      data-testid="grid-children"
+      [style.height]="'40vh'"
+      [theme]="gridTheme()"
+      [columnDefs]="childColumns"
+      [defaultColDef]="defaultColDef"
+      [rowData]="children()"
+      (rowClicked)="openChild($event)"
+      (cellKeyDown)="openChild($any($event))"
+    />
+
+    <h2 class="h5 mt-3">Hot files (top 20)</h2>
+    @if (hotFailed()) {
+      <div class="alert alert-warning" role="alert">The hot files could not be loaded.</div>
+    } @else if (hotFiles(); as files) {
+      <table class="table table-sm table-hover" data-testid="hot-files">
+        <thead>
+          <tr>
+            <th scope="col">File</th>
+            <th scope="col" class="text-end">{{ hotColumn() }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (file of files; track $index) {
+            <tr>
+              <td class="text-break">
+                <a
+                  [routerLink]="['/projects', id(), 'files', file.id]"
+                  [queryParams]="pageParams()"
+                  >{{ file.path }}</a
+                >
+              </td>
+              <td class="text-end">{{ file.hits }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="2" class="text-body-secondary">No file.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+
+  <h2 class="h5 mt-3">Sessions</h2>
+  @if (sessionsFailed()) {
+    <div class="alert alert-warning" role="alert">The sessions could not be loaded.</div>
+  }
+  <ag-grid-angular
+    class="d-block w-100"
+    data-testid="grid-sessions"
+    [style.height]="'40vh'"
+    [theme]="gridTheme()"
+    [columnDefs]="sessionColumns"
+    [defaultColDef]="defaultColDef"
+    [rowData]="sessions()"
+    (rowClicked)="openSession($event)"
+    (cellKeyDown)="openSession($any($event))"
+  />
+}

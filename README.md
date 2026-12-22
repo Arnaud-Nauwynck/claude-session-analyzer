@@ -35,6 +35,68 @@ Formatting uses google-java-format (Google style); fix violations with:
 ./mvnw spotless:apply
 ```
 
+## Install and run
+
+The distributable is one jar, `ccsa-server/target/ccsa.jar`, holding the server, the web UI and the
+command line. Build it with `./mvnw package -DskipTests` (`mvnw.cmd` on Windows), then copy it
+anywhere. Running it needs Java 21 or later (a JRE is enough).
+
+```bash
+java -jar ccsa.jar index    # index ~/.claude into ~/.ccsa (incremental)
+java -jar ccsa.jar          # UI and API on http://127.0.0.1:7878/
+java -jar ccsa.jar --help   # all commands
+```
+
+With no arguments, or only `--name=value` options (for example `--server.port=8080`), the jar starts
+the server. Anything else is a command line call. There is no separate CLI jar.
+
+The server binds to 127.0.0.1. On any other address (`--server.address=0.0.0.0`) the API requires
+`Authorization: Bearer <token>`: set the token with `CCSA_TOKEN`, or read the generated one from the
+startup log. The web UI cannot send a token yet.
+
+The sessions are read from `$CLAUDE_CONFIG_DIR`, else `~/.claude`, and never written. The database
+is kept in `$CCSA_HOME`, else `~/.ccsa`.
+
+### macOS
+
+Install a JDK, for example `brew install openjdk@21` (follow the printed note to put it on the
+`PATH`), then run the commands above.
+
+### Linux
+
+Install a Java 21 package, for example `sudo apt install openjdk-21-jdk` (Debian, Ubuntu) or
+`sudo dnf install java-21-openjdk-devel` (Fedora), then run the commands above.
+
+### Windows and WSL
+
+Run ccsa where Claude Code runs. For Claude Code in WSL, follow the Linux steps inside WSL; the
+server is reachable from the Windows browser at http://localhost:7878/. For Claude Code on Windows
+itself, install a Java 21 JDK (`winget install EclipseAdoptium.Temurin.21.JDK`) and run
+`java -jar ccsa.jar` in PowerShell; the defaults are then `%USERPROFILE%\.claude` and
+`%USERPROFILE%\.ccsa`.
+
+### Docker
+
+```bash
+docker build -t ccsa .
+mkdir -p ~/.ccsa    # otherwise Docker creates it, owned by root
+export CCSA_TOKEN="$(openssl rand -hex 32)"
+docker run -d --name ccsa \
+  --user "$(id -u):$(id -g)" \
+  -p 127.0.0.1:7878:7878 \
+  -e CCSA_TOKEN \
+  -v "$HOME/.claude:/data/.claude:ro" \
+  -v "$HOME/.ccsa:/data/.ccsa" \
+  ccsa
+docker exec ccsa java -Duser.home=/data -jar /app/ccsa.jar index
+curl -H "Authorization: Bearer $CCSA_TOKEN" http://127.0.0.1:7878/api/v1/index/status
+```
+
+Inside the container the server binds to 0.0.0.0, hence the token. `-p 127.0.0.1:…` keeps the port
+closed to the rest of the network. `--user` lets the container read your session files and write
+`~/.ccsa`. Project directories are not mounted, so ccsa cannot look at the repositories themselves.
+On Windows, run these commands inside WSL.
+
 ## Performance benchmarks
 
 ```bash

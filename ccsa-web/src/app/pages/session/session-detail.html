@@ -1,0 +1,93 @@
+@if (detail.error()) {
+  <h1>Session detail</h1>
+  <div class="alert alert-warning" role="alert">
+    {{ notFound() ? 'There is no session ' + id() + '.' : 'The session could not be loaded.' }}
+  </div>
+} @else if (header(); as h) {
+  <header data-testid="session-header">
+    <h1 class="text-break">{{ h.title }}</h1>
+    <dl class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-1 mb-2 small">
+      @for (fact of h.facts; track fact[0]) {
+        <div class="col d-flex gap-2">
+          <dt class="flex-shrink-0">{{ fact[0] }}</dt>
+          <dd class="mb-0 text-break">{{ fact[1] }}</dd>
+        </div>
+      }
+      @if (h.parent) {
+        <div class="col d-flex gap-2">
+          <dt class="flex-shrink-0">Resumed from</dt>
+          <dd class="mb-0 text-break">
+            <a class="parent-session" [routerLink]="['/sessions', h.parent]">{{ h.parent }}</a>
+          </dd>
+        </div>
+      }
+    </dl>
+    <p class="d-flex flex-wrap gap-1" data-testid="row-counts">
+      @for (count of countList(); track count[0]) {
+        <span class="badge text-bg-secondary">{{ count[0] }}: {{ count[1] }}</span>
+      }
+    </p>
+  </header>
+
+  <!-- A new session starts its tabs afresh. -->
+  @for (session of [id()]; track session) {
+    <ul
+      ngbNav
+      #nav="ngbNav"
+      class="nav-tabs mb-2"
+      [activeId]="activeTab()"
+      (navChange)="select($event)"
+    >
+      @for (t of tabs; track t.id) {
+        <li [ngbNavItem]="t.id">
+          <button type="button" ngbNavLink>
+            {{ t.title }}
+            @if (t.extract && counts()[t.extract] !== undefined) {
+              <span class="badge text-bg-secondary">{{ counts()[t.extract] }}</span>
+            }
+          </button>
+          <ng-template ngbNavContent>
+            @if (t.extract; as extract) {
+              @if (counts()[extract] === undefined) {
+                <p class="text-body-secondary empty-state">
+                  {{ t.title }} ({{ extract }}) is not available yet.
+                </p>
+              } @else {
+                @if (t.id === 'files' && path(); as only) {
+                  <div class="alert alert-info d-flex align-items-center gap-2 py-1 path-filter">
+                    <span class="text-break">Only files at {{ only }}</span>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary ms-auto"
+                      (click)="clearPath()"
+                    >
+                      Show all files
+                    </button>
+                  </div>
+                }
+                <app-extract-grid
+                  [filters]="t.id === 'files' ? pathFilters() : {}"
+                  [rowFilter]="t.id === 'files' ? pathRows() : null"
+                  rowModel="clientSide"
+                  height="60vh"
+                  [gridId]="'session-' + extract"
+                  [endpoint]="sessionUrl() + '/extracts/' + extract"
+                  [schemaUrl]="'/extracts/' + extract + '/schema'"
+                />
+              }
+            } @else if (t.id === 'timeline') {
+              <app-timeline-tab [sessionId]="session" />
+            } @else if (t.id === 'tokens') {
+              <app-tokens-tab [sessionId]="session" />
+            } @else {
+              <app-digest-tab [sessionId]="session" />
+            }
+          </ng-template>
+        </li>
+      }
+    </ul>
+    <div [ngbNavOutlet]="nav"></div>
+  }
+} @else {
+  <p role="status">Loading…</p>
+}

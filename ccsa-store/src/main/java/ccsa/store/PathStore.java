@@ -39,6 +39,12 @@ final class PathStore {
   /** Ids in one {@code IN (...)} list, to keep statements small. */
   private static final int IN_CHUNK = 500;
 
+  /** Path ids weighed by one query of the full rollup. */
+  private static final long ROLLUP_WINDOW = 50_000;
+
+  /** Most {@code path_closure} rows rolled up by one statement of the full rollup. */
+  private static final long ROLLUP_BUDGET = 200_000;
+
   private final Connection c;
   private final long projectId;
   private final Map<String, Long> ids = new HashMap<>();
@@ -217,20 +223,74 @@ final class PathStore {
     }
   }
 
-  /** Recomputes {@code dir_stat} and {@code dir_total} of every path, in one pass. */
+  /** Recomputes {@code dir_stat} and {@code dir_total} of every path. */
   static void refreshAllDirStats(Connection c) throws SQLException {
-    recompute(c, List.of());
+    refreshAllDirStats(c, ROLLUP_BUDGET);
   }
 
-  /** Recomputes the rollup rows of the given paths, or of all paths when the list is empty. */
+  /**
+   * Recomputes every rollup in ranges of ancestor ids. H2 keeps the distinct sets of all groups of
+   * a statement in memory, so one statement over the whole tree runs out of heap on a large index.
+   *
+   * @param budget most {@code path_closure} rows below the ancestors of one range; an ancestor with
+   *     more rows than that gets a range of its own
+   */
+  static void refreshAllDirStats(Connection c, long budget) throws SQLException {
+    long maxId;
+    try (Statement st = c.createStatement()) {
+      st.executeUpdate("DELETE FROM dir_stat");
+      st.executeUpdate("DELETE FROM dir_total");
+      try (ResultSet rs = st.executeQuery("SELECT MAX(id) FROM path")) {
+        rs.next();
+        maxId = rs.getLong(1);
+      }
+    }
+    long from = 1;
+    long weight = 0;
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "SELECT ancestor_id, COUNT(*) FROM path_closure WHERE ancestor_id BETWEEN ? AND ?"
+                + " GROUP BY ancestor_id ORDER BY ancestor_id")) {
+      for (long window = 1; window <= maxId; window += ROLLUP_WINDOW) {
+        ps.setLong(1, window);
+        ps.setLong(2, window + ROLLUP_WINDOW - 1);
+        try (ResultSet rs = ps.executeQuery()) {
+          while (rs.next()) {
+            long id = rs.getLong(1);
+            long rows = rs.getLong(2);
+            if (weight > 0 && weight + rows > budget) {
+              insertRollups(c, " WHERE pc.ancestor_id BETWEEN ? AND ?", List.of(from, id - 1));
+              from = id;
+              weight = 0;
+            }
+            weight += rows;
+          }
+        }
+      }
+    }
+    if (weight > 0) {
+      insertRollups(c, " WHERE pc.ancestor_id BETWEEN ? AND ?", List.of(from, maxId));
+    }
+  }
+
+  /** Recomputes the rollup rows of the given paths (at least one). */
   private static void recompute(Connection c, List<Long> ids) throws SQLException {
-    String in = ids.isEmpty() ? null : placeholders(ids.size());
-    String ofRows = in == null ? "" : " WHERE path_id IN (" + in + ")";
-    String ofAncestors = in == null ? "" : " WHERE pc.ancestor_id IN (" + in + ")";
+    String in = placeholders(ids.size());
+    for (String table : List.of("dir_stat", "dir_total")) {
+      try (PreparedStatement ps =
+          c.prepareStatement("DELETE FROM " + table + " WHERE path_id IN (" + in + ")")) {
+        bindAll(ps, ids);
+        ps.executeUpdate();
+      }
+    }
+    insertRollups(c, " WHERE pc.ancestor_id IN (" + in + ")", ids);
+  }
+
+  /** Inserts the rollup rows of the ancestors selected by {@code where}, which have none yet. */
+  private static void insertRollups(Connection c, String where, List<Long> params)
+      throws SQLException {
     List<String> statements =
         List.of(
-            "DELETE FROM dir_stat" + ofRows,
-            "DELETE FROM dir_total" + ofRows,
             "INSERT INTO dir_stat (path_id, kind, events, distinct_files, sessions, lines,"
                 + " lines_added, lines_removed, first_ts, last_ts)"
                 + " SELECT pc.ancestor_id, fe.kind, COUNT(*), COUNT(DISTINCT fe.path_id),"
@@ -238,17 +298,17 @@ final class PathStore {
                 + " COALESCE(SUM(fe.lines_added), 0), COALESCE(SUM(fe.lines_removed), 0),"
                 + " MIN(fe.ts), MAX(fe.ts)"
                 + " FROM file_event fe JOIN path_closure pc ON pc.descendant_id = fe.path_id"
-                + ofAncestors
+                + where
                 + " GROUP BY pc.ancestor_id, fe.kind",
             "INSERT INTO dir_total (path_id, files, sessions)"
                 + " SELECT pc.ancestor_id, COUNT(DISTINCT fe.path_id),"
                 + " COUNT(DISTINCT fe.session_id)"
                 + " FROM file_event fe JOIN path_closure pc ON pc.descendant_id = fe.path_id"
-                + ofAncestors
+                + where
                 + " GROUP BY pc.ancestor_id");
     for (String sql : statements) {
       try (PreparedStatement ps = c.prepareStatement(sql)) {
-        bindAll(ps, ids);
+        bindAll(ps, params);
         ps.executeUpdate();
       }
     }

@@ -1,4 +1,7 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { BASE_PATH } from './api/variables';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
@@ -9,7 +12,12 @@ describe('App shell', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes, withComponentInputBinding())],
+      providers: [
+        provideRouter(routes, withComponentInputBinding()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: BASE_PATH, useValue: '' },
+      ],
     }).compileComponents();
   });
 
@@ -34,13 +42,12 @@ describe('App shell', () => {
   it('passes route parameters to the screen as inputs', async () => {
     const fixture = TestBed.createComponent(App);
     const router = TestBed.inject(Router);
-    await router.navigateByUrl('/projects/p1/files/src%2Fmain');
+    await router.navigateByUrl('/extracts/E03');
     fixture.detectChanges();
     await fixture.whenStable();
     const screen = fixture.nativeElement.querySelector('app-screen') as HTMLElement;
     expect(screen).not.toBeNull();
-    expect(screen.querySelector('dd')?.textContent).toBe('p1');
-    expect(screen.textContent).toContain('src/main');
+    expect(screen.querySelector('dd')?.textContent).toBe('E03');
     expect(Screen).toBeDefined();
   });
 

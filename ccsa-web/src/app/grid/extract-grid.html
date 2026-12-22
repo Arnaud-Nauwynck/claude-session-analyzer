@@ -1,0 +1,80 @@
+<div class="toolbar">
+  @if (clientSide()) {
+    <input
+      type="search"
+      class="quick-filter"
+      placeholder="Quick filter"
+      aria-label="Quick filter"
+      [value]="quickFilter()"
+      (input)="quickFilter.set($any($event.target).value)"
+    />
+  }
+  @if (hasAgent()) {
+    <label>
+      <input
+        type="checkbox"
+        class="subagents"
+        [checked]="includeSubagents()"
+        (change)="includeSubagents.set($any($event.target).checked)"
+      />
+      Include subagents
+    </label>
+  }
+  <span class="spacer"></span>
+  <button type="button" class="reset" (click)="reset()">Reset columns</button>
+  <button type="button" class="export-loaded" (click)="exportLoaded()">CSV (loaded rows)</button>
+  <select
+    aria-label="Export format"
+    [value]="format()"
+    (change)="format.set($any($event.target).value)"
+  >
+    <option value="csv">CSV</option>
+    <option value="xlsx">XLSX</option>
+    <option value="json">JSON</option>
+  </select>
+  <button type="button" class="export-all" (click)="exportAll()">Export all</button>
+</div>
+
+@if (unredacted()) {
+  <p class="warning">Secret redaction is not active: exports may contain credentials.</p>
+}
+@if (truncated()) {
+  <p class="warning">Only the first rows of this session are shown; "Export all" has every row.</p>
+}
+@if (error()) {
+  <p class="warning" role="alert">{{ error() }}</p>
+}
+
+@for (key of [instance()]; track key) {
+  @if (colDefs(); as defs) {
+    <ag-grid-angular
+      [style.height]="height()"
+      [attr.data-testid]="'grid-' + gridId()"
+      [theme]="gridTheme()"
+      [columnDefs]="defs"
+      [defaultColDef]="defaultColDef"
+      [rowModelType]="rowModel()"
+      [rowData]="clientSide() ? rows() : undefined"
+      [quickFilterText]="clientSide() ? quickFilter() : undefined"
+      [cacheBlockSize]="clientSide() ? undefined : blockSize"
+      [maxBlocksInCache]="clientSide() ? undefined : maxBlocks"
+      [maintainColumnOrder]="true"
+      (gridReady)="onGridReady($event)"
+      (gridPreDestroyed)="onGridDestroyed()"
+      (rowClicked)="onRowClicked($event)"
+      (cellKeyDown)="onRowClicked($any($event))"
+      (sortChanged)="save()"
+      (filterChanged)="save()"
+      (columnMoved)="save()"
+      (columnPinned)="save()"
+      (columnVisible)="save()"
+      (columnResized)="onColumnResized($event)"
+    />
+  } @else if (!error()) {
+    <p>Loading…</p>
+  }
+}
+
+@if (entry(); as ref) {
+  <app-raw-entry-panel [entry]="ref" (closed)="entry.set(null)" />
+}
