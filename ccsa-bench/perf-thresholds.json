@@ -1,0 +1,6 @@
+{
+  "comment": "Limits of the nightly performance job (PRD success metrics, gate G3) for the default 5 GB / 1M tool call corpus.",
+  "ingestMaxSeconds": 180,
+  "dbMaxRatio": 0.10,
+  "gridP95MaxMs": 300
+}

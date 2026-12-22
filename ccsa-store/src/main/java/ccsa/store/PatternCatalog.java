@@ -87,6 +87,14 @@ public final class PatternCatalog {
     return out;
   }
 
+  /** The enabled patterns, read on the caller's connection, so inside its transaction. */
+  static List<Stored> listEnabled(Connection c) throws SQLException {
+    try (PreparedStatement ps = c.prepareStatement(SELECT + " WHERE p.enabled ORDER BY p.name");
+        ResultSet rs = ps.executeQuery()) {
+      return read(rs);
+    }
+  }
+
   public static Optional<Stored> find(Database db, long id) {
     return query(db, SELECT + " WHERE p.id = ?", id).stream().findFirst();
   }
@@ -326,26 +334,32 @@ public final class PatternCatalog {
         ps.setObject(1, arg);
       }
       try (ResultSet rs = ps.executeQuery()) {
-        while (rs.next()) {
-          String tool = rs.getString(4);
-          String filter = rs.getString(8);
-          PatternDef def =
-              new PatternDef(
-                  rs.getString(2),
-                  rs.getString(3),
-                  tool == null ? "*" : tool,
-                  Syntax.valueOf(rs.getString(5)),
-                  rs.getString(6),
-                  rs.getString(7),
-                  filter == null ? ResultFilter.ANY : ResultFilter.valueOf(filter),
-                  rs.getInt(9),
-                  rs.getBoolean(10),
-                  rs.getInt(11));
-          out.add(new Stored(rs.getLong(1), def, rs.getBoolean(12)));
-        }
+        out.addAll(read(rs));
       }
     } catch (SQLException e) {
       throw new IllegalStateException("cannot read patterns", e);
+    }
+    return out;
+  }
+
+  private static List<Stored> read(ResultSet rs) throws SQLException {
+    List<Stored> out = new ArrayList<>();
+    while (rs.next()) {
+      String tool = rs.getString(4);
+      String filter = rs.getString(8);
+      PatternDef def =
+          new PatternDef(
+              rs.getString(2),
+              rs.getString(3),
+              tool == null ? "*" : tool,
+              Syntax.valueOf(rs.getString(5)),
+              rs.getString(6),
+              rs.getString(7),
+              filter == null ? ResultFilter.ANY : ResultFilter.valueOf(filter),
+              rs.getInt(9),
+              rs.getBoolean(10),
+              rs.getInt(11));
+      out.add(new Stored(rs.getLong(1), def, rs.getBoolean(12)));
     }
     return out;
   }

@@ -11,6 +11,7 @@ import ccsa.core.extract.PromptRow;
 import ccsa.core.extract.SessionSummaryRow;
 import ccsa.core.extract.TaskEventRow;
 import ccsa.core.extract.ToolCallRow;
+import ccsa.core.pattern.PatternCompiler;
 import ccsa.core.pattern.PatternSet;
 import ccsa.core.schema.ColumnDef;
 import ccsa.core.schema.RowSchema;
@@ -29,6 +30,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -147,7 +149,22 @@ public final class IngestWriter {
       List<SourceFileState> files,
       PatternSet patterns) {
     Map<String, List<Map<String, Object>>> rows = extractRows(session, registry, ctx);
-    return db.write(() -> writeSession(session, rows, files, patterns));
+    return db.write(() -> writeSession(session, rows, files, patterns, false));
+  }
+
+  /**
+   * As {@link #ingest(Session, ExtractorRegistry, ExtractContext, List, PatternSet)} with the
+   * patterns of {@code ctx}, and also classifies with every enabled pattern of the {@code pattern}
+   * table, which holds the built-in ones and those created through the API. They are read in the
+   * write transaction, and never written back.
+   */
+  IngestStats ingestWithStoredPatterns(
+      Session session,
+      ExtractorRegistry registry,
+      ExtractContext ctx,
+      List<SourceFileState> files) {
+    Map<String, List<Map<String, Object>>> rows = extractRows(session, registry, ctx);
+    return db.write(() -> writeSession(session, rows, files, ctx.patterns(), true));
   }
 
   /** Runs every extractor that has a table and returns the column values of its rows by table. */
@@ -169,7 +186,8 @@ public final class IngestWriter {
       Session session,
       Map<String, List<Map<String, Object>>> rows,
       List<SourceFileState> files,
-      PatternSet patterns)
+      PatternSet patterns,
+      boolean withStored)
       throws SQLException {
     Map<String, Integer> counts = new LinkedHashMap<>();
     try (Connection c = db.dataSource().getConnection()) {
@@ -203,9 +221,21 @@ public final class IngestWriter {
             patterns.definitions().isEmpty()
                 ? Map.of()
                 : PatternStore.syncPatterns(c, patterns.definitions());
+        PatternSet classifier = patterns;
+        if (withStored) {
+          // The table holds the synced definitions too, so it is the whole set from here on.
+          List<PatternCatalog.Stored> stored = PatternCatalog.listEnabled(c);
+          classifier =
+              PatternCompiler.compile(
+                  stored.stream().map(PatternCatalog.Stored::def).toList(), patterns.mode());
+          patternIds = new HashMap<>();
+          for (PatternCatalog.Stored s : stored) {
+            patternIds.put(s.def().name(), s.id());
+          }
+        }
         counts.put(
             "tool_call_match",
-            PatternStore.writeMatches(c, sessionId, toolCalls, patterns, patternIds));
+            PatternStore.writeMatches(c, sessionId, toolCalls, classifier, patternIds));
         PatternStore.mergeDays(statDays, PatternStore.statDaysOf(c, sessionId));
         PatternStore.refreshStatsForDays(c, statDays);
         affectedAncestors.addAll(PathStore.ancestorsOf(c, touchedPaths));

@@ -35,6 +35,18 @@ Formatting uses google-java-format (Google style); fix violations with:
 ./mvnw spotless:apply
 ```
 
+## Performance benchmarks
+
+```bash
+bash ccsa-bench/perf.sh                                  # 5 GB, 1M tool calls (about 20 GB of disk)
+bash ccsa-bench/perf.sh --size 100MB --tool-calls 20000  # quick run
+```
+
+The script generates a deterministic synthetic `~/.claude` tree from the fixture corpus, times a
+cold `ccsa index` and the grid queries (both with `-Xmx1g`), and writes `results.json` to
+`ccsa-bench/target/perf` (override with `CCSA_PERF_WORK`). It exits 3 when a limit of
+`ccsa-bench/perf-thresholds.json` is exceeded. The nightly job is `.github/workflows/perf.yml`.
+
 ## Work tracking
 
 Tasks are tracked as beads in `.beads/` with the `bead` CLI (bead-rs): `bead list --ready`.

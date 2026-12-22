@@ -251,7 +251,7 @@ public final class Indexer {
       clearData();
       progress.accept("rebuild: cleared the indexed data");
     }
-    // Built-in patterns are idempotent to seed; ingest classifies against ctx.patterns().
+    // Built-in patterns are idempotent to seed; ingest classifies against the stored patterns.
     PatternStore.seedBuiltins(db);
     // The stored file rules apply to every session, as after a re-match of each of them.
     ExtractContext runCtx = FileRuleStore.withStoredRules(db, ctx);
@@ -419,7 +419,7 @@ public final class Indexer {
       }
       Session session =
           SessionAssembler.assemble(s.sessionId(), sources, dbResolver(s.sessionId()));
-      new IngestWriter(db).ingest(session, registry, runCtx, rows, runCtx.patterns());
+      new IngestWriter(db).ingestWithStoredPatterns(session, registry, runCtx, rows);
       if (!archived.isEmpty()) {
         recordArchivedPaths(archived);
       }

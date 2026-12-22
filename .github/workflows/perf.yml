@@ -1,0 +1,69 @@
+# Nightly performance benchmark (PRD §Testing strategy, gate G3).
+#
+# Generates a 5 GB synthetic ~/.claude tree with 1M tool calls (deterministic seed), times a cold
+# `ccsa index` with -Xmx1g and the grid queries against the server, and fails when a limit of
+# ccsa-bench/perf-thresholds.json is exceeded.
+#
+# Run by hand with: gh workflow run perf.yml -f size=200MB -f tool_calls=40000
+# Locally: bash ccsa-bench/perf.sh
+
+name: Performance
+
+on:
+  schedule:
+    - cron: '43 1 * * *'
+  workflow_dispatch:
+    inputs:
+      size:
+        description: 'Corpus size (the thresholds are meant for 5GB)'
+        default: '5GB'
+      tool_calls:
+        description: 'Least number of tool calls'
+        default: '1000000'
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    name: ingest and grid benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # Inputs are passed through the environment, never spliced into the script text.
+      PERF_SIZE: ${{ inputs.size || '5GB' }}
+      PERF_TOOL_CALLS: ${{ inputs.tool_calls || '1000000' }}
+      # /mnt has more free space than the workspace disk: the run needs about 20 GB.
+      CCSA_PERF_WORK: /mnt/ccsa-perf
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin) with Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Prepare the work directory
+        run: |
+          sudo mkdir -p "$CCSA_PERF_WORK"
+          sudo chown "$(id -u):$(id -g)" "$CCSA_PERF_WORK"
+          df -h "$CCSA_PERF_WORK"
+
+      - name: Build and run the benchmarks
+        run: bash ccsa-bench/perf.sh --size "$PERF_SIZE" --tool-calls "$PERF_TOOL_CALLS"
+
+      - name: Upload results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-${{ github.run_id }}
+          path: |
+            ${{ env.CCSA_PERF_WORK }}/results.json
+            ${{ env.CCSA_PERF_WORK }}/ingest.log
+            ${{ env.CCSA_PERF_WORK }}/server.log
+            ${{ env.CCSA_PERF_WORK }}/claude/perf-corpus.json
+          if-no-files-found: ignore
+          retention-days: 90

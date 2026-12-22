@@ -13,7 +13,7 @@
   <artifactId>ccsa-bench</artifactId>
   <packaging>jar</packaging>
   <name>ccsa-bench</name>
-  <description>JMH benchmarks for the session parser. Not shipped: produces benchmarks.jar only.</description>
+  <description>JMH benchmarks for the session parser, and the ingest and grid performance benchmark (perf.sh). Not shipped: produces benchmarks.jar only.</description>
 
   <dependencies>
     <dependency>

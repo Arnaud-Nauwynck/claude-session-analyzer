@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.FileSystemRepoRootResolver;
 import ccsa.core.extract.ExtractorRegistry;
+import ccsa.core.pattern.PatternDef;
+import ccsa.core.pattern.ResultFilter;
+import ccsa.core.pattern.Syntax;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -83,6 +86,31 @@ class IndexerTest {
       rs.next();
       return rs.getLong(1);
     }
+  }
+
+  @Test
+  void indexClassifiesCallsWithBuiltinAndStoredPatterns() throws Exception {
+    writeCorpus();
+    Files.writeString(s1, S1_LINES.replace("ls > out.txt", "git status"));
+    try (Database db = Database.open(dir.resolve("home"))) {
+      run(db, false, new ArrayList<>());
+      String matched =
+          "SELECT COUNT(*) FROM tool_call_match m JOIN pattern p ON p.id = m.pattern_id";
+      assertThat(count(db, matched + " WHERE p.builtin")).isEqualTo(1);
+      assertThat(count(db, "SELECT SUM(calls) FROM pattern_stat_day")).isEqualTo(1);
+
+      // A pattern created through the API outranks the built-in one; a disabled one is ignored.
+      PatternCatalog.insert(db, glob("mine", 1000, true));
+      PatternCatalog.insert(db, glob("off", 2000, false));
+      run(db, true, new ArrayList<>());
+      assertThat(count(db, matched + " WHERE p.name = 'mine'")).isEqualTo(1);
+      assertThat(count(db, "SELECT COUNT(*) FROM tool_call_match")).isEqualTo(1);
+    }
+  }
+
+  private static PatternDef glob(String name, int priority, boolean enabled) {
+    return new PatternDef(
+        name, null, "Bash", Syntax.GLOB, "*", null, ResultFilter.ANY, priority, enabled, 1);
   }
 
   @Test
