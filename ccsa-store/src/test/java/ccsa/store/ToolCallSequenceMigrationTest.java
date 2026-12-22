@@ -10,7 +10,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -54,11 +53,6 @@ class ToolCallSequenceMigrationTest {
   }
 
   private static void migrate(String url, String target) {
-    Flyway.configure()
-        .dataSource(url, "sa", "")
-        .locations("classpath:db/migration")
-        .target(target)
-        .load()
-        .migrate();
+    Migrations.migrate(url, target);
   }
 }

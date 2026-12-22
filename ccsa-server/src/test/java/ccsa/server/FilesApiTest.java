@@ -268,6 +268,30 @@ class FilesApiTest {
     assertThat(get("/file-rules")).isEmpty();
   }
 
+  @Test
+  @Order(9)
+  void digestOfASessionReflectsTheStoredFileRules() throws Exception {
+    // The digest lists modified files only (reads are not listed), so the rule writes. A
+    // command-args rule is heuristic: the digest hides it from filesChanged and counts it instead.
+    String rule = "{\"pattern\":\"Bash(mytool*)\",\"kind\":\"written\",\"from\":\"command-args\"}";
+    String digestUrl = "/sessions/f1/digest?format=json";
+    long before = heuristicOnlyFilesHidden(digestUrl);
+
+    ResponseEntity<String> created = send(HttpMethod.POST, "/file-rules", rule);
+    assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    long id = JSON.readTree(created.getBody()).at("/rule/id").asLong();
+    awaitJob(JSON.readTree(created.getBody()).get("jobId").asLong());
+    assertThat(heuristicOnlyFilesHidden(digestUrl)).isEqualTo(before + 1);
+
+    ResponseEntity<String> deleted = send(HttpMethod.DELETE, "/file-rules/" + id, null);
+    awaitJob(JSON.readTree(deleted.getBody()).get("jobId").asLong());
+    assertThat(heuristicOnlyFilesHidden(digestUrl)).isEqualTo(before);
+  }
+
+  private long heuristicOnlyFilesHidden(String url) throws IOException {
+    return get(url).get("heuristicOnlyFilesHidden").asLong();
+  }
+
   /** The counters of tree rows, keyed by path. */
   private static Map<String, List<String>> counters(JsonNode rows) {
     Map<String, List<String>> out = new LinkedHashMap<>();

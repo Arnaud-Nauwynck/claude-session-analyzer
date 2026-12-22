@@ -51,7 +51,10 @@ class IndexCommandTest {
 
     assertThat(Main.run("index", "--config-dir", cfg.toString(), "--home", home.toString()))
         .isZero();
-    assertThat(out.toString()).contains("1 indexed").contains("indexed cli1");
+    assertThat(out.toString())
+        .contains("1 indexed")
+        .contains("indexed cli1")
+        .contains("ccsa index: compacted");
 
     out.reset();
     assertThat(Main.run("sessions", "--home", home.toString())).isZero();

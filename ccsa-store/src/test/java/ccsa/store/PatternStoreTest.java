@@ -10,6 +10,7 @@ import ccsa.core.extract.FileRules;
 import ccsa.core.pattern.MatchMode;
 import ccsa.core.pattern.PatternCompiler;
 import ccsa.core.pattern.PatternDef;
+import ccsa.core.pattern.PatternLibrary;
 import ccsa.core.pattern.PatternSet;
 import ccsa.core.pattern.ResultFilter;
 import ccsa.core.pattern.Syntax;
@@ -332,5 +333,49 @@ class PatternStoreTest {
       assertThat(Integer.parseInt(counts[0])).isPositive();
       assertThat(counts[0]).isEqualTo(counts[1]);
     }
+  }
+
+  @Test
+  void seedingKeepsABuiltinEditedThroughTheApi() throws Exception {
+    try (Database db = Database.open(dir.resolve("edited"))) {
+      PatternStore.seedBuiltins(db);
+      PatternDef original = PatternLibrary.builtinFile().patterns().get(0);
+      long id = PatternCatalog.findByName(db, original.name()).orElseThrow().id();
+      PatternCatalog.update(db, id, disabled(original));
+
+      PatternStore.seedBuiltins(db);
+
+      PatternCatalog.Stored after = PatternCatalog.find(db, id).orElseThrow();
+      assertThat(after.def().enabled()).isFalse();
+      assertThat(after.builtin()).isFalse();
+    }
+  }
+
+  @Test
+  void seedingDoesNotRecreateABuiltinDeletedThroughTheApi() throws Exception {
+    try (Database db = Database.open(dir.resolve("deleted"))) {
+      PatternStore.seedBuiltins(db);
+      PatternDef original = PatternLibrary.builtinFile().patterns().get(0);
+      long id = PatternCatalog.findByName(db, original.name()).orElseThrow().id();
+      PatternCatalog.delete(db, id);
+
+      PatternStore.seedBuiltins(db);
+
+      assertThat(PatternCatalog.findByName(db, original.name())).isEmpty();
+    }
+  }
+
+  private static PatternDef disabled(PatternDef d) {
+    return new PatternDef(
+        d.name(),
+        d.group(),
+        d.tool(),
+        d.syntax(),
+        d.expression(),
+        d.field(),
+        d.resultFilter(),
+        d.priority(),
+        false,
+        d.version());
   }
 }

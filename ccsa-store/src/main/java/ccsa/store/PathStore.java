@@ -213,41 +213,42 @@ final class PathStore {
     List<Long> all = new ArrayList<>(ancestorIds);
     for (int from = 0; from < all.size(); from += IN_CHUNK) {
       List<Long> chunk = all.subList(from, Math.min(all.size(), from + IN_CHUNK));
-      String in = placeholders(chunk.size());
-      for (String table : List.of("dir_stat", "dir_total")) {
-        try (PreparedStatement ps =
-            c.prepareStatement("DELETE FROM " + table + " WHERE path_id IN (" + in + ")")) {
-          bindAll(ps, chunk);
-          ps.executeUpdate();
-        }
-      }
-      try (PreparedStatement ps =
-          c.prepareStatement(
-              "INSERT INTO dir_stat (path_id, kind, events, distinct_files, sessions, lines,"
-                  + " lines_added, lines_removed, first_ts, last_ts)"
-                  + " SELECT pc.ancestor_id, fe.kind, COUNT(*), COUNT(DISTINCT fe.path_id),"
-                  + " COUNT(DISTINCT fe.session_id), COALESCE(SUM(fe.lines), 0),"
-                  + " COALESCE(SUM(fe.lines_added), 0), COALESCE(SUM(fe.lines_removed), 0),"
-                  + " MIN(fe.ts), MAX(fe.ts)"
-                  + " FROM file_event fe JOIN path_closure pc ON pc.descendant_id = fe.path_id"
-                  + " WHERE pc.ancestor_id IN ("
-                  + in
-                  + ")"
-                  + " GROUP BY pc.ancestor_id, fe.kind")) {
-        bindAll(ps, chunk);
-        ps.executeUpdate();
-      }
-      try (PreparedStatement ps =
-          c.prepareStatement(
-              "INSERT INTO dir_total (path_id, files, sessions)"
-                  + " SELECT pc.ancestor_id, COUNT(DISTINCT fe.path_id),"
-                  + " COUNT(DISTINCT fe.session_id)"
-                  + " FROM file_event fe JOIN path_closure pc ON pc.descendant_id = fe.path_id"
-                  + " WHERE pc.ancestor_id IN ("
-                  + in
-                  + ")"
-                  + " GROUP BY pc.ancestor_id")) {
-        bindAll(ps, chunk);
+      recompute(c, chunk);
+    }
+  }
+
+  /** Recomputes {@code dir_stat} and {@code dir_total} of every path, in one pass. */
+  static void refreshAllDirStats(Connection c) throws SQLException {
+    recompute(c, List.of());
+  }
+
+  /** Recomputes the rollup rows of the given paths, or of all paths when the list is empty. */
+  private static void recompute(Connection c, List<Long> ids) throws SQLException {
+    String in = ids.isEmpty() ? null : placeholders(ids.size());
+    String ofRows = in == null ? "" : " WHERE path_id IN (" + in + ")";
+    String ofAncestors = in == null ? "" : " WHERE pc.ancestor_id IN (" + in + ")";
+    List<String> statements =
+        List.of(
+            "DELETE FROM dir_stat" + ofRows,
+            "DELETE FROM dir_total" + ofRows,
+            "INSERT INTO dir_stat (path_id, kind, events, distinct_files, sessions, lines,"
+                + " lines_added, lines_removed, first_ts, last_ts)"
+                + " SELECT pc.ancestor_id, fe.kind, COUNT(*), COUNT(DISTINCT fe.path_id),"
+                + " COUNT(DISTINCT fe.session_id), COALESCE(SUM(fe.lines), 0),"
+                + " COALESCE(SUM(fe.lines_added), 0), COALESCE(SUM(fe.lines_removed), 0),"
+                + " MIN(fe.ts), MAX(fe.ts)"
+                + " FROM file_event fe JOIN path_closure pc ON pc.descendant_id = fe.path_id"
+                + ofAncestors
+                + " GROUP BY pc.ancestor_id, fe.kind",
+            "INSERT INTO dir_total (path_id, files, sessions)"
+                + " SELECT pc.ancestor_id, COUNT(DISTINCT fe.path_id),"
+                + " COUNT(DISTINCT fe.session_id)"
+                + " FROM file_event fe JOIN path_closure pc ON pc.descendant_id = fe.path_id"
+                + ofAncestors
+                + " GROUP BY pc.ancestor_id");
+    for (String sql : statements) {
+      try (PreparedStatement ps = c.prepareStatement(sql)) {
+        bindAll(ps, ids);
         ps.executeUpdate();
       }
     }

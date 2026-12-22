@@ -6,7 +6,9 @@ import ccsa.store.Database;
 import ccsa.store.Indexer;
 import ccsa.store.SessionWatcher;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.concurrent.Callable;
@@ -92,6 +94,10 @@ final class IndexCommand implements Callable<Integer> {
     }
     Path cfg = configDir != null ? configDir : DriftCommand.defaultConfigDir();
     Path dir = home != null ? home : Database.defaultHome();
+    // A bulk write (the first index, or --rebuild) leaves most of the file as free space that H2
+    // does not return on its own; it is compacted once the database is closed.
+    boolean bulkWrite = rebuild || !Files.exists(Database.dbFile(dir));
+    int exit;
     try (Database db = Database.open(dir)) {
       Archive archive = noArchive ? null : new Archive(dir.resolve("archive"));
       Indexer indexer =
@@ -106,10 +112,30 @@ final class IndexCommand implements Callable<Integer> {
       }
       Indexer.Report r = indexer.index(cfg, rebuild, System.out::println);
       printReport(r);
-      return r.sessionsFailed() == 0 ? EXIT_OK : EXIT_FAILURE;
+      exit = r.sessionsFailed() == 0 ? EXIT_OK : EXIT_FAILURE;
     } catch (IOException e) {
       System.err.println("ccsa index: " + e.getMessage());
       return EXIT_FAILURE;
+    }
+    if (bulkWrite && exit == EXIT_OK) {
+      compactAfterBulkWrite(dir);
+    }
+    return exit;
+  }
+
+  /**
+   * Compacts the closed database. A refusal (another process, such as the server, holds the file)
+   * is reported but does not fail the index, which has already been written.
+   */
+  private static void compactAfterBulkWrite(Path dir) {
+    try {
+      if (Database.compact(dir)) {
+        System.out.println("ccsa index: compacted " + Database.dbFile(dir));
+      }
+    } catch (Database.DatabaseInUseException e) {
+      System.out.println("ccsa index: compaction skipped: " + e.getMessage());
+    } catch (SQLException e) {
+      System.err.println("ccsa index: compaction failed: " + e.getMessage());
     }
   }
 

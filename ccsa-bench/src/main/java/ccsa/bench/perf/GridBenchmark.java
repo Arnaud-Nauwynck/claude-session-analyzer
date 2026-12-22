@@ -115,7 +115,8 @@ final class GridBenchmark {
                         + ",\"latencyMs\":{\"filterType\":\"number\",\"type\":\"greaterThan\","
                         + "\"filter\":5000}",
                     null)));
-    // No E03 column is groupable, so groupBy is measured on the statistics endpoint only.
+    cases.add(new Case("e03-group-tool", e03, i -> body(i, "", "", "\"tool\"")));
+    cases.add(new Case("e03-group-tool-status", e03, i -> body(i, "", "", "\"tool\",\"status\"")));
     cases.add(
         new Case("e03-deep-page", e03, i -> body(deep + i * 100, sort("ts", "desc"), "", null)));
     cases.add(

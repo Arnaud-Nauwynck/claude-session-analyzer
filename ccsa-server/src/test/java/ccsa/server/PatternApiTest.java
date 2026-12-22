@@ -168,6 +168,21 @@ class PatternApiTest {
     assertThat(page.at("/rows/0/patternId").asLong()).isEqualTo(lsId);
     assertThat(page.at("/rows/0/daily")).hasSize(30);
 
+    // Unfiltered by pattern, the daily counts come from pattern_stat_day; a filter that keeps every
+    // call forces the fact table. Both must agree, and the days must add up to the calls.
+    JsonNode fromDays = stats("?groupBy=pattern", "{}");
+    JsonNode fromFacts =
+        stats(
+            "?groupBy=pattern",
+            "{\"filterModel\":{\"tool\":{\"filterType\":\"text\",\"type\":\"contains\","
+                + "\"filter\":\"\"}}}");
+    assertThat(fromDays.at("/rows/0/daily")).isEqualTo(fromFacts.at("/rows/0/daily"));
+    long days = 0;
+    for (JsonNode d : fromDays.at("/rows/0/daily")) {
+      days += d.asLong();
+    }
+    assertThat(days).isEqualTo(fromDays.at("/rows/0/calls").asLong());
+
     JsonNode all =
         stats(
             "?groupBy=group,tool,session,model,agent,week",

@@ -3,6 +3,7 @@ package ccsa.cli;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.FileSystemRepoRootResolver;
 import ccsa.core.context.RepoRootResolver;
+import ccsa.core.extract.RepoFileIndex;
 import ccsa.core.extract.TodoFile;
 import ccsa.core.extract.TodoFileReader;
 import java.io.IOException;
@@ -11,6 +12,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
 
 /** Builds the extract context every command uses. */
 final class CliContext {
@@ -20,6 +23,12 @@ final class CliContext {
    * output does not depend on the directories of the machine.
    */
   static RepoRootResolver repoRoots = new FileSystemRepoRootResolver();
+
+  /**
+   * The files under a repo root (E18 scanner tokens). Production reads the disk; tests replace it
+   * so the output does not depend on the checkout.
+   */
+  static Function<String, Set<String>> repoFiles = RepoFileIndex::of;
 
   /**
    * The config directory as used to classify paths ({@code (claude)} versus {@code (external)}).
@@ -36,7 +45,8 @@ final class CliContext {
             claudeConfigDirForPaths != null ? claudeConfigDirForPaths : configDir.toString(),
             repoRoots,
             Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
-        .withTodoFiles(todoFiles(configDir));
+        .withTodoFiles(todoFiles(configDir))
+        .withRepoFiles(repoFiles);
   }
 
   /**

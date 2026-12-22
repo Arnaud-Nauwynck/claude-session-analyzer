@@ -141,6 +141,29 @@ class IndexerTest {
   }
 
   @Test
+  void dirStatsAreRefreshedAtTheEndOfTheRunAndRepairedByTheNextOne() throws Exception {
+    writeCorpus();
+    try (Database db = Database.open(dir.resolve("home"))) {
+      run(db, false, new ArrayList<>());
+      String events = "SELECT COALESCE(SUM(events), 0) FROM dir_stat";
+      long complete = count(db, events);
+      assertThat(complete).isPositive();
+      assertThat(count(db, "SELECT COUNT(*) FROM dir_dirty")).isZero();
+
+      // As left by a run killed after its sessions were committed.
+      try (Connection c = db.dataSource().getConnection();
+          Statement st = c.createStatement()) {
+        st.executeUpdate("DELETE FROM dir_stat");
+        st.executeUpdate("DELETE FROM dir_total");
+        st.executeUpdate("INSERT INTO dir_dirty (path_id) SELECT id FROM path");
+      }
+      assertThat(run(db, false, new ArrayList<>()).sessionsIndexed()).isZero();
+      assertThat(count(db, events)).isEqualTo(complete);
+      assertThat(count(db, "SELECT COUNT(*) FROM dir_dirty")).isZero();
+    }
+  }
+
+  @Test
   void appendingLinesReindexesOnlyThatSession() throws Exception {
     writeCorpus();
     try (Database db = Database.open(dir.resolve("home"))) {

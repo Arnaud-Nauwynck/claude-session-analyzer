@@ -140,8 +140,25 @@ public final class PatternStatsQuery {
       for (Record rec : translated.rows().fetch()) {
         page.add(new LinkedHashMap<>(rec.intoMap()));
       }
-      addDaily(dsl, fact, where, keys, page);
-      long lastRow = ((Number) translated.count().fetch().get(0).get(0)).longValue();
+      // Unfiltered requests by pattern or group read the daily counts from pattern_stat_day, which
+      // holds the same calls per pattern, project and day; the fact table is not scanned for them.
+      boolean fromDays =
+          callFilters.isEmpty()
+              && keys.stream()
+                  .allMatch(d -> d.column().equals("pattern") || d.column().equals("pattern_group"));
+      addDaily(dsl, fact, where, keys, page, fromDays);
+      // A page shorter than its block ends the result, so the total follows from it; the count
+      // query would aggregate every match again. An empty page past the first row says nothing
+      // about the total, so it still counts.
+      int start = r.startRow() == null ? 0 : r.startRow();
+      int block =
+          (r.endRow() == null ? start + GridQueryTranslator.DEFAULT_BLOCK_SIZE : r.endRow())
+              - start;
+      boolean complete = page.size() < block && (start == 0 || !page.isEmpty());
+      long lastRow =
+          complete
+              ? start + page.size()
+              : ((Number) translated.count().fetch().get(0).get(0)).longValue();
       return new Page(page, lastRow);
     } catch (SQLException e) {
       throw new IllegalStateException("cannot read pattern statistics", e);
@@ -185,7 +202,8 @@ public final class PatternStatsQuery {
       Table<?> fact,
       Condition where,
       List<Dimension> keys,
-      List<Map<String, Object>> page) {
+      List<Map<String, Object>> page,
+      boolean fromDays) {
     if (page.isEmpty()) {
       return;
     }
@@ -203,18 +221,44 @@ public final class PatternStatsQuery {
       return;
     }
     LocalDate first = latest.toLocalDate().minusDays(DAILY_DAYS - 1L);
-    List<Field<?>> fields = new ArrayList<>();
-    keys.forEach(d -> fields.add(field(d.column())));
-    fields.add(field("d"));
-    List<Field<?>> selects = new ArrayList<>(fields);
-    selects.add(DSL.count());
-    for (Record rec :
-        dsl.select(selects)
-            .from(fact)
-            .where(where.and(field("d").cast(String.class).ge(first.toString())))
-            .groupBy(fields)
-            .fetch()) {
-      Object[] values = rec.intoArray();
+    List<Object[]> rows = new ArrayList<>();
+    if (fromDays) {
+      // pattern_stat_day has no session project, so only the pattern and group keys take this path.
+      List<String> selects = new ArrayList<>();
+      List<String> groups = new ArrayList<>();
+      for (int k = 0; k < keys.size(); k++) {
+        String expr = keys.get(k).column().equals("pattern") ? "p.name" : "g.name";
+        selects.add(expr + " AS k" + k);
+        groups.add(expr);
+      }
+      String sql =
+          "SELECT "
+              + String.join(", ", selects)
+              + ", CAST(sd.\"day\" AS VARCHAR) AS d, SUM(sd.calls) AS n"
+              + " FROM pattern_stat_day sd JOIN pattern p ON p.id = sd.pattern_id"
+              + " LEFT JOIN pattern_group g ON g.id = p.group_id"
+              + " WHERE sd.\"day\" >= ? GROUP BY "
+              + String.join(", ", groups)
+              + ", sd.\"day\"";
+      for (Record rec : dsl.resultQuery(sql, first).fetch()) {
+        rows.add(rec.intoArray());
+      }
+    } else {
+      List<Field<?>> fields = new ArrayList<>();
+      keys.forEach(d -> fields.add(field(d.column())));
+      fields.add(field("d"));
+      List<Field<?>> selects = new ArrayList<>(fields);
+      selects.add(DSL.count());
+      for (Record rec :
+          dsl.select(selects)
+              .from(fact)
+              .where(where.and(field("d").cast(String.class).ge(first.toString())))
+              .groupBy(fields)
+              .fetch()) {
+        rows.add(rec.intoArray());
+      }
+    }
+    for (Object[] values : rows) {
       long[] days = daily.get(Arrays.asList(Arrays.copyOf(values, keys.size())));
       if (days == null) {
         continue; // a group outside the requested page

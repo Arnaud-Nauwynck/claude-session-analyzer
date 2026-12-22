@@ -7,7 +7,7 @@
 -- a failed call of the same pattern.
 
 -- The position of every call in its session and agent, with its token share.
-CREATE VIEW tool_call_sequence AS
+CREATE OR REPLACE VIEW tool_call_sequence AS
 SELECT
   t.id         AS tool_call_id,
   t.session_id AS session_id,
@@ -22,7 +22,7 @@ LEFT JOIN (
   GROUP BY session_id, message_id
 ) a ON a.session_id = t.session_id AND a.message_id = t.assistant_message_id;
 
-CREATE VIEW pattern_stat AS
+CREATE OR REPLACE VIEW pattern_stat AS
 SELECT
   x.pattern_id                                   AS pattern_id,
   p.name                                         AS pattern_name,

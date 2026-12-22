@@ -138,12 +138,22 @@ class GridQueryTranslatorTest {
 
   @Test
   void groupByMustUseGroupableColumnsAndNoDuplicates() {
-    assertThatThrownBy(() -> tools.translate(new GridRequest(0, 10, null, null, List.of("tool"))))
+    assertThatThrownBy(() -> tools.translate(new GridRequest(0, 10, null, null, List.of("input"))))
         .isInstanceOf(BadGridRequestException.class)
         .hasMessageContaining("not groupable");
     assertThatThrownBy(
             () -> tools.translate(new GridRequest(0, 10, null, null, List.of("tool", "tool"))))
         .isInstanceOf(BadGridRequestException.class);
+  }
+
+  @Test
+  void groupByAcceptsToolStatusAndSession() {
+    for (String col : List.of("tool", "status", "sessionId")) {
+      assertThat(
+              H2.renderInlined(
+                  tools.translate(new GridRequest(0, 10, null, null, List.of(col))).rows()))
+          .contains("group by");
+    }
   }
 
   @Test

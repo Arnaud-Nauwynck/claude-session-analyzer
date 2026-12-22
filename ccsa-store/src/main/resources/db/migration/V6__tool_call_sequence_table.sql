@@ -1,10 +1,14 @@
 -- tool_call_sequence was a window-function view. H2 cannot push a join predicate into it, so the
 -- pattern statistics evaluated it once per matched call. It is now a table that ingest fills for
 -- one session at a time, in the transaction that writes the calls of that session.
-DROP VIEW pattern_stat;
-DROP VIEW tool_call_sequence;
+-- DROP TABLE IF EXISTS also drops a view of that name (H2 2.3), and DROP VIEW IF EXISTS does not
+-- drop a table. So this statement works whether the first version of the table was the view of
+-- version 3 or a table that an earlier, killed run created. The table is derived from tool_call,
+-- so it is recreated and filled again.
+DROP VIEW IF EXISTS pattern_stat;
+DROP TABLE IF EXISTS tool_call_sequence;
 
-CREATE INDEX assistant_turn_message_idx ON assistant_turn (session_id, message_id);
+CREATE INDEX IF NOT EXISTS assistant_turn_message_idx ON assistant_turn (session_id, message_id);
 
 -- The position of every call in its session and agent, its token share and its model.
 CREATE TABLE tool_call_sequence (
@@ -26,7 +30,7 @@ SELECT
     WHERE a.session_id = t.session_id AND a.message_id = t.assistant_message_id)
 FROM tool_call t;
 
-CREATE VIEW pattern_stat AS
+CREATE OR REPLACE VIEW pattern_stat AS
 SELECT
   x.pattern_id                                   AS pattern_id,
   p.name                                         AS pattern_name,

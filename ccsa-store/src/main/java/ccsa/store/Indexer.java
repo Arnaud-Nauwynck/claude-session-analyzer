@@ -98,6 +98,7 @@ public final class Indexer {
           "tool_call_match",
           "dir_stat",
           "dir_total",
+          "dir_dirty",
           "path_closure",
           "path",
           "error_event",
@@ -232,6 +233,33 @@ public final class Indexer {
       String error) {}
 
   /**
+   * A session parsed and extracted, waiting for its chunk to be written. {@code write} is null when
+   * parsing failed, and then {@code error} says why.
+   */
+  private record Prepared(
+      String sessionId,
+      int files,
+      long entries,
+      long skippedLines,
+      DriftReport drift,
+      IngestWriter.PreparedSession write,
+      String error) {
+
+    SessionOutcome outcome() {
+      return new SessionOutcome(sessionId, files, entries, skippedLines, drift, error);
+    }
+  }
+
+  /** Most sessions written in one transaction. */
+  static final int CHUNK_MAX_SESSIONS = 32;
+
+  /**
+   * Most source bytes written in one transaction. The extracted rows of a chunk are held in memory
+   * until its write is done, so this bounds the heap used by the writer.
+   */
+  static final long CHUNK_MAX_BYTES = 8L * 1024 * 1024;
+
+  /**
    * Indexes every local session under {@code configDir}.
    *
    * @param configDir the Claude config directory (holds {@code projects/})
@@ -289,26 +317,44 @@ public final class Indexer {
     }
 
     List<SessionOutcome> outcomes = new ArrayList<>();
+    IngestWriter writer = new IngestWriter(db);
     Semaphore permits = new Semaphore(parallelism);
-    try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-      List<Future<SessionOutcome>> futures = new ArrayList<>();
-      for (SessionFiles s : dirty) {
-        List<FileState> states = statesOfDirty.get(s.sessionId());
-        futures.add(
-            pool.submit(
-                () -> {
-                  permits.acquire();
-                  try {
-                    return indexSession(s, states, runCtx);
-                  } finally {
-                    permits.release();
-                  }
-                }));
+    // Chunks are written one at a time on this thread, while the next chunk is being parsed. The
+    // writes themselves run on the database writer thread (see Database.write).
+    try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor();
+        ExecutorService flusher = Executors.newSingleThreadExecutor()) {
+      Future<List<SessionOutcome>> pendingWrite = null;
+      for (List<SessionFiles> chunk : chunksOf(dirty, statesOfDirty)) {
+        List<Future<Prepared>> parsing = new ArrayList<>();
+        for (SessionFiles s : chunk) {
+          List<FileState> states = statesOfDirty.get(s.sessionId());
+          parsing.add(
+              pool.submit(
+                  () -> {
+                    permits.acquire();
+                    try {
+                      return prepareSession(s, states, runCtx);
+                    } finally {
+                      permits.release();
+                    }
+                  }));
+        }
+        List<Prepared> prepared = new ArrayList<>(chunk.size());
+        for (Future<Prepared> f : parsing) {
+          prepared.add(await(f));
+        }
+        if (pendingWrite != null) {
+          outcomes.addAll(await(pendingWrite));
+        }
+        pendingWrite = flusher.submit(() -> writeChunk(writer, prepared));
       }
-      for (Future<SessionOutcome> f : futures) {
-        outcomes.add(await(f));
+      if (pendingWrite != null) {
+        outcomes.addAll(await(pendingWrite));
       }
     }
+
+    // Once for the whole run; also repairs what a killed run left stale.
+    writer.refreshDirtyDirStats();
 
     int indexed = 0;
     long entries = 0;
@@ -345,25 +391,7 @@ public final class Indexer {
         errors);
   }
 
-  /** Sets {@code session_file.archived_path} for each source path (path to archive path). */
-  private void recordArchivedPaths(Map<String, String> archivedByPath) {
-    db.write(
-        () -> {
-          try (Connection c = db.dataSource().getConnection();
-              PreparedStatement ps =
-                  c.prepareStatement("UPDATE session_file SET archived_path = ? WHERE path = ?")) {
-            for (Map.Entry<String, String> e : archivedByPath.entrySet()) {
-              ps.setString(1, e.getValue());
-              ps.setString(2, e.getKey());
-              ps.addBatch();
-            }
-            ps.executeBatch();
-          }
-          return null;
-        });
-  }
-
-  private static SessionOutcome await(Future<SessionOutcome> f) throws IOException {
+  private static <T> T await(Future<T> f) throws IOException {
     try {
       return f.get();
     } catch (InterruptedException e) {
@@ -374,9 +402,74 @@ public final class Indexer {
     }
   }
 
-  /** Parses, assembles and writes one session. Failures are returned, not thrown. */
-  private SessionOutcome indexSession(
-      SessionFiles s, List<FileState> states, ExtractContext runCtx) {
+  /**
+   * Splits the dirty sessions, in order, into chunks of at most {@link #CHUNK_MAX_SESSIONS}
+   * sessions and {@link #CHUNK_MAX_BYTES} source bytes (a chunk always has at least one session).
+   */
+  static List<List<SessionFiles>> chunksOf(
+      List<SessionFiles> dirty, Map<String, List<FileState>> statesOfDirty) {
+    List<List<SessionFiles>> chunks = new ArrayList<>();
+    List<SessionFiles> current = new ArrayList<>();
+    long bytes = 0;
+    for (SessionFiles s : dirty) {
+      long size = statesOfDirty.get(s.sessionId()).stream().mapToLong(FileState::size).sum();
+      if (!current.isEmpty()
+          && (current.size() >= CHUNK_MAX_SESSIONS || bytes + size > CHUNK_MAX_BYTES)) {
+        chunks.add(current);
+        current = new ArrayList<>();
+        bytes = 0;
+      }
+      current.add(s);
+      bytes += size;
+    }
+    if (!current.isEmpty()) {
+      chunks.add(current);
+    }
+    return chunks;
+  }
+
+  /**
+   * Writes a chunk in one transaction, so a killed run leaves none of its sessions half written.
+   * When that transaction fails, each session of the chunk is written in its own transaction, so
+   * one bad session fails only itself. Returns one outcome per session, in order.
+   */
+  private static List<SessionOutcome> writeChunk(IngestWriter writer, List<Prepared> chunk) {
+    List<IngestWriter.PreparedSession> batch = new ArrayList<>();
+    for (Prepared p : chunk) {
+      if (p.write() != null) {
+        batch.add(p.write());
+      }
+    }
+    boolean batchOk = batch.isEmpty();
+    if (!batchOk) {
+      try {
+        writer.writeBatch(batch);
+        batchOk = true;
+      } catch (RuntimeException e) {
+        // Rolled back by the failed transaction; retried one session at a time below.
+      }
+    }
+    List<SessionOutcome> outcomes = new ArrayList<>(chunk.size());
+    for (Prepared p : chunk) {
+      if (p.write() == null) {
+        outcomes.add(p.outcome());
+      } else if (batchOk) {
+        outcomes.add(p.outcome());
+      } else {
+        try {
+          writer.writeBatch(List.of(p.write()));
+          outcomes.add(p.outcome());
+        } catch (RuntimeException e) {
+          outcomes.add(
+              new SessionOutcome(p.sessionId(), p.files(), 0, 0, new DriftReport(), describe(e)));
+        }
+      }
+    }
+    return outcomes;
+  }
+
+  /** Parses, assembles and extracts one session, without writing it. Failures are returned. */
+  private Prepared prepareSession(SessionFiles s, List<FileState> states, ExtractContext runCtx) {
     try {
       DriftReport drift = new DriftReport();
       List<SourceFile> sources = new ArrayList<>();
@@ -419,13 +512,11 @@ public final class Indexer {
       }
       Session session =
           SessionAssembler.assemble(s.sessionId(), sources, dbResolver(s.sessionId()));
-      new IngestWriter(db).ingestWithStoredPatterns(session, registry, runCtx, rows);
-      if (!archived.isEmpty()) {
-        recordArchivedPaths(archived);
-      }
-      return new SessionOutcome(s.sessionId(), states.size(), entries, skipped, drift, null);
+      IngestWriter.PreparedSession write =
+          new IngestWriter(db).prepareStored(session, registry, runCtx, rows, archived);
+      return new Prepared(s.sessionId(), states.size(), entries, skipped, drift, write, null);
     } catch (IOException | RuntimeException e) {
-      return new SessionOutcome(s.sessionId(), states.size(), 0, 0, new DriftReport(), describe(e));
+      return new Prepared(s.sessionId(), states.size(), 0, 0, new DriftReport(), null, describe(e));
     }
   }
 

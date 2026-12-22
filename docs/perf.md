@@ -84,3 +84,45 @@ took 30.7 s.
 
 The limit is 300 ms; only `e03-first-page` meets it. Cases slower than the 60 s per-case budget have
 few samples, so their p95 is close to a single measurement. G3 is not met.
+
+## E03 sort indexes (bead-13r)
+
+The grid sorts E03 by `ts`, `latencyMs` and `resultBytes`, then by `id`, and pages with OFFSET. Without
+an index each page sorted the whole `tool_call` table. Migration `V7__tool_call_sort_indexes.sql`
+adds one index per sort column: `(ts DESC, id ASC)`, `(latency_ms DESC, id ASC)` and
+`(result_bytes DESC, id ASC)`.
+
+Measured on a synthetic `tool_call` table of 1,000,000 rows, through `GridQueryTranslator` on H2 2.3
+(JDK 21, no server process and no 1 GB heap, so not the bench setup):
+
+| Request | Before | After |
+|---|---:|---:|
+| first page, unsorted | 14-25 ms | 10-19 ms |
+| sort ts desc | 1054-3732 ms | 8-32 ms |
+| sort latency desc | 987-1070 ms | 6-12 ms |
+| filter tool = Bash, sort ts desc | 673-760 ms | 17-124 ms |
+| deep page (offset 500,000), sort ts desc | 1327-1409 ms | 42-292 ms |
+
+Filtered counts (`lastRow`) still scan the table (about 1-3 s for `filePath contains`). The grid
+does not wait for them longer than the 200 ms of `GridRowCounter`, so they do not add to page
+latency; they return -1 until the count is ready.
+
+Not verified here: the full `perf.sh` run (5 GB ingest, 1 GB heap, server), so G3 is not yet
+confirmed. The indexes also make ingest slower and the database larger; the database-size gate
+(`dbMaxRatio`) is already exceeded in the baseline above, and the index size was not measured.
+
+## Ingest: directory rollups once per run (bead-zxc)
+
+`dir_stat` and `dir_total` were recomputed after every session. They are now recorded as stale in
+`dir_dirty` and recomputed once at the end of the run (`V9__dir_dirty.sql`). Server-side readers see
+the file tree counters only when the run ends.
+
+`ccsa index` on a 600 MB corpus (120k tool calls, 656 sessions), `-Xmx1g`, JDK 21, same machine,
+not idle. Alternating runs: 83-84 s with a refresh per session, 67-68 s with one per run (about
+9 MB/s), about 20% less. The 5 GB run was not repeated. Linear
+extrapolation is about 560 s or more, so the 180 s limit is still not met.
+
+What is left, by share of writer-thread samples in the last run: commits (about 25%, `WRITE_DELAY=0`
+writes each session's commit to the file), row inserts into indexed tables (25%), new `path` and
+`path_closure` rows (18%) and the final rollup (14%). One thread does all database writes, and it is
+busy for the whole run, so parsing faster does not help.

@@ -1,5 +1,6 @@
 package ccsa.core.extract;
 
+import ccsa.core.schema.Column;
 import ccsa.core.session.ToolCall;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
@@ -35,15 +36,15 @@ import java.time.Instant;
  */
 public record ToolCallRow(
     String toolUseId,
-    String sessionId,
+    @Column(groupable = true) String sessionId,
     String agentId,
     String entryUuid,
     String promptUuid,
     String assistantMessageId,
-    String tool,
+    @Column(groupable = true) String tool,
     String inputDigest,
     JsonNode input,
-    ToolCall.Status status,
+    @Column(groupable = true) ToolCall.Status status,
     boolean isError,
     long resultBytes,
     String errorHead,

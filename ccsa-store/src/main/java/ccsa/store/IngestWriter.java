@@ -23,7 +23,9 @@ import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -148,23 +150,139 @@ public final class IngestWriter {
       ExtractContext ctx,
       List<SourceFileState> files,
       PatternSet patterns) {
-    Map<String, List<Map<String, Object>>> rows = extractRows(session, registry, ctx);
-    return db.write(() -> writeSession(session, rows, files, patterns, false));
+    PreparedSession p =
+        new PreparedSession(
+            session, extractRows(session, registry, ctx), files, patterns, false, false, Map.of());
+    return writeBatch(List.of(p)).get(0);
   }
 
   /**
-   * As {@link #ingest(Session, ExtractorRegistry, ExtractContext, List, PatternSet)} with the
-   * patterns of {@code ctx}, and also classifies with every enabled pattern of the {@code pattern}
-   * table, which holds the built-in ones and those created through the API. They are read in the
-   * write transaction, and never written back.
+   * A session whose extracts are computed, waiting for {@link #writeBatch}.
+   *
+   * @param archivedPaths live path to archive copy, recorded in {@code session_file}
    */
-  IngestStats ingestWithStoredPatterns(
+  public record PreparedSession(
+      Session session,
+      Map<String, List<Map<String, Object>>> rows,
+      List<SourceFileState> files,
+      PatternSet patterns,
+      boolean withStored,
+      boolean deferDirStats,
+      Map<String, String> archivedPaths) {
+
+    public PreparedSession {
+      archivedPaths = Map.copyOf(archivedPaths);
+    }
+  }
+
+  /**
+   * Computes the extracts of {@code session} for the stored patterns, without touching the
+   * database. Pass the result to {@link #writeBatch}. The write classifies with every enabled
+   * pattern of the {@code pattern} table, which holds the built-in ones and those created through
+   * the API; they are read in the write transaction and never written back.
+   *
+   * <p>{@code dir_stat} is not refreshed: the stale paths are recorded in {@code dir_dirty}, and
+   * the caller runs {@link #refreshDirtyDirStats} after its last session.
+   */
+  public PreparedSession prepareStored(
       Session session,
       ExtractorRegistry registry,
       ExtractContext ctx,
-      List<SourceFileState> files) {
-    Map<String, List<Map<String, Object>>> rows = extractRows(session, registry, ctx);
-    return db.write(() -> writeSession(session, rows, files, ctx.patterns(), true));
+      List<SourceFileState> files,
+      Map<String, String> archivedPaths) {
+    return new PreparedSession(
+        session,
+        extractRows(session, registry, ctx),
+        files,
+        ctx.patterns(),
+        true,
+        true,
+        archivedPaths);
+  }
+
+  /**
+   * Writes several prepared sessions in ONE transaction on the writer thread. The batch is
+   * all-or-nothing: a killed process or a failure leaves none of its sessions written, so their
+   * {@code session_file} rows stay as they were and the next run indexes them again. Path ids are
+   * cached across the sessions of the batch.
+   *
+   * @throws RuntimeException when the transaction fails; it is rolled back
+   */
+  public List<IngestStats> writeBatch(List<PreparedSession> batch) {
+    return db.write(
+        () -> {
+          try (Connection c = db.dataSource().getConnection()) {
+            boolean autoCommit = c.getAutoCommit();
+            c.setAutoCommit(false);
+            try {
+              Map<Long, PathStore> paths = new HashMap<>();
+              List<IngestStats> stats = new ArrayList<>(batch.size());
+              for (PreparedSession p : batch) {
+                stats.add(writeOne(c, p, paths));
+              }
+              c.commit();
+              return stats;
+            } catch (SQLException | RuntimeException e) {
+              c.rollback();
+              throw e;
+            } finally {
+              c.setAutoCommit(autoCommit);
+            }
+          }
+        });
+  }
+
+  /**
+   * Recomputes {@code dir_stat} for the paths recorded in {@code dir_dirty}, including those left
+   * by an earlier run that did not finish, and clears the record, in one transaction.
+   */
+  void refreshDirtyDirStats() {
+    db.write(
+        () -> {
+          try (Connection c = db.dataSource().getConnection()) {
+            boolean autoCommit = c.getAutoCommit();
+            c.setAutoCommit(false);
+            try (Statement st = c.createStatement()) {
+              List<Long> dirty = new ArrayList<>();
+              try (ResultSet rs = st.executeQuery("SELECT path_id FROM dir_dirty")) {
+                while (rs.next()) {
+                  dirty.add(rs.getLong(1));
+                }
+              }
+              long paths;
+              try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM path")) {
+                rs.next();
+                paths = rs.getLong(1);
+              }
+              // Each chunk of a partial refresh reads much of file_event, so when a large part of
+              // the tree is stale, as on a first index, one pass over everything is cheaper.
+              if (dirty.size() > paths / 10) {
+                PathStore.refreshAllDirStats(c);
+              } else {
+                PathStore.refreshDirStats(c, dirty);
+              }
+              st.executeUpdate("DELETE FROM dir_dirty");
+              c.commit();
+            } catch (SQLException | RuntimeException e) {
+              c.rollback();
+              throw e;
+            } finally {
+              c.setAutoCommit(autoCommit);
+            }
+          }
+          return null;
+        });
+  }
+
+  private static void markDirsDirty(Connection c, Set<Long> pathIds) throws SQLException {
+    try (PreparedStatement ps =
+        c.prepareStatement("MERGE INTO dir_dirty (path_id) KEY (path_id) VALUES (?)")) {
+      for (long pathId : pathIds) {
+        ps.setLong(1, pathId);
+        ps.addBatch();
+      }
+      ps.executeBatch();
+    }
   }
 
   /** Runs every extractor that has a table and returns the column values of its rows by table. */
@@ -182,74 +300,82 @@ public final class IngestWriter {
     return byTable;
   }
 
-  private IngestStats writeSession(
-      Session session,
-      Map<String, List<Map<String, Object>>> rows,
-      List<SourceFileState> files,
-      PatternSet patterns,
-      boolean withStored)
+  /** Writes one prepared session inside the transaction of {@code c}; it does not commit. */
+  private static IngestStats writeOne(Connection c, PreparedSession p, Map<Long, PathStore> paths)
       throws SQLException {
+    Session session = p.session();
+    Map<String, List<Map<String, Object>>> rows = p.rows();
     Map<String, Integer> counts = new LinkedHashMap<>();
-    try (Connection c = db.dataSource().getConnection()) {
-      boolean autoCommit = c.getAutoCommit();
-      c.setAutoCommit(false);
-      try {
-        String sessionId = session.id();
-        // The ancestors of the old file events: their dir_stat rows change when the session goes.
-        Set<Long> affectedAncestors =
-            new LinkedHashSet<>(PathStore.ancestorsOfSession(c, sessionId));
-        // The project days of the old tool calls: their pattern statistics change when they go.
-        Map<Long, Set<LocalDate>> statDays = PatternStore.statDaysOf(c, sessionId);
-        deleteSession(c, sessionId);
-        List<Map<String, Object>> sessionRows = rows.getOrDefault("session", List.of());
-        long projectId = upsertProject(c, session, sessionRows);
-        for (Map<String, Object> row : sessionRows) {
-          row.put("project_id", projectId);
-        }
-        Set<Long> touchedPaths =
-            assignPaths(c, projectId, rows.getOrDefault("file_event", List.of()));
-        // The session row first: agents and every child table reference it.
-        counts.put("session", insertRows(c, "session", sessionRows));
-        int agents = insertAgents(c, session);
-        for (String table : TABLE_OF_ROW.values().stream().distinct().toList()) {
-          if (!table.equals("session")) {
-            counts.put(table, insertRows(c, table, rows.getOrDefault(table, List.of())));
-          }
-        }
-        insertToolCallSequence(c, sessionId);
-        List<Map<String, Object>> toolCalls = rows.getOrDefault("tool_call", List.of());
-        Map<String, Long> patternIds =
-            patterns.definitions().isEmpty()
-                ? Map.of()
-                : PatternStore.syncPatterns(c, patterns.definitions());
-        PatternSet classifier = patterns;
-        if (withStored) {
-          // The table holds the synced definitions too, so it is the whole set from here on.
-          List<PatternCatalog.Stored> stored = PatternCatalog.listEnabled(c);
-          classifier =
-              PatternCompiler.compile(
-                  stored.stream().map(PatternCatalog.Stored::def).toList(), patterns.mode());
-          patternIds = new HashMap<>();
-          for (PatternCatalog.Stored s : stored) {
-            patternIds.put(s.def().name(), s.id());
-          }
-        }
-        counts.put(
-            "tool_call_match",
-            PatternStore.writeMatches(c, sessionId, toolCalls, classifier, patternIds));
-        PatternStore.mergeDays(statDays, PatternStore.statDaysOf(c, sessionId));
-        PatternStore.refreshStatsForDays(c, statDays);
-        affectedAncestors.addAll(PathStore.ancestorsOf(c, touchedPaths));
-        PathStore.refreshDirStats(c, affectedAncestors);
-        int sessionFiles = upsertSessionFiles(c, files);
-        c.commit();
-        return new IngestStats(sessionId, counts, agents, sessionFiles);
-      } catch (SQLException | RuntimeException e) {
-        c.rollback();
-        throw e;
-      } finally {
-        c.setAutoCommit(autoCommit);
+    String sessionId = session.id();
+    // The ancestors of the old file events: their dir_stat rows change when the session goes.
+    Set<Long> affectedAncestors = new LinkedHashSet<>(PathStore.ancestorsOfSession(c, sessionId));
+    // The project days of the old tool calls: their pattern statistics change when they go.
+    Map<Long, Set<LocalDate>> statDays = PatternStore.statDaysOf(c, sessionId);
+    deleteSession(c, sessionId);
+    List<Map<String, Object>> sessionRows = rows.getOrDefault("session", List.of());
+    long projectId = upsertProject(c, session, sessionRows);
+    for (Map<String, Object> row : sessionRows) {
+      row.put("project_id", projectId);
+    }
+    Set<Long> touchedPaths =
+        assignPaths(c, projectId, rows.getOrDefault("file_event", List.of()), paths);
+    // The session row first: agents and every child table reference it.
+    counts.put("session", insertRows(c, "session", sessionRows));
+    int agents = insertAgents(c, session);
+    for (String table : TABLE_OF_ROW.values().stream().distinct().toList()) {
+      if (!table.equals("session")) {
+        counts.put(table, insertRows(c, table, rows.getOrDefault(table, List.of())));
       }
+    }
+    insertToolCallSequence(c, sessionId);
+    List<Map<String, Object>> toolCalls = rows.getOrDefault("tool_call", List.of());
+    PatternSet patterns = p.patterns();
+    Map<String, Long> patternIds =
+        patterns.definitions().isEmpty()
+            ? Map.of()
+            : PatternStore.seedPatterns(c, patterns.definitions());
+    PatternSet classifier = patterns;
+    if (p.withStored()) {
+      // The table holds the synced definitions too, so it is the whole set from here on.
+      List<PatternCatalog.Stored> stored = PatternCatalog.listEnabled(c);
+      classifier =
+          PatternCompiler.compile(
+              stored.stream().map(PatternCatalog.Stored::def).toList(), patterns.mode());
+      patternIds = new HashMap<>();
+      for (PatternCatalog.Stored s : stored) {
+        patternIds.put(s.def().name(), s.id());
+      }
+    }
+    counts.put(
+        "tool_call_match",
+        PatternStore.writeMatches(c, sessionId, toolCalls, classifier, patternIds));
+    PatternStore.mergeDays(statDays, PatternStore.statDaysOf(c, sessionId));
+    PatternStore.refreshStatsForDays(c, statDays);
+    affectedAncestors.addAll(PathStore.ancestorsOf(c, touchedPaths));
+    if (p.deferDirStats()) {
+      markDirsDirty(c, affectedAncestors);
+    } else {
+      PathStore.refreshDirStats(c, affectedAncestors);
+    }
+    int sessionFiles = upsertSessionFiles(c, p.files());
+    updateArchivedPaths(c, p.archivedPaths());
+    return new IngestStats(sessionId, counts, agents, sessionFiles);
+  }
+
+  /** Sets {@code session_file.archived_path} for each live path of the session files. */
+  private static void updateArchivedPaths(Connection c, Map<String, String> archivedByPath)
+      throws SQLException {
+    if (archivedByPath.isEmpty()) {
+      return;
+    }
+    try (PreparedStatement ps =
+        c.prepareStatement("UPDATE session_file SET archived_path = ? WHERE path = ?")) {
+      for (Map.Entry<String, String> e : archivedByPath.entrySet()) {
+        ps.setString(1, e.getValue());
+        ps.setString(2, e.getKey());
+        ps.addBatch();
+      }
+      ps.executeBatch();
     }
   }
 
@@ -314,7 +440,7 @@ public final class IngestWriter {
     try (PreparedStatement ps =
         c.prepareStatement("SELECT id FROM project WHERE encoded_dir = ?")) {
       ps.setString(1, encoded);
-      try (var rs = ps.executeQuery()) {
+      try (ResultSet rs = ps.executeQuery()) {
         rs.next();
         return rs.getLong(1);
       }
@@ -326,13 +452,22 @@ public final class IngestWriter {
    * row. Returns the distinct path ids touched.
    */
   private static Set<Long> assignPaths(
-      Connection c, long projectId, List<Map<String, Object>> fileEvents) throws SQLException {
-    PathStore paths = new PathStore(c, projectId);
+      Connection c,
+      long projectId,
+      List<Map<String, Object>> fileEvents,
+      Map<Long, PathStore> pathStores)
+      throws SQLException {
+    // One store per project and transaction, so the ids resolved for one session serve the next.
+    PathStore store = pathStores.get(projectId);
+    if (store == null) {
+      store = new PathStore(c, projectId);
+      pathStores.put(projectId, store);
+    }
     Set<Long> touched = new LinkedHashSet<>();
     for (Map<String, Object> row : fileEvents) {
       String relPath =
           PathStore.relPathOf((String) row.get("repo_rel_path"), (String) row.get("abs_path"));
-      long pathId = paths.pathId(relPath, false);
+      long pathId = store.pathId(relPath, false);
       row.put("path_id", pathId);
       touched.add(pathId);
     }

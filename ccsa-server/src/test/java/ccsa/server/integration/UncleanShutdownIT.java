@@ -21,6 +21,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -38,6 +41,13 @@ class UncleanShutdownIT {
 
   static final int SESSIONS = 40;
   static final String SESSION_ID_PREFIX = "sess-it-";
+
+  /** Each session pauses this long in the child, so the 40 sessions take about 6 s to ingest. */
+  static final long SESSION_PAUSE_MILLIS = 150L;
+
+  /** The child is killed at a random time in [0, this) after its first session starts. */
+  static final int KILL_WINDOW_MILLIS = 4000;
+
   static final List<String> TABLES =
       List.of("project", "session", "session_file", "prompt", "assistant_turn", "tool_call");
 
@@ -52,15 +62,33 @@ class UncleanShutdownIT {
 
   @Test
   void killedIngestLeavesDatabaseOpenableAndNextIngestConverges() throws Exception {
-    // 1. Kill an indexing JVM after it has started ingesting.
+    // 1. Kill an indexing JVM at a random time after it has started ingesting.
+    long seed = System.nanoTime();
+    Random random = new Random(seed);
+    long killAfterMillis = random.nextInt(KILL_WINDOW_MILLIS);
     Path log = Files.createTempFile("ccsa-it-crash", ".log");
-    Process child = ChildJvm.startIndexer(CRASH_HOME, CONFIG, 150L, log);
-    waitForIndexedLines(log, 3, Duration.ofSeconds(60));
+    Process child = ChildJvm.startIndexer(CRASH_HOME, CONFIG, SESSION_PAUSE_MILLIS, log);
+    waitForLine(log, "extracting " + SESSION_ID_PREFIX, Duration.ofSeconds(60));
+    Thread.sleep(killAfterMillis);
     child.destroyForcibly();
     assertThat(child.waitFor(30, TimeUnit.SECONDS)).as("child killed").isTrue();
     assertThat(ChildJvm.readAll(log)).as("child output").doesNotContain("DONE");
 
-    // 2. The database opens again and the ingest completes.
+    // 2. The killed ingest left the database consistent: a session is written with its files and
+    // its child rows, or not at all.
+    try (Database db = Database.open(CRASH_HOME)) {
+      Set<String> sessions = sessionIdsOf(db, "session");
+      assertThat(sessionIdsOf(db, "session_file"))
+          .as("session_file ids after kill (seed %d, killed after %d ms)", seed, killAfterMillis)
+          .isEqualTo(sessions);
+      for (String table : List.of("prompt", "assistant_turn", "tool_call")) {
+        assertThat(sessionIdsOf(db, table))
+            .as("%s ids after kill (seed %d, killed after %d ms)", table, seed, killAfterMillis)
+            .isEqualTo(sessions);
+      }
+    }
+
+    // 3. The database opens again and the ingest completes.
     Snapshot afterCrash;
     try (Database db = Database.open(CRASH_HOME)) {
       new Indexer(db, ExtractorRegistry.load(), context(CONFIG), 2)
@@ -68,7 +96,7 @@ class UncleanShutdownIT {
       afterCrash = Snapshot.of(db);
     }
 
-    // 3. A clean ingest of the same corpus into a fresh home.
+    // 4. A clean ingest of the same corpus into a fresh home.
     Snapshot clean;
     try (Database db = Database.open(CLEAN_HOME)) {
       new Indexer(db, ExtractorRegistry.load(), context(CONFIG), 2)
@@ -79,7 +107,7 @@ class UncleanShutdownIT {
     assertThat(clean.sessionIds()).hasSize(SESSIONS);
     assertThat(afterCrash).isEqualTo(clean);
 
-    // 4. Another ingest changes nothing (idempotent).
+    // 5. Another ingest changes nothing (idempotent).
     try (Database db = Database.open(CRASH_HOME)) {
       new Indexer(db, ExtractorRegistry.load(), context(CONFIG), 2)
           .index(CONFIG, false, line -> {});
@@ -87,22 +115,34 @@ class UncleanShutdownIT {
     }
   }
 
-  private static void waitForIndexedLines(Path log, int lines, Duration timeout)
+  /** The ids of the sessions that have at least one row in {@code table}. */
+  private static Set<String> sessionIdsOf(Database db, String table) throws SQLException {
+    Set<String> ids = new TreeSet<>();
+    try (Connection c = db.dataSource().getConnection();
+        Statement st = c.createStatement();
+        ResultSet rs = st.executeQuery("SELECT DISTINCT session_id FROM " + table)) {
+      while (rs.next()) {
+        ids.add(rs.getString(1));
+      }
+    }
+    return ids;
+  }
+
+  private static void waitForLine(Path log, String prefix, Duration timeout)
       throws InterruptedException, IOException {
     long deadline = System.nanoTime() + timeout.toNanos();
     while (System.nanoTime() < deadline) {
       if (Files.exists(log)) {
-        long count =
+        boolean found =
             Files.readAllLines(log, StandardCharsets.UTF_8).stream()
-                .filter(l -> l.contains(SESSION_ID_PREFIX))
-                .count();
-        if (count >= lines) {
+                .anyMatch(l -> l.startsWith(prefix));
+        if (found) {
           return;
         }
       }
-      Thread.sleep(50L);
+      Thread.sleep(20L);
     }
-    throw new IllegalStateException("child did not start indexing within " + timeout);
+    throw new IllegalStateException("child did not print '" + prefix + "' within " + timeout);
   }
 
   private static ExtractContext context(Path cfg) {

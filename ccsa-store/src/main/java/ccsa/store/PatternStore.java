@@ -78,33 +78,16 @@ public final class PatternStore {
   }
 
   /**
-   * Upserts the pattern rows of the given enabled definitions, the built-in ones flagged as
-   * built-in when they are unchanged from the built-in pack. Returns the id of each pattern by
-   * name. Runs on the caller's connection.
+   * Overwrites the pattern rows of the given definitions by name (MERGE), the built-in ones flagged
+   * as built-in when they are unchanged from the built-in pack. Returns the id of each pattern by
+   * name. Runs on the caller's connection. Used when the caller writes the definitions itself (the
+   * re-match after a pattern is saved); seeding from a pattern source uses {@link #seedPatterns}.
    */
   static Map<String, Long> syncPatterns(Connection c, Collection<PatternDef> defs)
       throws SQLException {
     Map<String, PatternDef> builtin = builtinDefs();
     for (PatternDef d : defs) {
-      Long groupId = d.group() == null ? null : groupId(c, d.group());
-      try (PreparedStatement ps =
-          c.prepareStatement(
-              "MERGE INTO pattern (name, group_id, tool_glob, syntax, expression, field,"
-                  + " result_filter, priority, enabled, version, builtin)"
-                  + " KEY (name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-        IngestWriter.bind(ps, 1, d.name(), c);
-        IngestWriter.bind(ps, 2, groupId, c);
-        IngestWriter.bind(ps, 3, d.tool(), c);
-        IngestWriter.bind(ps, 4, d.syntax().name(), c);
-        IngestWriter.bind(ps, 5, d.expression(), c);
-        IngestWriter.bind(ps, 6, d.field(), c);
-        IngestWriter.bind(ps, 7, d.resultFilter().name(), c);
-        IngestWriter.bind(ps, 8, d.priority(), c);
-        IngestWriter.bind(ps, 9, d.enabled(), c);
-        IngestWriter.bind(ps, 10, d.version(), c);
-        IngestWriter.bind(ps, 11, d.equals(builtin.get(d.name())), c);
-        ps.executeUpdate();
-      }
+      mergePattern(c, d, builtin);
     }
     Map<String, Long> ids = new HashMap<>();
     for (PatternDef d : defs) {
@@ -114,8 +97,77 @@ public final class PatternStore {
   }
 
   /**
-   * Seeds the built-in pattern pack into the {@code pattern} table (builtin=true). Idempotent: the
-   * rows are merged by name, so ids are stable across restarts.
+   * Seeds the definitions of a pattern source (the built-in pack or the pattern file) into the
+   * {@code pattern} table, and returns the ids of those that are stored, by name. The pattern table
+   * wins: a definition is inserted only when its name was never seeded before (see {@code
+   * pattern_seeded}), so an edit made through the API is kept, and a pattern deleted through the
+   * API is not recreated. Runs on the caller's connection.
+   */
+  static Map<String, Long> seedPatterns(Connection c, Collection<PatternDef> defs)
+      throws SQLException {
+    Map<String, PatternDef> builtin = builtinDefs();
+    for (PatternDef d : defs) {
+      if (isSeeded(c, d.name())) {
+        continue;
+      }
+      if (findId(c, d.name()) == null) {
+        mergePattern(c, d, builtin);
+      }
+      markSeeded(c, d.name());
+    }
+    Map<String, Long> ids = new HashMap<>();
+    for (PatternDef d : defs) {
+      Long id = findId(c, d.name());
+      if (id != null) {
+        ids.put(d.name(), id);
+      }
+    }
+    return ids;
+  }
+
+  private static void mergePattern(Connection c, PatternDef d, Map<String, PatternDef> builtin)
+      throws SQLException {
+    Long groupId = d.group() == null ? null : groupId(c, d.group());
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "MERGE INTO pattern (name, group_id, tool_glob, syntax, expression, field,"
+                + " result_filter, priority, enabled, version, builtin)"
+                + " KEY (name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+      IngestWriter.bind(ps, 1, d.name(), c);
+      IngestWriter.bind(ps, 2, groupId, c);
+      IngestWriter.bind(ps, 3, d.tool(), c);
+      IngestWriter.bind(ps, 4, d.syntax().name(), c);
+      IngestWriter.bind(ps, 5, d.expression(), c);
+      IngestWriter.bind(ps, 6, d.field(), c);
+      IngestWriter.bind(ps, 7, d.resultFilter().name(), c);
+      IngestWriter.bind(ps, 8, d.priority(), c);
+      IngestWriter.bind(ps, 9, d.enabled(), c);
+      IngestWriter.bind(ps, 10, d.version(), c);
+      IngestWriter.bind(ps, 11, d.equals(builtin.get(d.name())), c);
+      ps.executeUpdate();
+    }
+  }
+
+  private static boolean isSeeded(Connection c, String name) throws SQLException {
+    try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM pattern_seeded WHERE name = ?")) {
+      ps.setString(1, name);
+      try (ResultSet rs = ps.executeQuery()) {
+        return rs.next();
+      }
+    }
+  }
+
+  private static void markSeeded(Connection c, String name) throws SQLException {
+    try (PreparedStatement ps =
+        c.prepareStatement("MERGE INTO pattern_seeded (name) KEY (name) VALUES (?)")) {
+      ps.setString(1, name);
+      ps.executeUpdate();
+    }
+  }
+
+  /**
+   * Seeds the built-in pattern pack into the {@code pattern} table (builtin=true). Idempotent: a
+   * built-in is inserted once, so an edit or a deletion made through the API survives later runs.
    */
   public static void seedBuiltins(Database db) {
     List<PatternDef> defs = PatternLibrary.builtinFile().patterns();
@@ -125,7 +177,7 @@ public final class PatternStore {
             boolean autoCommit = c.getAutoCommit();
             c.setAutoCommit(false);
             try {
-              syncPatterns(c, defs);
+              seedPatterns(c, defs);
               c.commit();
             } catch (SQLException | RuntimeException e) {
               c.rollback();
@@ -212,7 +264,12 @@ public final class PatternStore {
       if (PatternId.UNCLASSIFIED_NAME.equals(p.name())) {
         continue;
       }
-      out.put(ids.get(p.name()), versions.get(p.name()));
+      Long id = ids.get(p.name());
+      if (id == null) {
+        // Deleted through the API: the pattern table decides, so the call is not classified by it.
+        continue;
+      }
+      out.put(id, versions.get(p.name()));
     }
     return out;
   }

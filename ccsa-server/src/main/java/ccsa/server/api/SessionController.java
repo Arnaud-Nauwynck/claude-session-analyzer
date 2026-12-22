@@ -15,6 +15,7 @@ import ccsa.server.pattern.ServerPatterns;
 import ccsa.server.redact.RedactionService;
 import ccsa.store.Archive;
 import ccsa.store.Database;
+import ccsa.store.FileRuleStore;
 import ccsa.store.TimelineQuery;
 import ccsa.store.TimelineQuery.TimelineRow;
 import ccsa.store.grid.GridRequest;
@@ -319,6 +320,8 @@ public class SessionController {
                   Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
               .withFileRules(serverPatterns.fileRules())
               .withTodoFiles(todoFiles());
+      // Same rules as the index runs and the Files screens: the enabled stored file rules too.
+      ctx = FileRuleStore.withStoredRules(db, ctx);
       String text = redaction.apply(DigestRenderer.render(session, ctx, f));
       MediaType type =
           f == DigestRenderer.Format.JSON

@@ -18,7 +18,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
-import org.flywaydb.core.Flyway;
 
 /**
  * The embedded H2 database shared by the CLI and the server.
@@ -45,7 +44,6 @@ public final class Database implements AutoCloseable {
   static final String DB_NAME = "ccsa";
   static final String USER = "sa";
   static final String PASSWORD = "";
-  static final String MIGRATION_LOCATION = "classpath:db/migration";
 
   private final Path home;
   private final HikariDataSource dataSource;
@@ -140,7 +138,8 @@ public final class Database implements AutoCloseable {
     config.setMaximumPoolSize(POOL_SIZE);
     HikariDataSource ds = new HikariDataSource(config);
     try {
-      Flyway.configure().dataSource(ds).locations(MIGRATION_LOCATION).load().migrate();
+      // The scripts are re-runnable, so a process killed mid-migration can migrate again.
+      Migrations.migrate(ds);
     } catch (RuntimeException e) {
       ds.close();
       throw e;

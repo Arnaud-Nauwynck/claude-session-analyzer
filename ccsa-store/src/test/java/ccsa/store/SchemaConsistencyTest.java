@@ -22,7 +22,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -73,11 +72,7 @@ class SchemaConsistencyTest {
 
   private static String migrate(Path base) {
     String url = "jdbc:h2:file:" + base.toAbsolutePath();
-    Flyway.configure()
-        .dataSource(url, "sa", "")
-        .locations("classpath:db/migration")
-        .load()
-        .migrate();
+    Migrations.migrate(url);
     return url;
   }
 

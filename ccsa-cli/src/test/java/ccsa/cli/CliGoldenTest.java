@@ -14,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,8 +28,9 @@ import org.junit.jupiter.api.io.TempDir;
  * Runs the {@code ccsa} command line on the corpus fixtures and compares the output with the golden
  * files of ccsa-core.
  *
- * <p>The run uses the same fixed context as the golden harness: home {@code /home/ccsa-test}, and
- * cwd values used as their own repo roots. The fixtures are read from {@code <fixture>/claude}.
+ * <p>The run uses the same fixed context as the golden harness: home {@code /home/ccsa-test}, cwd
+ * values used as their own repo roots, and an empty repo file index. The fixtures are read from
+ * {@code <fixture>/claude}.
  */
 class CliGoldenTest {
 
@@ -41,6 +44,7 @@ class CliGoldenTest {
   private String savedHome;
   private RepoRootResolver savedRoots;
   private String savedClaudeDir;
+  private Function<String, Set<String>> savedRepoFiles;
 
   @TempDir Path tmp;
 
@@ -50,6 +54,8 @@ class CliGoldenTest {
     savedRoots = CliContext.repoRoots;
     System.setProperty("user.home", "/home/ccsa-test");
     CliContext.repoRoots = cwd -> cwd;
+    savedRepoFiles = CliContext.repoFiles;
+    CliContext.repoFiles = root -> Set.of();
     savedClaudeDir = CliContext.claudeConfigDirForPaths;
     CliContext.claudeConfigDirForPaths = "/home/ccsa-test/.claude";
   }
@@ -58,6 +64,7 @@ class CliGoldenTest {
   void restoreContext() {
     System.setProperty("user.home", savedHome);
     CliContext.repoRoots = savedRoots;
+    CliContext.repoFiles = savedRepoFiles;
     CliContext.claudeConfigDirForPaths = savedClaudeDir;
   }
 
