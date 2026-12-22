@@ -1,0 +1,4 @@
+{"sessionId":"11111111-0000-4000-8000-000000000001","agentId":null,"entryUuid":"r-a1","turn":0,"ts":"2026-01-01T10:02:00Z","messageId":"msg_r1","contextTokens":10,"delta":null,"compactionBefore":false}
+{"sessionId":"11111111-0000-4000-8000-000000000001","agentId":null,"entryUuid":"r-a2","turn":1,"ts":"2026-01-01T10:05:00Z","messageId":"msg_r2","contextTokens":10,"delta":0,"compactionBefore":false}
+{"sessionId":"11111111-0000-4000-8000-000000000002","agentId":null,"entryUuid":"r-a1","turn":0,"ts":"2026-01-01T10:02:00Z","messageId":"msg_r1","contextTokens":10,"delta":null,"compactionBefore":false}
+{"sessionId":"11111111-0000-4000-8000-000000000002","agentId":null,"entryUuid":"r-a2","turn":1,"ts":"2026-01-01T10:05:00Z","messageId":"msg_r2","contextTokens":10,"delta":0,"compactionBefore":false}

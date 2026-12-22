@@ -46,5 +46,12 @@
       <type>test-jar</type>
       <scope>test</scope>
     </dependency>
+    <!-- main classes too: the fixture redact tool's pack is compared with ccsa.core.redact -->
+    <dependency>
+      <groupId>ccsa</groupId>
+      <artifactId>ccsa-fixtures</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>

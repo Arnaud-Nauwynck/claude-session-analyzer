@@ -7,3 +7,8 @@ ccsa.core.extract.PromptExtractor
 ccsa.core.extract.FileEventExtractor
 ccsa.core.extract.ModifiedFilesExtractor
 ccsa.core.extract.FileReadExtractor
+ccsa.core.extract.TaskTimelineExtractor
+ccsa.core.extract.PlanExtractor
+ccsa.core.extract.SubagentTreeExtractor
+ccsa.core.extract.ContextGrowthExtractor
+ccsa.core.extract.CompactionExtractor

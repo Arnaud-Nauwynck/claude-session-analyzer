@@ -26,6 +26,9 @@
 ## Errors and interrupts
 - none
 
+## Tasks
+- MISMATCH todos/ find files: transcript n/a, file completed
+
 ## Open items
 - none
 

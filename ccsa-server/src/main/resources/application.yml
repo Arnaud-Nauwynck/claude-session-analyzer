@@ -1,0 +1,31 @@
+# ccsa server defaults. Everything can be overridden with environment variables or command-line
+# arguments (for example --server.port=8080 or --ccsa.token=...).
+server:
+  port: 7878
+  # Loopback only by default. Binding to any other address requires a bearer token (ccsa.token).
+  address: 127.0.0.1
+
+spring:
+  application:
+    name: ccsa
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+ccsa:
+  # ccsa.home (the H2 database lives under it) is optional; it defaults to ~/.ccsa.
+  # ccsa.token is required when server.address is not loopback; generated and logged when unset.
+  cors-origin: http://localhost:4200

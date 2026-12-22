@@ -106,6 +106,10 @@ final class EntryJson {
   }
 
   private static JsonNode block(ContentBlock b) {
+    if (b instanceof UnknownBlock u && u.wrapped()) {
+      // Re-emit the original non-object element, not the {"value": ...} wrapper.
+      return u.raw().get("value").deepCopy();
+    }
     ObjectNode o = b.raw().deepCopy();
     switch (b) {
       case TextBlock t -> str(o, "text", t.text());

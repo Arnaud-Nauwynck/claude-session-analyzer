@@ -145,6 +145,15 @@
       "agentId" : "a8c3ba76a7f537529"
     } ]
   },
+  "tasks" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "todoMismatches" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "todoCheckError" : null,
   "openItems" : [ ]
 }
 

@@ -6,11 +6,7 @@ import java.util.List;
 
 /** One compiled pattern: its id, priority, the tool names it applies to, and its test. */
 record CompiledPattern(
-    PatternId id,
-    int priority,
-    List<Pattern> toolGlobs,
-    ResultFilter resultFilter,
-    CallTest test) {
+    PatternId id, int priority, List<Pattern> toolGlobs, ResultFilter resultFilter, CallTest test) {
 
   /** A test of one tool call, after the tool name and outcome have been checked. */
   @FunctionalInterface

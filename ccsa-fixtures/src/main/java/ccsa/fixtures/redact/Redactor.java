@@ -77,11 +77,43 @@ public final class Redactor {
           new Rule("slack-token", Pattern.compile("xox[bp]-[A-Za-z0-9-]{10,}"), 0, "token"),
           new Rule("aws-key", Pattern.compile("AKIA[0-9A-Z]{16}"), 0, "token"),
           new Rule(
+              "gcp-service-account-key",
+              Pattern.compile("\"private_key\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""),
+              1,
+              "key"),
+          new Rule(
+              "azure-connection-string",
+              Pattern.compile("(?i:AccountKey|SharedAccessKey|Password)=([A-Za-z0-9+/_=-]{16,})"),
+              1,
+              "token"),
+          new Rule(
+              "stripe-key",
+              Pattern.compile("\\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),
+              0,
+              "token"),
+          new Rule("npm-token", Pattern.compile("\\bnpm_[A-Za-z0-9]{36}\\b"), 0, "token"),
+          new Rule(
+              "pypi-token",
+              Pattern.compile("\\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}"),
+              0,
+              "token"),
+          new Rule(
+              "db-url-password",
+              Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*://[^\\s:/@\"'<>]+:([^\\s@/\"'<>]+)@"),
+              1,
+              "credential"),
+          new Rule(
               "env-secret",
               Pattern.compile(
                   "\\b((?i:[A-Za-z0-9_]*(?:SECRET|TOKEN|PASSWORD|KEY|CREDENTIAL)[A-Za-z0-9_]*))=([^\\s\"'\\\\&;<]+)"),
               2,
               "env"),
+          new Rule(
+              "high-entropy-secret",
+              Pattern.compile(
+                  "(?i)(?:secret|token|passw(?:or)?d|api[_-]?key|auth[_-]?key|access[_-]?key)[\"']?\\s*[:=]\\s*[\"']?(?=[A-Za-z0-9+/_=-]*[0-9])(?=[A-Za-z0-9+/_=-]*[A-Za-z])([A-Za-z0-9+/_=-]{24,})"),
+              1,
+              "secret"),
           new Rule(
               "email",
               Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"),

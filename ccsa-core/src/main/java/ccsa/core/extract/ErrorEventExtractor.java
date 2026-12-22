@@ -69,8 +69,7 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
             ErrorEventRow.Kind kind = toolResultKind(r);
             if (kind != null) {
               String text = ToolCallExtractor.payloadText(r.content());
-              out.add(
-                  row(s, se, r.toolUseId(), kind, toolById.get(r.toolUseId()), text));
+              out.add(row(s, se, r.toolUseId(), kind, toolById.get(r.toolUseId()), text));
             }
           } else if (b instanceof TextBlock t && t.text().contains(ToolCalls.INTERRUPTED_TEXT)) {
             out.add(row(s, se, null, ErrorEventRow.Kind.USER_INTERRUPT, null, t.text()));

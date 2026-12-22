@@ -62,6 +62,27 @@
     "total" : 0,
     "shown" : [ ]
   },
+  "tasks" : {
+    "total" : 2,
+    "shown" : [ {
+      "source" : "TODO_WRITE",
+      "taskKey" : "write tests",
+      "title" : "write tests",
+      "status" : "pending",
+      "agentId" : null
+    }, {
+      "source" : "TASK_UPDATE",
+      "taskKey" : "1",
+      "title" : "Phase 0",
+      "status" : "completed",
+      "agentId" : null
+    } ]
+  },
+  "todoMismatches" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "todoCheckError" : null,
   "openItems" : [ ]
 }
 

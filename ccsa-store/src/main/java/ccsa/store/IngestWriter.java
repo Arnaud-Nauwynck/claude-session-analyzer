@@ -1,0 +1,411 @@
+package ccsa.store;
+
+import ccsa.core.context.ExtractContext;
+import ccsa.core.extract.AssistantTurnRow;
+import ccsa.core.extract.BashCallRow;
+import ccsa.core.extract.ErrorEventRow;
+import ccsa.core.extract.Extractor;
+import ccsa.core.extract.ExtractorRegistry;
+import ccsa.core.extract.FileEventRow;
+import ccsa.core.extract.PromptRow;
+import ccsa.core.extract.SessionSummaryRow;
+import ccsa.core.extract.TaskEventRow;
+import ccsa.core.extract.ToolCallRow;
+import ccsa.core.pattern.PatternSet;
+import ccsa.core.schema.ColumnDef;
+import ccsa.core.schema.RowSchema;
+import ccsa.core.session.Agent;
+import ccsa.core.session.Session;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.lang.reflect.Method;
+import java.lang.reflect.RecordComponent;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * The single DB writer for assembled sessions. For one session it runs ONE transaction on the
+ * writer thread of {@link Database}: it deletes the session's rows from every extract table, then
+ * inserts the new rows in JDBC batches of {@link #BATCH_SIZE}, and upserts the project, the session
+ * file offsets and the agent rows. Ingesting the same session twice therefore leaves the same table
+ * contents (identity columns aside, which get new values).
+ *
+ * <p>Extracts are computed on the calling thread, before the write is queued, so the writer thread
+ * only does I/O. Extract rows are mapped to columns generically from their record components (see
+ * {@link RowSchema}); the table of each row type is in {@link #TABLE_OF_ROW}. Extracts without a
+ * table here (E04, E05 are folded into file_event) and tables without an extractor (plan,
+ * compaction) are skipped. Path tables are written by the E18 path store, not here.
+ */
+public final class IngestWriter {
+
+  /** JDBC batch size for inserts. */
+  public static final int BATCH_SIZE = 1000;
+
+  /** Extract row type to the table that stores its rows, in insert order (parents first). */
+  static final Map<Class<? extends Record>, String> TABLE_OF_ROW = tableOfRow();
+
+  /** Tables deleted for a session, children before parents. */
+  private static final List<String> DELETE_ORDER =
+      List.of(
+          "error_event",
+          "task_event",
+          "file_event",
+          "bash_cmd",
+          "prompt",
+          "tool_call",
+          "assistant_turn",
+          "agent",
+          "session");
+
+  private static final Map<Class<?>, Map<String, Method>> ACCESSORS = new ConcurrentHashMap<>();
+
+  private final Database db;
+
+  public IngestWriter(Database db) {
+    this.db = db;
+  }
+
+  private static Map<Class<? extends Record>, String> tableOfRow() {
+    Map<Class<? extends Record>, String> m = new LinkedHashMap<>();
+    m.put(SessionSummaryRow.class, "session");
+    m.put(AssistantTurnRow.class, "assistant_turn");
+    m.put(ToolCallRow.class, "tool_call");
+    m.put(BashCallRow.class, "bash_cmd");
+    m.put(PromptRow.class, "prompt");
+    m.put(ErrorEventRow.class, "error_event");
+    m.put(FileEventRow.class, "file_event");
+    m.put(TaskEventRow.class, "task_event");
+    return m;
+  }
+
+  /** The state of one source JSONL file, upserted into {@code session_file}. */
+  public record SourceFileState(
+      String path,
+      String sessionId,
+      String agentId,
+      long size,
+      Instant mtime,
+      long lastOffset,
+      String headHash) {}
+
+  /**
+   * Rows written per table, and the number of files and agents of the session.
+   *
+   * @param sessionId the session written
+   * @param rowsByTable the rows inserted per table name
+   * @param agents the agent rows inserted
+   * @param sessionFiles the session_file rows upserted
+   */
+  public record IngestStats(
+      String sessionId, Map<String, Integer> rowsByTable, int agents, int sessionFiles) {
+
+    /** Total rows inserted into extract tables. */
+    public int totalRows() {
+      return rowsByTable.values().stream().mapToInt(Integer::intValue).sum();
+    }
+  }
+
+  /**
+   * Computes every extract of {@code session} and replaces the session's rows in the database.
+   *
+   * @param session the assembled session
+   * @param registry the extractors to run
+   * @param ctx the extract context
+   * @param files the source files of the session, may be empty
+   * @return the number of rows written per table
+   */
+  public IngestStats ingest(
+      Session session,
+      ExtractorRegistry registry,
+      ExtractContext ctx,
+      List<SourceFileState> files) {
+    return ingest(session, registry, ctx, files, PatternSet.EMPTY);
+  }
+
+  /**
+   * As {@link #ingest(Session, ExtractorRegistry, ExtractContext, List)}, and also classifies the
+   * tool calls of the session with {@code patterns} into {@code tool_call_match}, then refreshes
+   * {@code pattern_stat_day} for the projects and days the session touches.
+   */
+  public IngestStats ingest(
+      Session session,
+      ExtractorRegistry registry,
+      ExtractContext ctx,
+      List<SourceFileState> files,
+      PatternSet patterns) {
+    Map<String, List<Map<String, Object>>> rows = extractRows(session, registry, ctx);
+    return db.write(() -> writeSession(session, rows, files, patterns));
+  }
+
+  /** Runs every extractor that has a table and returns the column values of its rows by table. */
+  static Map<String, List<Map<String, Object>>> extractRows(
+      Session session, ExtractorRegistry registry, ExtractContext ctx) {
+    Map<String, List<Map<String, Object>>> byTable = new LinkedHashMap<>();
+    for (Extractor<?> extractor : registry.all()) {
+      String table = TABLE_OF_ROW.get(extractor.rowType());
+      if (table == null) {
+        continue;
+      }
+      List<Map<String, Object>> list = byTable.computeIfAbsent(table, t -> new ArrayList<>());
+      extractor.extract(session, ctx).forEach(row -> list.add(valuesOf(row)));
+    }
+    return byTable;
+  }
+
+  private IngestStats writeSession(
+      Session session,
+      Map<String, List<Map<String, Object>>> rows,
+      List<SourceFileState> files,
+      PatternSet patterns)
+      throws SQLException {
+    Map<String, Integer> counts = new LinkedHashMap<>();
+    try (Connection c = db.dataSource().getConnection()) {
+      boolean autoCommit = c.getAutoCommit();
+      c.setAutoCommit(false);
+      try {
+        String sessionId = session.id();
+        // The ancestors of the old file events: their dir_stat rows change when the session goes.
+        Set<Long> affectedAncestors =
+            new LinkedHashSet<>(PathStore.ancestorsOfSession(c, sessionId));
+        // The project days of the old tool calls: their pattern statistics change when they go.
+        Map<Long, Set<LocalDate>> statDays = PatternStore.statDaysOf(c, sessionId);
+        deleteSession(c, sessionId);
+        List<Map<String, Object>> sessionRows = rows.getOrDefault("session", List.of());
+        long projectId = upsertProject(c, session, sessionRows);
+        for (Map<String, Object> row : sessionRows) {
+          row.put("project_id", projectId);
+        }
+        Set<Long> touchedPaths =
+            assignPaths(c, projectId, rows.getOrDefault("file_event", List.of()));
+        // The session row first: agents and every child table reference it.
+        counts.put("session", insertRows(c, "session", sessionRows));
+        int agents = insertAgents(c, session);
+        for (String table : TABLE_OF_ROW.values().stream().distinct().toList()) {
+          if (!table.equals("session")) {
+            counts.put(table, insertRows(c, table, rows.getOrDefault(table, List.of())));
+          }
+        }
+        List<Map<String, Object>> toolCalls = rows.getOrDefault("tool_call", List.of());
+        Map<String, Long> patternIds =
+            patterns.definitions().isEmpty()
+                ? Map.of()
+                : PatternStore.syncPatterns(c, patterns.definitions());
+        counts.put(
+            "tool_call_match",
+            PatternStore.writeMatches(c, sessionId, toolCalls, patterns, patternIds));
+        PatternStore.mergeDays(statDays, PatternStore.statDaysOf(c, sessionId));
+        PatternStore.refreshStatsForDays(c, statDays);
+        affectedAncestors.addAll(PathStore.ancestorsOf(c, touchedPaths));
+        PathStore.refreshDirStats(c, affectedAncestors);
+        int sessionFiles = upsertSessionFiles(c, files);
+        c.commit();
+        return new IngestStats(sessionId, counts, agents, sessionFiles);
+      } catch (SQLException | RuntimeException e) {
+        c.rollback();
+        throw e;
+      } finally {
+        c.setAutoCommit(autoCommit);
+      }
+    }
+  }
+
+  private static void deleteSession(Connection c, String sessionId) throws SQLException {
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "DELETE FROM tool_call_match WHERE tool_call_id IN"
+                + " (SELECT id FROM tool_call WHERE session_id = ?)")) {
+      ps.setString(1, sessionId);
+      ps.executeUpdate();
+    }
+    for (String table : DELETE_ORDER) {
+      try (PreparedStatement ps =
+          c.prepareStatement("DELETE FROM " + table + " WHERE session_id = ?")) {
+        ps.setString(1, sessionId);
+        ps.executeUpdate();
+      }
+    }
+  }
+
+  /** Upserts the project of the session and returns its id. */
+  private static long upsertProject(
+      Connection c, Session session, List<Map<String, Object>> sessionRows) throws SQLException {
+    String cwd = session.cwd();
+    String repoRoot = sessionRows.isEmpty() ? null : (String) sessionRows.get(0).get("repo_root");
+    String encoded = session.project() == null ? "" : session.project();
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "MERGE INTO project (encoded_dir, cwd, repo_root, display_name)"
+                + " KEY (encoded_dir) VALUES (?, ?, ?, ?)")) {
+      ps.setString(1, encoded);
+      ps.setString(2, cwd);
+      ps.setString(3, repoRoot);
+      ps.setString(4, session.displayName());
+      ps.executeUpdate();
+    }
+    try (PreparedStatement ps =
+        c.prepareStatement("SELECT id FROM project WHERE encoded_dir = ?")) {
+      ps.setString(1, encoded);
+      try (var rs = ps.executeQuery()) {
+        rs.next();
+        return rs.getLong(1);
+      }
+    }
+  }
+
+  /**
+   * Resolves the path of every file event (creating path rows as needed) and stores its id in the
+   * row. Returns the distinct path ids touched.
+   */
+  private static Set<Long> assignPaths(
+      Connection c, long projectId, List<Map<String, Object>> fileEvents) throws SQLException {
+    PathStore paths = new PathStore(c, projectId);
+    Set<Long> touched = new LinkedHashSet<>();
+    for (Map<String, Object> row : fileEvents) {
+      String relPath =
+          PathStore.relPathOf((String) row.get("repo_rel_path"), (String) row.get("abs_path"));
+      long pathId = paths.pathId(relPath, false);
+      row.put("path_id", pathId);
+      touched.add(pathId);
+    }
+    return touched;
+  }
+
+  private static int insertAgents(Connection c, Session session) throws SQLException {
+    List<Map<String, Object>> list = new ArrayList<>();
+    for (Map.Entry<String, Agent> e : session.agents().entrySet()) {
+      Map<String, Object> v = new LinkedHashMap<>();
+      v.put("session_id", session.id());
+      v.put("agent_id", e.getKey());
+      v.put("parent_tool_use_id", e.getValue().parentToolUseId());
+      v.put("type", null);
+      v.put("prompt_head", null);
+      list.add(v);
+    }
+    return insertRows(c, "agent", list);
+  }
+
+  private static int upsertSessionFiles(Connection c, List<SourceFileState> files)
+      throws SQLException {
+    if (files.isEmpty()) {
+      return 0;
+    }
+    String sql =
+        "MERGE INTO session_file (path, session_id, agent_id, size, mtime, last_offset, head_hash)"
+            + " KEY (path) VALUES (?, ?, ?, ?, ?, ?, ?)";
+    try (PreparedStatement ps = c.prepareStatement(sql)) {
+      for (SourceFileState f : files) {
+        bind(ps, 1, f.path(), c);
+        bind(ps, 2, f.sessionId(), c);
+        bind(ps, 3, f.agentId(), c);
+        bind(ps, 4, f.size(), c);
+        bind(ps, 5, f.mtime(), c);
+        bind(ps, 6, f.lastOffset(), c);
+        bind(ps, 7, f.headHash(), c);
+        ps.addBatch();
+      }
+      ps.executeBatch();
+    }
+    return files.size();
+  }
+
+  /** Inserts rows into {@code table} with JDBC batches; returns the number of rows. */
+  static int insertRows(Connection c, String table, List<Map<String, Object>> rows)
+      throws SQLException {
+    if (rows.isEmpty()) {
+      return 0;
+    }
+    List<String> columns = new ArrayList<>(rows.get(0).keySet());
+    String sql =
+        "INSERT INTO "
+            + table
+            + " ("
+            + String.join(", ", columns.stream().map(IngestWriter::identifier).toList())
+            + ") VALUES ("
+            + "?, ".repeat(columns.size() - 1)
+            + "?)";
+    try (PreparedStatement ps = c.prepareStatement(sql)) {
+      int n = 0;
+      for (Map<String, Object> row : rows) {
+        int i = 1;
+        for (String col : columns) {
+          bind(ps, i++, row.get(col), c);
+        }
+        ps.addBatch();
+        n++;
+        if (n % BATCH_SIZE == 0) {
+          ps.executeBatch();
+        }
+      }
+      ps.executeBatch();
+      return n;
+    }
+  }
+
+  /** Quotes the one column name that is an SQL keyword; the DDL quotes it too. */
+  static String identifier(String column) {
+    return column.equals("end") ? "\"end\"" : column;
+  }
+
+  /** The column values of one extract row, keyed by snake_case column name, in column order. */
+  static Map<String, Object> valuesOf(Record row) {
+    Map<String, Object> values = new LinkedHashMap<>();
+    Map<String, Method> accessors = accessors(row.getClass());
+    for (ColumnDef col : RowSchema.of(row.getClass()).columns()) {
+      try {
+        values.put(col.sqlName(), accessors.get(col.name()).invoke(row));
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException("cannot read " + col.name() + " of " + row.getClass(), e);
+      }
+    }
+    return values;
+  }
+
+  private static Map<String, Method> accessors(Class<?> type) {
+    return ACCESSORS.computeIfAbsent(
+        type,
+        t -> {
+          Map<String, Method> m = new LinkedHashMap<>();
+          for (RecordComponent rc : t.getRecordComponents()) {
+            Method accessor = rc.getAccessor();
+            accessor.setAccessible(true);
+            m.put(rc.getName(), accessor);
+          }
+          return m;
+        });
+  }
+
+  /** Binds one value; enums go as their name, JSON as text, lists as SQL arrays. */
+  static void bind(PreparedStatement ps, int index, Object value, Connection c)
+      throws SQLException {
+    switch (value) {
+      case null -> ps.setNull(index, Types.NULL);
+      case String s -> ps.setString(index, s);
+      case Boolean b -> ps.setBoolean(index, b);
+      case Integer i -> ps.setInt(index, i);
+      case Long l -> ps.setLong(index, l);
+      case Double d -> ps.setDouble(index, d);
+      case Instant t -> ps.setObject(index, OffsetDateTime.ofInstant(t, ZoneOffset.UTC));
+      case Enum<?> e -> ps.setString(index, e.name());
+      // H2 stores a string bound to a JSON column as a JSON string literal; the UTF-8 bytes of the
+      // JSON text are stored as the JSON value itself.
+      case JsonNode j -> ps.setBytes(index, j.toString().getBytes(StandardCharsets.UTF_8));
+      case List<?> l -> ps.setArray(index, c.createArrayOf("VARCHAR", l.toArray()));
+      default ->
+          throw new IllegalArgumentException(
+              "unsupported column value " + value.getClass().getName());
+    }
+  }
+}

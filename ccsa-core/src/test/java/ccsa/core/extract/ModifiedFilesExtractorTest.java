@@ -24,21 +24,46 @@ class ModifiedFilesExtractorTest {
 
   private String use(String id, String name, String inputJson) {
     n++;
-    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\"" + CWD
-        + "\",\"type\":\"assistant\",\"message\":{\"id\":\"m" + id + "\",\"type\":\"message\","
+    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\""
+        + CWD
+        + "\",\"type\":\"assistant\",\"message\":{\"id\":\"m"
+        + id
+        + "\",\"type\":\"message\","
         + "\"role\":\"assistant\",\"model\":\"claude-x\",\"content\":[{\"type\":\"tool_use\","
-        + "\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"input\":" + inputJson + "}]},"
-        + "\"uuid\":\"a" + n + "\",\"timestamp\":\"" + ts() + "\"}";
+        + "\"id\":\""
+        + id
+        + "\",\"name\":\""
+        + name
+        + "\",\"input\":"
+        + inputJson
+        + "}]},"
+        + "\"uuid\":\"a"
+        + n
+        + "\",\"timestamp\":\""
+        + ts()
+        + "\"}";
   }
 
   /** A tool result; {@code extra} is raw JSON members added to the entry, such as toolUseResult. */
   private String result(String id, String text, boolean isError, String extra) {
     n++;
-    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\"" + CWD
+    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\""
+        + CWD
         + "\",\"type\":\"user\",\"message\":{\"role\":\"user\","
         + "\"content\":[{\"type\":\"tool_result\","
-        + "\"tool_use_id\":\"" + id + "\",\"content\":\"" + text + "\",\"is_error\":" + isError
-        + "}]},\"uuid\":\"u" + n + "\",\"timestamp\":\"" + ts() + "\"" + extra + "}";
+        + "\"tool_use_id\":\""
+        + id
+        + "\",\"content\":\""
+        + text
+        + "\",\"is_error\":"
+        + isError
+        + "}]},\"uuid\":\"u"
+        + n
+        + "\",\"timestamp\":\""
+        + ts()
+        + "\""
+        + extra
+        + "}";
   }
 
   private String result(String id, String text, boolean isError) {
@@ -96,8 +121,7 @@ class ModifiedFilesExtractorTest {
   void editAfterReadIsUpdateAndSumsLines() throws IOException {
     String edit1 =
         "{\"file_path\":\"src/A.java\",\"old_string\":\"a\\n\",\"new_string\":\"a\\nb\\nc\\n\"}";
-    String edit2 =
-        "{\"file_path\":\"src/A.java\",\"old_string\":\"c\\n\",\"new_string\":\"\"}";
+    String edit2 = "{\"file_path\":\"src/A.java\",\"old_string\":\"c\\n\",\"new_string\":\"\"}";
     ModifiedFileRow r =
         find(
             rows(
@@ -121,7 +145,9 @@ class ModifiedFilesExtractorTest {
     ModifiedFileRow r =
         find(
             rows(
-                use("e3", "Edit",
+                use(
+                    "e3",
+                    "Edit",
                     "{\"file_path\":\"src/B.java\",\"old_string\":\"x\",\"new_string\":\"y\"}"),
                 result("e3", "String to replace not found", true)),
             "src/B.java");
@@ -135,11 +161,15 @@ class ModifiedFilesExtractorTest {
     ModifiedFileRow r =
         find(
             rows(
-                use("e4", "Edit",
+                use(
+                    "e4",
+                    "Edit",
                     "{\"file_path\":\"src/C.java\",\"old_string\":\"x\\n\","
                         + "\"new_string\":\"y\\n\"}"),
                 result("e4", "ok", false),
-                use("e5", "Edit",
+                use(
+                    "e5",
+                    "Edit",
                     "{\"file_path\":\"src/C.java\",\"old_string\":\"q\",\"new_string\":\"r\"}"),
                 result("e5", "not found", true)),
             "src/C.java");
@@ -164,9 +194,7 @@ class ModifiedFilesExtractorTest {
   @Test
   void readsAloneGiveNoRow() throws IOException {
     assertThat(
-            rows(
-                use("r2", "Read", "{\"file_path\":\"src/R.java\"}"),
-                result("r2", "1\\tx", false)))
+            rows(use("r2", "Read", "{\"file_path\":\"src/R.java\"}"), result("r2", "1\\tx", false)))
         .isEmpty();
   }
 
@@ -178,7 +206,8 @@ class ModifiedFilesExtractorTest {
             result("w3", "ok", false),
             use("w4", "Write", "{\"file_path\":\"src/A.java\",\"content\":\"a\\n\"}"),
             result("w4", "ok", false));
-    assertThat(rows).extracting(ModifiedFileRow::repoRelPath)
+    assertThat(rows)
+        .extracting(ModifiedFileRow::repoRelPath)
         .containsExactly("src/Z.java", "src/A.java");
   }
 }

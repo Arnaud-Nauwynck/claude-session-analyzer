@@ -15,7 +15,10 @@ import picocli.CommandLine.Command;
       DriftCommand.class,
       ExtractCommand.class,
       DigestCommand.class,
-      PatternsCommand.class
+      PatternsCommand.class,
+      DbCommand.class,
+      IndexCommand.class,
+      SessionsCommand.class
     })
 public final class Main implements Callable<Integer> {
 

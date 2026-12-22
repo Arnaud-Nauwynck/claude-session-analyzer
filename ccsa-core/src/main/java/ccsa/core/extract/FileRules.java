@@ -6,10 +6,10 @@ import ccsa.core.extract.FileRule.Parser;
 import ccsa.core.extract.FileRule.PathFilter;
 import ccsa.core.pattern.MatchMode;
 import ccsa.core.pattern.PatternCompiler;
+import ccsa.core.pattern.PatternDef;
 import ccsa.core.pattern.PatternException;
 import ccsa.core.pattern.PatternFileException;
 import ccsa.core.pattern.PatternSet;
-import ccsa.core.pattern.PatternDef;
 import ccsa.core.pattern.Syntax;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.jayway.jsonpath.InvalidPathException;
@@ -34,6 +34,13 @@ import java.util.regex.PatternSyntaxException;
  * lines}), {@code regex} (required for {@code regex} and not allowed otherwise; must have a {@code
  * path} group) and {@code filter} (a list of globs; a leading {@code !} drops the matching paths).
  * Unknown keys are errors.
+ *
+ * <p>A {@code command-args} rule with a {@code Bash(spec)} pattern reads only the stages whose
+ * command matches {@code spec} (see {@link FileRule#commandMatches}); the other stages of the same
+ * command line are ignored, so {@code mytool cfg/a.yaml && echo done} gives {@code cfg/a.yaml} but
+ * not {@code done}. Flag values are not recognised: a word after a flag such as {@code -o NAME} is
+ * read as a positional argument, so {@code -o NAME} gives {@code NAME} as a path. Write a rule
+ * whose specifier avoids such commands, or drop the path with a {@code filter}.
  */
 public final class FileRules {
 
@@ -148,15 +155,16 @@ public final class FileRules {
     From from = null;
     String fromText = text(node, "from", at, problems);
     if (fromText != null) {
-      from = switch (fromText) {
-        case "input" -> From.INPUT;
-        case "command-args" -> From.COMMAND_ARGS;
-        case "output" -> From.OUTPUT;
-        default -> {
-          problems.add(at + ": from must be input, command-args or output, not " + fromText);
-          yield null;
-        }
-      };
+      from =
+          switch (fromText) {
+            case "input" -> From.INPUT;
+            case "command-args" -> From.COMMAND_ARGS;
+            case "output" -> From.OUTPUT;
+            default -> {
+              problems.add(at + ": from must be input, command-args or output, not " + fromText);
+              yield null;
+            }
+          };
     }
 
     String field = node.has("field") ? text(node, "field", at, problems) : null;
@@ -238,8 +246,7 @@ public final class FileRules {
     if (pattern != null) {
       try {
         matcher =
-            PatternCompiler.compile(
-                List.of(PatternDef.of(at, syntax, pattern)), MatchMode.ALL);
+            PatternCompiler.compile(List.of(PatternDef.of(at, syntax, pattern)), MatchMode.ALL);
       } catch (PatternException e) {
         e.errors().forEach(err -> problems.add(at + ": pattern " + err.message()));
       }
@@ -248,8 +255,18 @@ public final class FileRules {
     if (!problems.isEmpty()) {
       throw new RuleError(problems);
     }
+    String commandSpec =
+        from == From.COMMAND_ARGS && syntax == Syntax.RULE ? FileRule.specifierOf(pattern) : null;
     return new FileRule(
-        pattern, matcher, kind, from, from == From.INPUT ? field : null, parser, regex, filters);
+        pattern,
+        matcher,
+        kind,
+        from,
+        from == From.INPUT ? field : null,
+        parser,
+        regex,
+        filters,
+        commandSpec);
   }
 
   private static String text(JsonNode node, String key, String at, List<String> problems) {

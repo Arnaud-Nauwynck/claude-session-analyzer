@@ -26,8 +26,7 @@ import java.time.Instant;
  * @param ts the timestamp of the call, or of the orphan result
  * @param contentFormat the format of the content: shell for Bash, grep-prefix for Grep, the
  *     language of the file extension for Read, Edit, Write and NotebookEdit, else json
- * @param resultTruncated true when Claude Code replaced the output by a persisted-output
- *     reference
+ * @param resultTruncated true when Claude Code replaced the output by a persisted-output reference
  * @param resultFile the name of the JSONL file holding the result, or null
  * @param resultByteOffset the byte offset of the result entry in that file, or -1
  * @param resultByteLength the byte length of the result entry in that file, or -1

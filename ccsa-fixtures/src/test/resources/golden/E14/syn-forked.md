@@ -27,6 +27,9 @@
 ## Errors and interrupts
 - none
 
+## Tasks
+- none
+
 ## Open items
 - none
 
@@ -57,6 +60,9 @@
 - none
 
 ## Errors and interrupts
+- none
+
+## Tasks
 - none
 
 ## Open items

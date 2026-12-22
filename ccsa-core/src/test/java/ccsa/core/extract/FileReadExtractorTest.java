@@ -23,21 +23,44 @@ class FileReadExtractorTest {
 
   private String use(String id, String name, String inputJson) {
     n++;
-    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\"" + CWD
-        + "\",\"type\":\"assistant\",\"message\":{\"id\":\"m" + id + "\",\"type\":\"message\","
+    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\""
+        + CWD
+        + "\",\"type\":\"assistant\",\"message\":{\"id\":\"m"
+        + id
+        + "\",\"type\":\"message\","
         + "\"role\":\"assistant\",\"model\":\"claude-x\",\"content\":[{\"type\":\"tool_use\","
-        + "\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"input\":" + inputJson + "}]},"
-        + "\"uuid\":\"a" + n + "\",\"timestamp\":\"" + ts() + "\"}";
+        + "\"id\":\""
+        + id
+        + "\",\"name\":\""
+        + name
+        + "\",\"input\":"
+        + inputJson
+        + "}]},"
+        + "\"uuid\":\"a"
+        + n
+        + "\",\"timestamp\":\""
+        + ts()
+        + "\"}";
   }
 
   /** A tool result; {@code text} uses JSON escapes for newlines. */
   private String result(String id, String text, boolean isError) {
     n++;
-    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\"" + CWD
+    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\""
+        + CWD
         + "\",\"type\":\"user\",\"message\":{\"role\":\"user\","
         + "\"content\":[{\"type\":\"tool_result\","
-        + "\"tool_use_id\":\"" + id + "\",\"content\":\"" + text + "\",\"is_error\":" + isError
-        + "}]},\"uuid\":\"u" + n + "\",\"timestamp\":\"" + ts() + "\"}";
+        + "\"tool_use_id\":\""
+        + id
+        + "\",\"content\":\""
+        + text
+        + "\",\"is_error\":"
+        + isError
+        + "}]},\"uuid\":\"u"
+        + n
+        + "\",\"timestamp\":\""
+        + ts()
+        + "\"}";
   }
 
   private String ts() {
@@ -132,7 +155,8 @@ class FileReadExtractorTest {
             result("r5", "1\\tz", false),
             use("r6", "Read", "{\"file_path\":\"src/A.java\"}"),
             result("r6", "1\\ta", false));
-    assertThat(rows).extracting(FileReadRow::repoRelPath)
+    assertThat(rows)
+        .extracting(FileReadRow::repoRelPath)
         .containsExactly("src/Z.java", "src/A.java");
   }
 }

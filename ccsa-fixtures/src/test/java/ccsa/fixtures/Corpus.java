@@ -8,12 +8,15 @@ import java.nio.file.FileSystemAlreadyExistsException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 /** Locates the redacted session corpus shipped in this test-jar. */
 public final class Corpus {
@@ -56,6 +59,47 @@ public final class Corpus {
       throw new IllegalArgumentException("no corpus fixture named " + name);
     }
     return p;
+  }
+
+  /**
+   * A directory on the default file system holding a copy of one fixture. Use this when the path is
+   * handed to code that resolves it against the working directory (a command line argument): inside
+   * a jar the path from {@link #path} is a zip path whose {@code toString()} is not an OS path. The
+   * copy is made once per fixture and removed when the JVM exits.
+   */
+  public static synchronized Path materialize(String name) {
+    return MATERIALIZED.computeIfAbsent(name, Corpus::copyToTempDir);
+  }
+
+  private static final Map<String, Path> MATERIALIZED = new LinkedHashMap<>();
+
+  private static Path copyToTempDir(String name) {
+    Path src = path(name);
+    try {
+      Path dst = Files.createTempDirectory("ccsa-fixture-" + name + "-");
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> deleteTree(dst)));
+      try (Stream<Path> walk = Files.walk(src)) {
+        for (Path p : walk.toList()) {
+          Path target = dst.resolve(src.relativize(p).toString());
+          if (Files.isDirectory(p)) {
+            Files.createDirectories(target);
+          } else {
+            Files.copy(p, target, StandardCopyOption.REPLACE_EXISTING);
+          }
+        }
+      }
+      return dst;
+    } catch (IOException e) {
+      throw new IllegalStateException("cannot copy fixture " + name, e);
+    }
+  }
+
+  private static void deleteTree(Path dir) {
+    try (Stream<Path> walk = Files.walk(dir)) {
+      walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+    } catch (IOException e) {
+      // Best effort: a temp directory left behind is harmless.
+    }
   }
 
   /** Names of all fixtures listed in {@code manifest.yaml}, in manifest order. */

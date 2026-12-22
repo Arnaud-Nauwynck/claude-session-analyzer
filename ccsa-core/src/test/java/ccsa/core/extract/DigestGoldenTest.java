@@ -2,6 +2,7 @@ package ccsa.core.extract;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ccsa.core.context.ExtractContext;
 import ccsa.core.digest.DigestRenderer;
 import ccsa.core.session.Session;
 import ccsa.fixtures.Corpus;
@@ -51,9 +52,12 @@ class DigestGoldenTest {
   private static String render(String fixture, Random shuffle, DigestRenderer.Format format)
       throws IOException {
     List<Session> sessions = GoldenHarness.sessions(fixture, shuffle);
+    // The todos/ files of the fixture feed the E09 cross-check, as the CLI and server supply them.
+    Path configDir = Corpus.materialize(fixture).resolve("claude");
+    ExtractContext ctx = GoldenHarness.CTX.withTodoFiles(TodoFileReader.read(configDir));
     StringBuilder sb = new StringBuilder();
     for (Session s : sessions) {
-      sb.append(DigestRenderer.render(s, GoldenHarness.CTX, format));
+      sb.append(DigestRenderer.render(s, ctx, format));
       sb.append(format == DigestRenderer.Format.MD ? "\n" : "\n\n");
     }
     return sb.toString();

@@ -205,6 +205,15 @@
       "agentId" : null
     } ]
   },
-  "openItems" : [ "Unresolved: (unknown) orphan — no error text" ]
+  "tasks" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "todoMismatches" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "todoCheckError" : null,
+  "openItems" : [ ]
 }
 

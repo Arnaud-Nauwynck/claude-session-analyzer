@@ -61,8 +61,7 @@ class PatternFileLoaderTest {
     Path f = write(tmp.resolve("bad.yaml"), "version: 2\nbogus: 1\n");
 
     PatternFileException e =
-        catchThrowableOfType(
-            () -> PatternFileLoader.read(f), PatternFileException.class);
+        catchThrowableOfType(() -> PatternFileLoader.read(f), PatternFileException.class);
     assertThat(e).isNotNull();
     assertThat(e.errors()).anyMatch(s -> s.contains("version"));
     assertThat(e.errors()).anyMatch(s -> s.contains("bogus"));

@@ -21,6 +21,10 @@
       <artifactId>ccsa-core</artifactId>
     </dependency>
     <dependency>
+      <groupId>ccsa</groupId>
+      <artifactId>ccsa-store</artifactId>
+    </dependency>
+    <dependency>
       <groupId>info.picocli</groupId>
       <artifactId>picocli</artifactId>
     </dependency>

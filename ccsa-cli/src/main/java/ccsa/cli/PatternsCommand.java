@@ -140,7 +140,8 @@ final class PatternsCommand implements Callable<Integer> {
         out.append("tool: ").append(tool).append('\n');
         out.append("sessions: ").append(targets.size()).append('\n');
         out.append("matches: ").append(matched).append(" of ").append(total).append(" calls");
-        out.append(String.format(Locale.ROOT, " (%.1f%%)", total == 0 ? 0.0 : 100.0 * matched / total));
+        out.append(
+            String.format(Locale.ROOT, " (%.1f%%)", total == 0 ? 0.0 : 100.0 * matched / total));
         out.append('\n');
         out.append("sample (").append(samples.size()).append(" of ").append(matched).append("):\n");
         samples.forEach(line -> out.append("  ").append(line).append('\n'));
@@ -157,8 +158,8 @@ final class PatternsCommand implements Callable<Integer> {
 
     /**
      * Reads the pattern file, given or discovered, and checks that its patterns compile. Prints
-     * every problem to stderr. Returns 0 when the file is fine or absent, 1 when it cannot be
-     * read, and 2 when it is invalid.
+     * every problem to stderr. Returns 0 when the file is fine or absent, 1 when it cannot be read,
+     * and 2 when it is invalid.
      */
     private int checkPatternFile() {
       Path source;
@@ -187,8 +188,7 @@ final class PatternsCommand implements Callable<Integer> {
       } catch (PatternException e) {
         for (PatternError err : e.errors()) {
           String where = err.pattern() == null ? "" : " (" + err.pattern() + ")";
-          System.err.println(
-              "ccsa patterns test: " + source + where + ": " + err.message());
+          System.err.println("ccsa patterns test: " + source + where + ": " + err.message());
         }
         return 2;
       }
@@ -214,7 +214,15 @@ final class PatternsCommand implements Callable<Integer> {
       if (oneLine.length() > SAMPLE_INPUT_MAX) {
         oneLine = oneLine.substring(0, SAMPLE_INPUT_MAX) + "…";
       }
-      return sessionId + " " + call.name() + " " + call.status() + " " + call.toolUseId() + " " + oneLine;
+      return sessionId
+          + " "
+          + call.name()
+          + " "
+          + call.status()
+          + " "
+          + call.toolUseId()
+          + " "
+          + oneLine;
     }
 
     /** A tool-name glob: {@code *} matches any run of characters, {@code ?} one character. */

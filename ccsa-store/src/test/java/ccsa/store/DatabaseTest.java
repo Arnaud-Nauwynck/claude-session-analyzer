@@ -1,0 +1,113 @@
+package ccsa.store;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class DatabaseTest {
+
+  @TempDir Path home;
+
+  @Test
+  void jdbcUrlIsSharedAndAutoServer() {
+    String url = Database.jdbcUrl(home, Database.DEFAULT_CACHE_SIZE_KB);
+    assertThat(url)
+        .startsWith("jdbc:h2:file:" + Database.dbBase(home))
+        .contains(";AUTO_SERVER=TRUE")
+        .endsWith(";CACHE_SIZE=262144");
+    assertThat(Database.DEFAULT_CACHE_SIZE_KB).isEqualTo(262_144L);
+    assertThat(Database.POOL_SIZE).isEqualTo(10);
+  }
+
+  @Test
+  void defaultBackupFileUsesDate() {
+    Path file = Database.defaultBackupFile(home, LocalDate.of(2026, 12, 22));
+    assertThat(file.getFileName().toString()).isEqualTo("ccsa-2026-12-22.zip");
+    assertThat(file.getParent().getFileName().toString()).isEqualTo("backup");
+  }
+
+  @Test
+  void twoDataSourcesOpenTheSameFileConcurrently() throws Exception {
+    // Simulates the CLI and the server: two pools on the same file, opened at the same time.
+    CompletableFuture<Database> a = CompletableFuture.supplyAsync(() -> Database.open(home));
+    CompletableFuture<Database> b = CompletableFuture.supplyAsync(() -> Database.open(home));
+    try (Database cli = a.get();
+        Database server = b.get()) {
+      cli.write(
+          () -> {
+            try (Connection c = cli.dataSource().getConnection();
+                PreparedStatement ps =
+                    c.prepareStatement("INSERT INTO project (encoded_dir, cwd) VALUES (?, ?)")) {
+              ps.setString(1, "-work-demo");
+              ps.setString(2, "/work/demo");
+              return ps.executeUpdate();
+            }
+          });
+      try (Connection c = server.dataSource().getConnection();
+          PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM project");
+          ResultSet rs = ps.executeQuery()) {
+        assertThat(rs.next()).isTrue();
+        assertThat(rs.getInt(1)).isEqualTo(1);
+      }
+    }
+  }
+
+  @Test
+  void backupCreatesZip() throws Exception {
+    try (Database db = Database.open(home)) {
+      Path zip = home.resolve("backup").resolve("test.zip");
+      Path written = db.backup(zip);
+      assertThat(written).isEqualTo(zip.toAbsolutePath().normalize());
+      assertThat(Files.size(zip)).isPositive();
+      byte[] head = Files.readAllBytes(zip);
+      // zip local file header magic "PK\003\004"
+      assertThat(head[0]).isEqualTo((byte) 'P');
+      assertThat(head[1]).isEqualTo((byte) 'K');
+    }
+  }
+
+  @Test
+  void compactShrinksAfterDeletes() throws Exception {
+    String longCwd = "x".repeat(4000);
+    try (Database db = Database.open(home)) {
+      db.write(
+          () -> {
+            try (Connection c = db.dataSource().getConnection();
+                PreparedStatement ps =
+                    c.prepareStatement("INSERT INTO project (encoded_dir, cwd) VALUES (?, ?)")) {
+              for (int i = 0; i < 3000; i++) {
+                ps.setString(1, "dir-" + i);
+                ps.setString(2, longCwd + i);
+                ps.addBatch();
+              }
+              return ps.executeBatch().length;
+            }
+          });
+      try (Connection c = db.dataSource().getConnection();
+          Statement st = c.createStatement()) {
+        st.execute("DELETE FROM project");
+      }
+    }
+    long before = Files.size(Database.dbFile(home));
+
+    assertThat(Database.compact(home)).isTrue();
+
+    long after = Files.size(Database.dbFile(home));
+    assertThat(after).isLessThan(before);
+  }
+
+  @Test
+  void compactWithoutDatabaseDoesNothing() throws Exception {
+    assertThat(Database.compact(home)).isFalse();
+    assertThat(Files.exists(Database.dbFile(home))).isFalse();
+  }
+}

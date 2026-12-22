@@ -42,9 +42,7 @@ public final class BashExtractor implements Extractor<BashCallRow> {
 
   @Override
   public Stream<BashCallRow> extract(Session s, ExtractContext ctx) {
-    return ToolCalls.pair(s).stream()
-        .filter(c -> TOOL.equals(c.name()))
-        .map(c -> row(s, c, ctx));
+    return ToolCalls.pair(s).stream().filter(c -> TOOL.equals(c.name())).map(c -> row(s, c, ctx));
   }
 
   private static BashCallRow row(Session s, ToolCall c, ExtractContext ctx) {
@@ -129,10 +127,7 @@ public final class BashExtractor implements Extractor<BashCallRow> {
       return false;
     }
     String t = rd.target().text();
-    return t != null
-        && !t.isEmpty()
-        && !t.matches("\\d+|-")
-        && !t.equals("/dev/null");
+    return t != null && !t.isEmpty() && !t.matches("\\d+|-") && !t.equals("/dev/null");
   }
 
   /** The destinations written by the command word of a stage, by command name. */
@@ -155,9 +150,8 @@ public final class BashExtractor implements Extractor<BashCallRow> {
     return switch (program(cmd.get(0).text())) {
       case "sed" -> sedTargets(options, positional);
       case "tee", "rm" -> positional;
-      case "mv", "cp" -> positional.size() >= 2
-          ? List.of(positional.get(positional.size() - 1))
-          : List.of();
+      case "mv", "cp" ->
+          positional.size() >= 2 ? List.of(positional.get(positional.size() - 1)) : List.of();
       default -> List.of();
     };
   }

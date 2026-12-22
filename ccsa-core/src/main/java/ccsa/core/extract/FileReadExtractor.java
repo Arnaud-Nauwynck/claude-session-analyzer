@@ -141,7 +141,8 @@ public final class FileReadExtractor implements Extractor<FileReadRow> {
       if (it.kind() == Kind.READ) {
         a.readCount++;
         if (it.linesRequested() != null) {
-          a.linesRequested = (a.linesRequested == null ? 0 : a.linesRequested) + it.linesRequested();
+          a.linesRequested =
+              (a.linesRequested == null ? 0 : a.linesRequested) + it.linesRequested();
         }
       } else {
         a.scanCount++;

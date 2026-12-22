@@ -17,8 +17,21 @@ class PatternFileTest {
     try {
       JsonNode input = JSON.readTree(inputJson);
       return new ToolCall(
-          "t1", tool, input, null, ToolCall.Status.OK, null, null, "e1", null, null, null, null,
-          null, null, null);
+          "t1",
+          tool,
+          input,
+          null,
+          ToolCall.Status.OK,
+          null,
+          null,
+          "e1",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null);
     } catch (Exception e) {
       throw new IllegalArgumentException(e);
     }
@@ -60,14 +73,11 @@ class PatternFileTest {
         .isEqualTo("kubectl-delete");
     assertThat(classify(set, call("Edit", "{\"file_path\":\"src/Main.java\"}")))
         .isEqualTo("edit-java");
-    assertThat(classify(set, call("Write", "{\"file_path\":\"docs/a.md\"}")))
-        .isEqualTo("edit-md");
-    assertThat(classify(set, call("Grep", "{\"pattern\":\"foo\"}")))
-        .isEqualTo("search-grep-glob");
+    assertThat(classify(set, call("Write", "{\"file_path\":\"docs/a.md\"}"))).isEqualTo("edit-md");
+    assertThat(classify(set, call("Grep", "{\"pattern\":\"foo\"}"))).isEqualTo("search-grep-glob");
     assertThat(classify(set, call("Agent", "{\"subagent_type\":\"Explore\"}")))
         .isEqualTo("agent-task");
-    assertThat(classify(set, call("mcp__jira__search", "{\"q\":\"x\"}")))
-        .isEqualTo("mcp-any");
+    assertThat(classify(set, call("mcp__jira__search", "{\"q\":\"x\"}"))).isEqualTo("mcp-any");
     assertThat(set.match(call("Bash", "{\"command\":\"ls\"}")))
         .extracting(PatternId::name)
         .containsExactly(PatternId.UNCLASSIFIED_NAME);
@@ -125,6 +135,43 @@ class PatternFileTest {
     assertThat(d.group()).isNull();
   }
 
+  @Test
+  void fileRulesSectionIsAcceptedAndKeptThroughWrite() {
+    PatternFile f =
+        PatternFiles.read(
+            """
+            version: 1
+            fileRules:
+              - pattern: "Bash(rg*)"
+                kind: scanned
+                from: output
+                parser: grep-prefix
+                filter: "!**/node_modules/**"
+            """);
+    assertThat(f.fileRules()).hasSize(1);
+    assertThat(f.fileRules().get(0).get("kind").asText()).isEqualTo("scanned");
+    assertThat(f.patterns()).isEmpty();
+
+    String written = PatternFiles.write(f);
+    assertThat(written).contains("fileRules:");
+    PatternFile back = PatternFiles.read(written);
+    assertThat(back.fileRules()).isEqualTo(f.fileRules());
+    assertThat(PatternFiles.write(back)).isEqualTo(written);
+  }
+
+  @Test
+  void fileRulesMustBeAList() {
+    assertThatThrownBy(() -> PatternFiles.read("version: 1\nfileRules: {kind: read}\n"))
+        .isInstanceOfSatisfying(
+            PatternFileException.class,
+            e -> assertThat(e.errors()).containsExactly("fileRules: must be a list"));
+  }
+
+  @Test
+  void writeOmitsFileRulesWhenThereAreNone() {
+    assertThat(PatternFiles.write(PatternFile.empty())).doesNotContain("fileRules");
+  }
+
   // ---- validation --------------------------------------------------------------------------
 
   @Test
@@ -170,12 +217,12 @@ class PatternFileTest {
 
   @Test
   void compileErrorsNameThePattern() {
-    PatternFile f =
-        userFile(false, PatternDef.of("broken", Syntax.RULE, "not a rule"));
+    PatternFile f = userFile(false, PatternDef.of("broken", Syntax.RULE, "not a rule"));
     assertThatThrownBy(() -> PatternLibrary.compile(f))
         .isInstanceOfSatisfying(
             PatternException.class,
-            e -> assertThat(e.errors()).extracting(PatternError::pattern).containsExactly("broken"));
+            e ->
+                assertThat(e.errors()).extracting(PatternError::pattern).containsExactly("broken"));
   }
 
   // ---- pack switches and overrides ---------------------------------------------------------
@@ -183,9 +230,7 @@ class PatternFileTest {
   @Test
   void disabledPackLeavesOnlyTheFilesPatterns() {
     PatternFile f = userFile(false, PatternDef.of("only-ls", Syntax.RULE, "Bash(ls:*)"));
-    assertThat(PatternLibrary.effective(f))
-        .extracting(PatternDef::name)
-        .containsExactly("only-ls");
+    assertThat(PatternLibrary.effective(f)).extracting(PatternDef::name).containsExactly("only-ls");
     assertThat(PatternLibrary.compile(f).names()).containsExactly("only-ls");
   }
 
@@ -195,8 +240,16 @@ class PatternFileTest {
         userFile(
             true,
             new PatternDef(
-                "git-commit", "vcs", "*", Syntax.RULE, "Bash(git commit --amend:*)", null,
-                ResultFilter.ANY, 40, true, 1));
+                "git-commit",
+                "vcs",
+                "*",
+                Syntax.RULE,
+                "Bash(git commit --amend:*)",
+                null,
+                ResultFilter.ANY,
+                40,
+                true,
+                1));
     PatternSet set = PatternLibrary.compile(f);
     assertThat(set.names().stream().filter("git-commit"::equals)).hasSize(1);
     assertThat(classify(set, call("Bash", "{\"command\":\"git commit -m x\"}")))
@@ -211,8 +264,16 @@ class PatternFileTest {
         userFile(
             true,
             new PatternDef(
-                "git-commit", "vcs", "*", Syntax.RULE, "Bash(git commit:*)", null,
-                ResultFilter.ANY, 30, false, 1));
+                "git-commit",
+                "vcs",
+                "*",
+                Syntax.RULE,
+                "Bash(git commit:*)",
+                null,
+                ResultFilter.ANY,
+                30,
+                false,
+                1));
     assertThat(PatternLibrary.compile(f).names()).doesNotContain("git-commit");
   }
 
@@ -231,8 +292,7 @@ class PatternFileTest {
 
   @Test
   void unseenMcpServerFallsBackToGenericMcpAny() {
-    PatternSet set =
-        PatternLibrary.compile(PatternFile.empty(), List.of("mcp__jira__search"));
+    PatternSet set = PatternLibrary.compile(PatternFile.empty(), List.of("mcp__jira__search"));
     assertThat(set.names()).doesNotContain("mcp-other");
     assertThat(classify(set, call("mcp__other__x", "{}"))).isEqualTo("mcp-any");
   }
@@ -240,8 +300,7 @@ class PatternFileTest {
   @Test
   void serverNameWithUnderscoresIsKeptWhole() {
     PatternSet set =
-        PatternLibrary.compile(
-            PatternFile.empty(), List.of("mcp__claude_ai_Claude_Docs__batch"));
+        PatternLibrary.compile(PatternFile.empty(), List.of("mcp__claude_ai_Claude_Docs__batch"));
     assertThat(set.names()).contains("mcp-claude_ai_Claude_Docs");
     assertThat(classify(set, call("mcp__claude_ai_Claude_Docs__batch", "{}")))
         .isEqualTo("mcp-claude_ai_Claude_Docs");

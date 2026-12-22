@@ -31,9 +31,7 @@ public final class AssistantTurnExtractor implements Extractor<AssistantTurnRow>
   @Override
   public Stream<AssistantTurnRow> extract(Session s, ExtractContext ctx) {
     List<AssistantTurn> turns = AssistantTurns.group(s, ToolCalls.pair(s));
-    return turns.stream()
-        .filter(t -> t.messageId() != null)
-        .map(t -> row(s, t));
+    return turns.stream().filter(t -> t.messageId() != null).map(t -> row(s, t));
   }
 
   private static AssistantTurnRow row(Session s, AssistantTurn t) {

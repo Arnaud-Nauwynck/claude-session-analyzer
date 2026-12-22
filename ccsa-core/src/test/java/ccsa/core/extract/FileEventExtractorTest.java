@@ -2,6 +2,7 @@ package ccsa.core.extract;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ccsa.core.context.ExtractContext;
 import ccsa.core.extract.FileEventRow.Confidence;
 import ccsa.core.extract.FileEventRow.Kind;
 import ccsa.core.extract.FileEventRow.Source;
@@ -11,7 +12,11 @@ import ccsa.core.session.SourceFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,21 +32,44 @@ class FileEventExtractorTest {
   /** One assistant entry holding a tool_use. */
   private String use(String id, String name, String inputJson) {
     n++;
-    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\"" + CWD
-        + "\",\"type\":\"assistant\",\"message\":{\"id\":\"m" + id + "\",\"type\":\"message\","
+    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\""
+        + CWD
+        + "\",\"type\":\"assistant\",\"message\":{\"id\":\"m"
+        + id
+        + "\",\"type\":\"message\","
         + "\"role\":\"assistant\",\"model\":\"claude-x\",\"content\":[{\"type\":\"tool_use\","
-        + "\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"input\":" + inputJson + "}]},"
-        + "\"uuid\":\"a" + n + "\",\"timestamp\":\"" + ts() + "\"}";
+        + "\"id\":\""
+        + id
+        + "\",\"name\":\""
+        + name
+        + "\",\"input\":"
+        + inputJson
+        + "}]},"
+        + "\"uuid\":\"a"
+        + n
+        + "\",\"timestamp\":\""
+        + ts()
+        + "\"}";
   }
 
   /** One user entry holding the tool_result of a call; {@code content} is a JSON string value. */
   private String result(String id, String contentJson, boolean isError) {
     n++;
-    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\"" + CWD
+    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\""
+        + CWD
         + "\",\"type\":\"user\",\"message\":{\"role\":\"user\","
         + "\"content\":[{\"type\":\"tool_result\","
-        + "\"tool_use_id\":\"" + id + "\",\"content\":" + contentJson + ",\"is_error\":" + isError
-        + "}]},\"uuid\":\"u" + n + "\",\"timestamp\":\"" + ts() + "\"}";
+        + "\"tool_use_id\":\""
+        + id
+        + "\",\"content\":"
+        + contentJson
+        + ",\"is_error\":"
+        + isError
+        + "}]},\"uuid\":\"u"
+        + n
+        + "\",\"timestamp\":\""
+        + ts()
+        + "\"}";
   }
 
   private String ts() {
@@ -49,8 +77,9 @@ class FileEventExtractorTest {
   }
 
   private static String json(String text) {
-    return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
-        .replace("\t", "\\t") + "\"";
+    return "\""
+        + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t")
+        + "\"";
   }
 
   /** The events of a session made of the given lines. */
@@ -87,7 +116,9 @@ class FileEventExtractorTest {
   void editCountsLineDiffs() throws IOException {
     List<FileEventRow> rows =
         events(
-            use("e1", "Edit",
+            use(
+                "e1",
+                "Edit",
                 "{\"file_path\":\"src/A.java\",\"old_string\":\"a\\nb\\n\","
                     + "\"new_string\":\"a\\nc\\nd\\n\"}"),
             result("e1", json("ok"), false));
@@ -100,7 +131,9 @@ class FileEventExtractorTest {
   void multiEditSumsItsEdits() throws IOException {
     List<FileEventRow> rows =
         events(
-            use("m1", "MultiEdit",
+            use(
+                "m1",
+                "MultiEdit",
                 "{\"file_path\":\"src/A.java\",\"edits\":["
                     + "{\"old_string\":\"x\",\"new_string\":\"y\\nz\"},"
                     + "{\"old_string\":\"p\\nq\",\"new_string\":\"p\"}]}"),
@@ -215,7 +248,9 @@ class FileEventExtractorTest {
   void bashReadsDeletesAndMoves() throws IOException {
     List<FileEventRow> rows =
         events(
-            use("b2", "Bash",
+            use(
+                "b2",
+                "Bash",
                 "{\"command\":\"cat src/x.txt && head -n 5 src/y.txt && rm -rf build"
                     + " && mv old.txt new/\"}"),
             result("b2", json(""), false));
@@ -252,7 +287,9 @@ class FileEventExtractorTest {
   void bashTargetsWithUnexpandedVariablesAreDropped() throws IOException {
     List<FileEventRow> rows =
         events(
-            use("b6", "Bash",
+            use(
+                "b6",
+                "Bash",
                 "{\"command\":\"echo x > $P/program/StateCheckpoints.java && cat $F"
                     + " && cat real.txt && cp real.txt `pwd`/copy.txt\"}"),
             result("b6", json(""), false));
@@ -273,7 +310,38 @@ class FileEventExtractorTest {
             result("a", json("1\tb\n"), false),
             use("a2", "Read", "{\"file_path\":\"src/A.java\"}"),
             result("a2", json("1\ta\n"), false));
-    assertThat(rows).extracting(FileEventRow::absPath).containsExactly(
-        CWD + "/src/Z.java", CWD + "/src/B.java", CWD + "/src/A.java");
+    assertThat(rows)
+        .extracting(FileEventRow::absPath)
+        .containsExactly(CWD + "/src/Z.java", CWD + "/src/B.java", CWD + "/src/A.java");
+  }
+
+  /** As {@link #events}, with the session cwd (and so the repo root) moved to {@code cwd}. */
+  private List<FileEventRow> eventsIn(String cwd, String... lines) throws IOException {
+    Path file = Files.createDirectories(dir.resolve("moved")).resolve("s1.jsonl");
+    Files.write(file, Arrays.stream(lines).map(l -> l.replace(CWD, cwd)).toList());
+    Session s = SessionAssembler.assemble("s1", new ArrayList<>(List.of(SourceFile.read(file))));
+    ExtractContext ctx =
+        ExtractContext.of(
+            "/home/ccsa-test",
+            "/home/ccsa-test/.claude",
+            c -> cwd,
+            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+    return new FileEventExtractor().extract(s, ctx).toList();
+  }
+
+  @Test
+  void bashScannerKeepsOnlyKnownExtensionsOrExistingRepoPaths() throws IOException {
+    Path repo = Files.createDirectories(dir.resolve("repo"));
+    Files.createDirectories(repo.resolve("src"));
+    Files.writeString(repo.resolve("src/Util"), "x");
+    List<FileEventRow> rows =
+        eventsIn(
+            repo.toString(),
+            use("b6", "Bash", "{\"command\":\"grep -l foo src\"}"),
+            result(
+                "b6", json("K/V\nMellum.forward\nsrc/Kept.java\nsrc/Util\nsrc/Missing\n"), false));
+    assertThat(rows)
+        .extracting(FileEventRow::repoRelPath)
+        .containsExactlyInAnyOrder("src/Kept.java", "src/Util");
   }
 }

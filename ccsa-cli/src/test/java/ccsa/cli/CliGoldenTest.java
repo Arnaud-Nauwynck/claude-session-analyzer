@@ -23,8 +23,8 @@ import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Runs the {@code ccsa} command line on the corpus fixtures and compares the output with the
- * golden files of ccsa-core.
+ * Runs the {@code ccsa} command line on the corpus fixtures and compares the output with the golden
+ * files of ccsa-core.
  *
  * <p>The run uses the same fixed context as the golden harness: home {@code /home/ccsa-test}, and
  * cwd values used as their own repo roots. The fixtures are read from {@code <fixture>/claude}.
@@ -76,8 +76,9 @@ class CliGoldenTest {
     }
   }
 
+  /** An OS path: the CLI resolves {@code --config-dir} against the file system, not a jar. */
   static Path configDir(String fixture) {
-    return Corpus.path(fixture).resolve("claude").toAbsolutePath();
+    return Corpus.materialize(fixture).resolve("claude").toAbsolutePath();
   }
 
   static boolean updating() {
@@ -132,8 +133,7 @@ class CliGoldenTest {
       Result mdRun = run("digest", l.id(), "--format", "md", "--config-dir", config.toString());
       assertThat(mdRun.code()).isZero();
       assertThat(md).as("md digest of " + l.id()).contains(mdRun.out());
-      Result jsonRun =
-          run("digest", l.id(), "--format", "json", "--config-dir", config.toString());
+      Result jsonRun = run("digest", l.id(), "--format", "json", "--config-dir", config.toString());
       assertThat(jsonRun.code()).isZero();
       assertThat(json).as("json digest of " + l.id()).contains(jsonRun.out().strip());
     }
@@ -150,14 +150,7 @@ class CliGoldenTest {
   private static void checkPatterns(String fixture) throws IOException {
     Path config = configDir(fixture);
     Result r =
-        run(
-            "patterns",
-            "test",
-            "Bash(*)",
-            "--limit",
-            "5",
-            "--config-dir",
-            config.toString());
+        run("patterns", "test", "Bash(*)", "--limit", "5", "--config-dir", config.toString());
     assertThat(r.code()).isZero();
     Path golden = GOLDEN_DIR.resolve("CLI").resolve("patterns-test").resolve(fixture + ".txt");
     if (updating()) {
@@ -193,13 +186,20 @@ class CliGoldenTest {
 
   @Test
   void unknownExtractIsUsageError() {
-    Result r = run("extract", "E99", "1159a48f", "--config-dir", configDir("real-07-1159a48f").toString());
+    Result r =
+        run("extract", "E99", "1159a48f", "--config-dir", configDir("real-07-1159a48f").toString());
     assertThat(r.code()).isEqualTo(2);
   }
 
   @Test
   void unknownSessionExitsThree() {
-    Result r = run("extract", "E01", "no-such-id", "--config-dir", configDir("real-07-1159a48f").toString());
+    Result r =
+        run(
+            "extract",
+            "E01",
+            "no-such-id",
+            "--config-dir",
+            configDir("real-07-1159a48f").toString());
     assertThat(r.code()).isEqualTo(3);
   }
 
@@ -217,7 +217,11 @@ class CliGoldenTest {
   void invalidPatternIsUsageError() {
     Result r =
         run(
-            "patterns", "test", "Bash(git", "--config-dir", configDir("real-07-1159a48f").toString());
+            "patterns",
+            "test",
+            "Bash(git",
+            "--config-dir",
+            configDir("real-07-1159a48f").toString());
     assertThat(r.code()).isEqualTo(2);
   }
 

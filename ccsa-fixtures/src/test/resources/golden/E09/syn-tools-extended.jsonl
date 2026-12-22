@@ -1,0 +1,3 @@
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a5","toolUseId":"toolu_x5","ts":"2026-01-01T10:05:00Z","source":"TODO_WRITE","taskKey":"write tests","title":"write tests","fromStatus":null,"status":"pending","isFinal":true}
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a6","toolUseId":"toolu_x6","ts":"2026-01-01T10:06:00Z","source":"TASK_CREATE","taskKey":"1","title":"Phase 0","fromStatus":null,"status":"pending","isFinal":false}
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a7","toolUseId":"toolu_x7","ts":"2026-01-01T10:07:00Z","source":"TASK_UPDATE","taskKey":"1","title":"Phase 0","fromStatus":"pending","status":"completed","isFinal":true}

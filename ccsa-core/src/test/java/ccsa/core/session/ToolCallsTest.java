@@ -74,6 +74,8 @@ class ToolCallsTest {
           assistant(
               "m3", "[{\"type\":\"tool_use\",\"id\":\"t4\",\"name\":\"Grep\",\"input\":{}}]")),
       line("u5", "a5", "user", "2026-01-01T10:00:09Z", result("zz", "\"stray\"", false)),
+      // the late result of t3, interrupted at u4, arrives after the interruption
+      line("u6", "u5", "user", "2026-01-01T10:00:10Z", result("t3", "\"late\"", false)),
     };
     Path file = dir.resolve(SESSION + ".jsonl");
     Files.writeString(file, String.join("\n", lines) + "\n");
@@ -133,10 +135,13 @@ class ToolCallsTest {
     assertThat(error.status()).isEqualTo(ToolCall.Status.ERROR);
     assertThat(error.latency()).isEqualTo(Duration.ofSeconds(3));
 
+    // interrupted, then answered late: the late result attaches to its call, status stays
     ToolCall interrupted = calls.get(2);
     assertThat(interrupted.status()).isEqualTo(ToolCall.Status.INTERRUPTED);
-    assertThat(interrupted.result()).isNull();
-    assertThat(interrupted.latency()).isNull();
+    assertThat(interrupted.name()).isEqualTo("Bash");
+    assertThat(interrupted.result()).isNotNull();
+    assertThat(interrupted.resultEntryUuid()).isEqualTo("u6");
+    assertThat(interrupted.latency()).isEqualTo(Duration.ofSeconds(4));
 
     ToolCall unanswered = calls.get(3);
     assertThat(unanswered.status()).isEqualTo(ToolCall.Status.ORPHAN);
@@ -146,6 +151,16 @@ class ToolCallsTest {
     assertThat(stray.status()).isEqualTo(ToolCall.Status.ORPHAN);
     assertThat(stray.name()).isNull();
     assertThat(stray.entryUuid()).isEqualTo("u5");
+  }
+
+  @Test
+  void lateResultOfInterruptedCallDoesNotCreateAnOrphan() throws IOException {
+    List<ToolCall> calls = ToolCalls.pair(session());
+
+    assertThat(calls)
+        .filteredOn(c -> c.status() == ToolCall.Status.ORPHAN)
+        .extracting(ToolCall::toolUseId)
+        .containsExactly("t4", "zz");
   }
 
   @Test

@@ -28,8 +28,12 @@ import java.util.TreeSet;
  *   <li><b>Dedup by uuid.</b> A resumed session's file starts with copies of earlier entries. When
  *       a uuid occurs more than once, the occurrence in the file named after the entry's own {@code
  *       sessionId} wins (the original owner); otherwise the earliest in (file path, line).
- *   <li><b>Resume.</b> If the main file starts with entries whose {@code sessionId} is another
- *       session, the session is resumed and that session is its parent.
+ *   <li><b>Resume or fork.</b> If the main file starts with entries whose {@code sessionId} is
+ *       another session, the session is resumed and that session is its parent. A fork that copies
+ *       its parent's prefix looks the same in the file (the copied entries keep the parent's {@code
+ *       sessionId}), so the decision is: a copied prefix is reported as {@code resumed} with the
+ *       copied-from session as parent. The fork itself is visible in the tree, as a fork point in
+ *       the parent's file, not in this one.
  *   <li><b>Tree.</b> Entries are linked by {@code parentUuid}. The main chain runs from the root to
  *       the latest non-sidechain leaf of the main agent (max timestamp, then earliest position). A
  *       fork point has more than one non-sidechain child.

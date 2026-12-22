@@ -53,6 +53,15 @@
     "total" : 0,
     "shown" : [ ]
   },
+  "tasks" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "todoMismatches" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "todoCheckError" : null,
   "openItems" : [ ]
 }
 

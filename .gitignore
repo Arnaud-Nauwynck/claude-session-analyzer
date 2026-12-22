@@ -24,3 +24,11 @@ ccsa-web/.angular/
 .ccsa/db/
 .ccsa/archive/
 .ccsa/capture/
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
+.ralph-stop

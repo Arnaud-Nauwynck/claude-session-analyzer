@@ -71,6 +71,69 @@ class DriftReportTest {
   }
 
   @Test
+  void acknowledgedEntryTypeIsReportedButIsNotDrift() throws IOException {
+    Path f = write("projects/p/ack.jsonl", KNOWN_USER, UNKNOWN_TYPE);
+    DriftReport r = reportOf(f);
+
+    assertThat(r.hasDrift()).isFalse();
+    assertThat(r.byVersion().get("2.0.1").keySet())
+        .containsExactly(new Finding(Kind.ENTRY_TYPE, "file-history-snapshot"));
+    assertThat(r.renderText(dir)).contains("file-history-snapshot").contains("acknowledged");
+    assertThat(r.renderText(dir)).contains("drift: none");
+  }
+
+  @Test
+  void newEntryTypeIsDriftEvenWhenAcknowledgedTypesArePresent() throws IOException {
+    Path f =
+        write(
+            "projects/p/mixed.jsonl",
+            UNKNOWN_TYPE,
+            "{\"type\":\"ccsa_drift_probe_unknown\",\"uuid\":\"d\",\"version\":\"2.0.1\"}");
+    DriftReport r = reportOf(f);
+
+    assertThat(r.hasDrift()).isTrue();
+    String probeLine =
+        r.renderText(dir)
+            .lines()
+            .filter(l -> l.contains("ccsa_drift_probe_unknown"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(probeLine).doesNotContain("acknowledged");
+  }
+
+  @Test
+  void acknowledgedFieldsAndBlockTypesAreReportedButAreNotDrift() throws IOException {
+    Path f =
+        write(
+            "projects/p/acked.jsonl",
+            "{\"type\":\"user\",\"uuid\":\"u3\",\"version\":\"2.1.0\",\"sandboxed\":true,"
+                + "\"message\":{\"role\":\"user\",\"content\":["
+                + "{\"type\":\"tool_addition\",\"x\":1}]}}");
+    DriftReport r = reportOf(f);
+
+    assertThat(r.hasDrift()).isFalse();
+    assertThat(r.byVersion().get("2.1.0").keySet())
+        .containsExactlyInAnyOrder(
+            new Finding(Kind.FIELD, "user.sandboxed"),
+            new Finding(Kind.BLOCK_TYPE, "tool_addition"));
+    assertThat(r.renderText(dir)).contains("drift: none");
+  }
+
+  @Test
+  void unacknowledgedFieldOnKnownTypeIsStillDrift() throws IOException {
+    Path f =
+        write(
+            "projects/p/unacked.jsonl",
+            "{\"type\":\"user\",\"uuid\":\"u4\",\"version\":\"2.1.0\",\"sandboxed\":true,"
+                + "\"brandNewField\":1,\"message\":{\"role\":\"user\",\"content\":\"hi\"}}");
+    DriftReport r = reportOf(f);
+
+    assertThat(r.hasDrift()).isTrue();
+    assertThat(DriftReport.isAcknowledged(new Finding(Kind.FIELD, "user.sandboxed"))).isTrue();
+    assertThat(DriftReport.isAcknowledged(new Finding(Kind.FIELD, "user.brandNewField"))).isFalse();
+  }
+
+  @Test
   void knownEntriesProduceNoDrift() throws IOException {
     Path f = write("projects/p/clean.jsonl", KNOWN_USER);
     DriftReport r = reportOf(f);

@@ -20,18 +20,19 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
  * E18: the files each successful tool call touched, one {@link FileEventRow} per call, path and
- * kind. The built-in rules are exact for the file tools (Read, NotebookRead, Grep, Glob, LS,
- * Edit, MultiEdit, Write, NotebookEdit). Bash commands are read by heuristics over the parsed
- * command, and the scanners among them ({@code grep}, {@code rg}, {@code find}, ...) take their
- * paths from the output. Events are ordered by time, tool use id and path. Failed calls touch
- * nothing.
+ * kind. The built-in rules are exact for the file tools (Read, NotebookRead, Grep, Glob, LS, Edit,
+ * MultiEdit, Write, NotebookEdit). Bash commands are read by heuristics over the parsed command,
+ * and the scanners among them ({@code grep}, {@code rg}, {@code find}, ...) take their paths from
+ * the output. Events are ordered by time, tool use id and path. Failed calls touch nothing.
  *
  * <p>User-defined rules and YAML loading are not here; they belong to the pattern pack.
  */
@@ -44,6 +45,107 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
   private static final Pattern GREP_COUNT = Pattern.compile("^(.+):(\\d+)$");
   static final Pattern GREP_PREFIX = Pattern.compile("^(.+?):\\d+[:-]");
   private static final Pattern EXTENSION = Pattern.compile(".*\\.[A-Za-z][A-Za-z0-9]{0,9}$");
+
+  /** Extensions (lower case, no dot) that mark a Bash scanner token as a file name. */
+  private static final Set<String> KNOWN_EXTENSIONS =
+      Set.of(
+          "java",
+          "kt",
+          "kts",
+          "scala",
+          "groovy",
+          "py",
+          "pyi",
+          "rb",
+          "go",
+          "rs",
+          "c",
+          "h",
+          "cc",
+          "cpp",
+          "cxx",
+          "hpp",
+          "hh",
+          "cs",
+          "fs",
+          "swift",
+          "m",
+          "mm",
+          "js",
+          "mjs",
+          "cjs",
+          "ts",
+          "tsx",
+          "jsx",
+          "vue",
+          "svelte",
+          "html",
+          "htm",
+          "css",
+          "scss",
+          "sass",
+          "less",
+          "xml",
+          "xsd",
+          "xsl",
+          "json",
+          "jsonc",
+          "jsonl",
+          "yaml",
+          "yml",
+          "toml",
+          "ini",
+          "cfg",
+          "conf",
+          "properties",
+          "env",
+          "md",
+          "markdown",
+          "rst",
+          "txt",
+          "adoc",
+          "csv",
+          "tsv",
+          "sql",
+          "sh",
+          "bash",
+          "zsh",
+          "fish",
+          "bat",
+          "ps1",
+          "gradle",
+          "pom",
+          "lock",
+          "cmake",
+          "proto",
+          "thrift",
+          "graphql",
+          "tf",
+          "hcl",
+          "log",
+          "patch",
+          "diff",
+          "ipynb",
+          "r",
+          "jl",
+          "lua",
+          "pl",
+          "php",
+          "ex",
+          "exs",
+          "erl",
+          "hs",
+          "ml",
+          "clj",
+          "el",
+          "png",
+          "jpg",
+          "jpeg",
+          "gif",
+          "svg",
+          "webp",
+          "ico",
+          "pdf");
 
   private static final Comparator<FileEventRow> ORDER =
       Comparator.comparing(FileEventRow::ts, Comparator.nullsLast(Comparator.naturalOrder()))
@@ -67,36 +169,76 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       return Stream.empty();
     }
     List<FileEventRow> out = new ArrayList<>();
+    Map<String, Set<String>> indexes = new HashMap<>();
     for (ToolCall c : ToolCalls.pair(s)) {
-      if (c.name() == null || c.input() == null || c.status() != ToolCall.Status.OK) {
-        continue;
-      }
-      CallEvents events = new CallEvents(s, c, ctx);
-      events.collect();
-      for (FileRule rule : ctx.fileRules()) {
-        if (rule.matches(c)) {
-          events.applyRule(rule);
-        }
-      }
-      out.addAll(events.rows());
+      out.addAll(callEvents(s.id(), s.cwd(), c, ctx, indexes));
     }
     out.sort(ORDER);
     return out.stream();
   }
 
+  /**
+   * The file events of ONE tool call, as {@link #extract} produces them: built-in rules plus the
+   * user rules of {@code ctx}. Used to re-detect files after a rule change, without the whole
+   * session. The call needs its name, input, status and result.
+   *
+   * @param sessionId the session of the call
+   * @param cwd the working directory of the session; a session without one has no file events
+   */
+  public static List<FileEventRow> eventsOfCall(
+      String sessionId, String cwd, ToolCall call, ExtractContext ctx) {
+    if (cwd == null) {
+      return List.of();
+    }
+    List<FileEventRow> out =
+        new ArrayList<>(callEvents(sessionId, cwd, call, ctx, new HashMap<>()));
+    out.sort(ORDER);
+    return out;
+  }
+
+  private static List<FileEventRow> callEvents(
+      String sessionId,
+      String cwd,
+      ToolCall c,
+      ExtractContext ctx,
+      Map<String, Set<String>> indexes) {
+    if (c.name() == null || c.input() == null || c.status() != ToolCall.Status.OK) {
+      return List.of();
+    }
+    CallEvents events = new CallEvents(sessionId, cwd, c, ctx, indexes);
+    events.collect();
+    for (FileRule rule : ctx.fileRules()) {
+      if (rule.matches(c)) {
+        events.applyRule(rule);
+      }
+    }
+    return events.rows();
+  }
+
   /** The events of one tool call, de-duplicated by kind and path (the first wins). */
   private static final class CallEvents {
-    private final Session s;
+    private final String sessionId;
+    private final String cwd;
     private final ToolCall c;
     private final ExtractContext ctx;
     private final String resultText;
     private final boolean partial;
     private final Map<String, FileEventRow> events = new LinkedHashMap<>();
 
-    CallEvents(Session s, ToolCall c, ExtractContext ctx) {
-      this.s = s;
+    /** Repo file indexes by repo root, shared by all calls of one extract run. */
+    private final Map<String, Set<String>> indexes;
+
+    CallEvents(
+        String sessionId,
+        String cwd,
+        ToolCall c,
+        ExtractContext ctx,
+        Map<String, Set<String>> indexes) {
+      this.sessionId = sessionId;
+      this.cwd = cwd;
       this.c = c;
       this.ctx = ctx;
+      this.indexes = indexes;
       this.resultText =
           c.result() == null ? "" : ToolCallExtractor.payloadText(c.result().content());
       this.partial = resultText.startsWith(ToolCallExtractor.PERSISTED_OUTPUT);
@@ -109,15 +251,22 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
         case "Grep" -> grep();
         case "Glob" -> scannedLines(resultText);
         case "LS" ->
-            add(text(c.input(), "path"), null, Kind.SCANNED, Source.TOOL, Confidence.EXACT,
-                null, null, null);
+            add(
+                text(c.input(), "path"),
+                null,
+                Kind.SCANNED,
+                Source.TOOL,
+                Confidence.EXACT,
+                null,
+                null,
+                null);
         case "Edit" -> edit(text(c.input(), "file_path"), List.of(c.input()));
         case "MultiEdit" -> edit(text(c.input(), "file_path"), editsOf(c.input()));
         case "Write" -> write(text(c.input(), "file_path"), text(c.input(), "content"));
         case "NotebookEdit" ->
             write(text(c.input(), "notebook_path"), text(c.input(), "new_source"));
         case "Bash" -> bash();
-        default -> { }
+        default -> {}
       }
     }
 
@@ -149,7 +298,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
           if (bash) {
             String command = text(c.input(), "command");
             if (command != null) {
-              commandArgs(ShellCommandParser.parse(command, s.cwd()).statements(), rule);
+              commandArgs(ShellCommandParser.parse(command, cwd).statements(), rule);
             }
           }
         }
@@ -160,9 +309,11 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       for (Statement st : statements) {
         for (Stage stage : st.pipeline()) {
           List<Token> cmd = stage.command();
-          if (!cmd.isEmpty()) {
+          // Only the stages the rule's command specifier matches give paths; nested ones still
+          // count.
+          if (!cmd.isEmpty() && rule.commandMatches(cmd)) {
             List<String> args = new ArrayList<>();
-            for (Token t : cmd.subList(1, cmd.size())) {
+            for (Token t : cmd.subList(rule.commandArgsStart(), cmd.size())) {
               args.add(t.text());
             }
             for (String p : positional(args)) {
@@ -186,8 +337,15 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
     }
 
     private void read(String raw) {
-      add(raw, null, Kind.READ, Source.TOOL, Confidence.EXACT, numberedLines(resultText),
-          null, null);
+      add(
+          raw,
+          null,
+          Kind.READ,
+          Source.TOOL,
+          Confidence.EXACT,
+          numberedLines(resultText),
+          null,
+          null);
     }
 
     private void grep() {
@@ -201,15 +359,29 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
           }
         }
         for (Map.Entry<String, Long> e : counts.entrySet()) {
-          add(e.getKey(), null, Kind.SCANNED, Source.TOOL, Confidence.EXACT, e.getValue(),
-              null, null);
+          add(
+              e.getKey(),
+              null,
+              Kind.SCANNED,
+              Source.TOOL,
+              Confidence.EXACT,
+              e.getValue(),
+              null,
+              null);
         }
       } else if ("count".equals(mode)) {
         for (String line : resultText.split("\n")) {
           Matcher m = GREP_COUNT.matcher(line.strip());
           if (m.matches()) {
-            add(m.group(1), null, Kind.SCANNED, Source.TOOL, Confidence.EXACT,
-                Long.parseLong(m.group(2)), null, null);
+            add(
+                m.group(1),
+                null,
+                Kind.SCANNED,
+                Source.TOOL,
+                Confidence.EXACT,
+                Long.parseLong(m.group(2)),
+                null,
+                null);
           }
         }
       } else {
@@ -229,8 +401,15 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
     }
 
     private void write(String raw, String content) {
-      add(raw, null, Kind.WRITTEN, Source.TOOL, Confidence.EXACT, null,
-          (long) lineCount(content), 0L);
+      add(
+          raw,
+          null,
+          Kind.WRITTEN,
+          Source.TOOL,
+          Confidence.EXACT,
+          null,
+          (long) lineCount(content),
+          0L);
     }
 
     /** Scanner output: one path per line. */
@@ -252,7 +431,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       if (command == null) {
         return;
       }
-      ParsedCommand parsed = ShellCommandParser.parse(command, s.cwd());
+      ParsedCommand parsed = ShellCommandParser.parse(command, cwd);
       walk(parsed.statements());
     }
 
@@ -315,7 +494,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
             bashAll(pos.size() > 1 ? pos.subList(1, pos.size()) : List.of(), stage, Kind.READ);
         case "grep", "rg", "ag", "find", "fd" -> scanStage(lastOfPipeline, stage, false);
         case "ls" -> scanStage(lastOfPipeline, stage, true);
-        default -> { }
+        default -> {}
       }
     }
 
@@ -337,13 +516,33 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       }
     }
 
+    /**
+     * A scanner token is kept when it is path-shaped and either has a known file extension or is an
+     * existing path under the session's repository. The index is read on first need.
+     */
+    private boolean scannerTokenKept(String raw, String cdBase) {
+      if (hasKnownExtension(raw)) {
+        return true;
+      }
+      NormalizedPath np = ctx.normalizePath(raw, cwd, cdBase, cwd);
+      String root = ctx.repoRoots().repoRoot(cwd);
+      return indexes.computeIfAbsent(root, RepoFileIndex::of).contains(np.absolute());
+    }
+
     private void bashScanned(String raw, Stage stage) {
-      if (raw.isEmpty() || !looksLikePath(raw)) {
+      if (raw.isEmpty() || !isPathShaped(raw) || !scannerTokenKept(raw, stage.cwd())) {
         return;
       }
       // Scanner output names real files, so it is not subject to the unexpanded-variable check.
-      add(raw, stage.cwd(), Kind.SCANNED, Source.BASH_HEURISTIC, Confidence.HEURISTIC, null,
-          null, null);
+      add(
+          raw,
+          stage.cwd(),
+          Kind.SCANNED,
+          Source.BASH_HEURISTIC,
+          Confidence.HEURISTIC,
+          null,
+          null,
+          null);
     }
 
     private void bashAll(List<String> paths, Stage stage, Kind kind) {
@@ -397,7 +596,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       if (raw == null || raw.isBlank() || raw.equals("/dev/null") || raw.equals("-")) {
         return;
       }
-      NormalizedPath np = ctx.normalizePath(raw, s.cwd(), cdBase, s.cwd());
+      NormalizedPath np = ctx.normalizePath(raw, cwd, cdBase, cwd);
       if (rule != null && !rule.keeps(np)) {
         return;
       }
@@ -409,7 +608,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
           key,
           new FileEventRow(
               c.toolUseId(),
-              s.id(),
+              sessionId,
               c.agentId(),
               np.absolute(),
               np.repoRelative(),
@@ -530,8 +729,13 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
     return n == 0 ? null : n;
   }
 
-  /** A token that looks like a path: no whitespace, and a slash or a file extension. */
+  /** A token that looks like a path: path-shaped, and a slash or a file extension. */
   static boolean looksLikePath(String token) {
+    return isPathShaped(token) && (token.contains("/") || EXTENSION.matcher(token).matches());
+  }
+
+  /** The structural checks of a path token: no whitespace or shell syntax, not an option. */
+  static boolean isPathShaped(String token) {
     if (token.isEmpty() || token.length() > 4096 || token.startsWith("-")) {
       return false;
     }
@@ -544,7 +748,14 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
     if (token.matches("[/.]+") || ",;:!?.".indexOf(token.charAt(token.length() - 1)) >= 0) {
       return false;
     }
-    return token.contains("/") || EXTENSION.matcher(token).matches();
+    return true;
+  }
+
+  /** Whether the last name of a path has an extension in {@link #KNOWN_EXTENSIONS}. */
+  static boolean hasKnownExtension(String token) {
+    String name = token.substring(token.lastIndexOf('/') + 1);
+    int dot = name.lastIndexOf('.');
+    return dot > 0 && KNOWN_EXTENSIONS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
   }
 
   private static List<JsonNode> editsOf(JsonNode input) {

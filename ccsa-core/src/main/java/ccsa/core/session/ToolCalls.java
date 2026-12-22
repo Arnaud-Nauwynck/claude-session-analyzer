@@ -35,6 +35,9 @@ public final class ToolCalls {
     List<ToolCall> out = new ArrayList<>();
     // toolUseId -> index in out, for calls still waiting for their result
     Map<String, Integer> pending = new LinkedHashMap<>();
+    // toolUseId -> index in out, for calls interrupted before their result: a result arriving
+    // later is attached to its call (keeping the INTERRUPTED status) rather than becoming an orphan
+    Map<String, Integer> interrupted = new LinkedHashMap<>();
     for (SessionEntry se : session.entries()) {
       Entry e = se.entry();
       if (e instanceof AssistantEntry a) {
@@ -61,21 +64,25 @@ public final class ToolCalls {
           }
         }
       } else if (e instanceof UserEntry u) {
-        boolean interrupted = false;
+        boolean markInterrupted = false;
         for (ContentBlock b : u.message().content()) {
           if (b instanceof ToolResultBlock r) {
             Integer idx = pending.remove(r.toolUseId());
-            if (idx == null) {
-              out.add(orphanResult(r, se, u));
-            } else {
+            Integer lateIdx = idx == null ? interrupted.remove(r.toolUseId()) : null;
+            if (idx != null) {
               out.set(idx, paired(out.get(idx), r, u));
+            } else if (lateIdx != null) {
+              ToolCall late = paired(out.get(lateIdx), r, u);
+              out.set(lateIdx, late.withStatus(ToolCall.Status.INTERRUPTED));
+            } else {
+              out.add(orphanResult(r, se, u));
             }
           } else if (b instanceof TextBlock t && t.text().contains(INTERRUPTED_TEXT)) {
-            interrupted = true;
+            markInterrupted = true;
           }
         }
-        if (interrupted) {
-          interruptPending(pending, out, se.agentId());
+        if (markInterrupted) {
+          interruptPending(pending, interrupted, out, se.agentId());
         }
       }
     }
@@ -124,15 +131,23 @@ public final class ToolCalls {
         u.toolUseResult());
   }
 
-  /** Marks the calls of one agent that still wait for a result as interrupted. */
+  /**
+   * Marks the calls of one agent that still wait for a result as interrupted; they move from {@code
+   * pending} to {@code interrupted}, so that a late result can still attach to them.
+   */
   private static void interruptPending(
-      Map<String, Integer> pending, List<ToolCall> out, String agentId) {
-    Iterator<Integer> it = pending.values().iterator();
+      Map<String, Integer> pending,
+      Map<String, Integer> interrupted,
+      List<ToolCall> out,
+      String agentId) {
+    Iterator<Map.Entry<String, Integer>> it = pending.entrySet().iterator();
     while (it.hasNext()) {
-      int idx = it.next();
+      Map.Entry<String, Integer> entry = it.next();
+      int idx = entry.getValue();
       ToolCall call = out.get(idx);
       if (Objects.equals(call.agentId(), agentId)) {
         out.set(idx, call.withStatus(ToolCall.Status.INTERRUPTED));
+        interrupted.put(entry.getKey(), idx);
         it.remove();
       }
     }

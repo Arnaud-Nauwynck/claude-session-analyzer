@@ -18,11 +18,11 @@ import java.util.Set;
  *
  * <p>The file has {@code version}, optionally {@code matchMode} ({@code FIRST} or {@code ALL}),
  * {@code builtinPack} (default true), {@code patterns} and {@code fileRules} (the user file-access
- * rules of E18: a list, kept as written). Each pattern has {@code name},
- * {@code syntax} and {@code expression}, and optionally {@code group}, {@code tool} (default
- * {@code *}), {@code field}, {@code resultFilter} ({@code OK}, {@code ERROR} or {@code ANY}; default
- * {@code ANY}), {@code priority} (default 0), {@code enabled} (default true) and {@code version}
- * (default 1). Unknown keys are errors, so a misspelt key cannot be silently ignored.
+ * rules of E18: a list, kept as written). Each pattern has {@code name}, {@code syntax} and {@code
+ * expression}, and optionally {@code group}, {@code tool} (default {@code *}), {@code field},
+ * {@code resultFilter} ({@code OK}, {@code ERROR} or {@code ANY}; default {@code ANY}), {@code
+ * priority} (default 0), {@code enabled} (default true) and {@code version} (default 1). Unknown
+ * keys are errors, so a misspelt key cannot be silently ignored.
  *
  * <p>Writing is deterministic: keys in a fixed order, patterns sorted by group then name, and
  * absent optional values left out. Reading and writing again gives the same bytes.
@@ -238,12 +238,7 @@ public final class PatternFiles {
       }
     }
     errors.add(
-        where
-            + ": unknown value "
-            + v
-            + " (expected "
-            + String.join(", ", names(type))
-            + ")");
+        where + ": unknown value " + v + " (expected " + String.join(", ", names(type)) + ")");
     return null;
   }
 

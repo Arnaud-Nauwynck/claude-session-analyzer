@@ -28,6 +28,10 @@
 ## Errors and interrupts
 - none
 
+## Tasks
+- [pending] write tests (todo_write)
+- [completed] Phase 0 (task_update)
+
 ## Open items
 - none
 

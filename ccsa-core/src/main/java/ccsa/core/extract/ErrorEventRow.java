@@ -3,8 +3,8 @@ package ccsa.core.extract;
 import java.time.Instant;
 
 /**
- * One row per error or interruption of a session (E07). Sources, by kind: {@code TOOL_ERROR} a
- * tool result with {@code is_error}; {@code TOOL_REJECTED} a tool result the user rejected; {@code
+ * One row per error or interruption of a session (E07). Sources, by kind: {@code TOOL_ERROR} a tool
+ * result with {@code is_error}; {@code TOOL_REJECTED} a tool result the user rejected; {@code
  * USER_INTERRUPT} a user text saying the request was interrupted; {@code API_ERROR} an assistant
  * entry flagged {@code isApiErrorMessage} (or whose text starts with {@code API Error:}), or a
  * system entry whose subtype names an error; {@code ORPHAN_TOOL_USE} a tool use with no result.

@@ -101,9 +101,7 @@ final class ExtractCommand implements Callable<Integer> {
       System.out.print(
           format.equals("csv")
               ? RowCsv.render(schema, rows)
-              : rows.stream()
-                  .map(row -> RowJson.toJson(row) + "\n")
-                  .collect(Collectors.joining()));
+              : rows.stream().map(row -> RowJson.toJson(row) + "\n").collect(Collectors.joining()));
       return 0;
     } catch (SessionLocator.LookupException e) {
       System.err.println("ccsa extract: " + e.getMessage());
@@ -117,10 +115,7 @@ final class ExtractCommand implements Callable<Integer> {
   /** The rows of one extract, without subagent rows when {@code withSubagents} is false. */
   static <R extends Record> List<R> rows(
       Extractor<R> extractor, Session s, ExtractContext ctx, boolean withSubagents) {
-    return extractor
-        .extract(s, ctx)
-        .filter(r -> withSubagents || !isSubagentRow(r))
-        .toList();
+    return extractor.extract(s, ctx).filter(r -> withSubagents || !isSubagentRow(r)).toList();
   }
 
   /** True when the row carries an {@code agentId} (subagent rows do, main-agent rows do not). */

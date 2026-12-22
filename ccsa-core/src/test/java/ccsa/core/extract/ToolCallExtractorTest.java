@@ -7,8 +7,8 @@ import ccsa.core.session.ToolCall;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -19,14 +19,14 @@ class ToolCallExtractorTest {
 
   /**
    * Status counts checked by hand against the raw JSONL: real-01 has 82 tool uses, each answered
-   * once, no errors. real-02 has 105 uses and 2 error results (a third {@code is_error} line has
-   * no uuid and is not a transcript entry). real-03 has 111 uses; 3 user interruptions cut 9 of
-   * them before their result, and those 9 results come back later as orphan results.
+   * once, no errors. real-02 has 105 uses and 2 error results (a third {@code is_error} line has no
+   * uuid and is not a transcript entry). real-03 has 111 uses; 3 user interruptions cut 9 of them
+   * before their result, and those 9 results come back later: they attach to their interrupted
+   * calls (status INTERRUPTED, with latency), so no orphan rows remain.
    */
   @Test
   void statusCountsMatchTheHandCheckedExpectations() throws IOException {
-    assertThat(statusCounts("real-01-4c4314bf"))
-        .isEqualTo(Map.of(ToolCall.Status.OK, 82L));
+    assertThat(statusCounts("real-01-4c4314bf")).isEqualTo(Map.of(ToolCall.Status.OK, 82L));
     assertThat(statusCounts("real-02-ff260299"))
         .isEqualTo(Map.of(ToolCall.Status.OK, 103L, ToolCall.Status.ERROR, 2L));
     assertThat(statusCounts("real-03-097a7ee0"))
@@ -34,19 +34,17 @@ class ToolCallExtractorTest {
             Map.of(
                 ToolCall.Status.OK, 101L,
                 ToolCall.Status.ERROR, 1L,
-                ToolCall.Status.INTERRUPTED, 9L,
-                ToolCall.Status.ORPHAN, 9L));
+                ToolCall.Status.INTERRUPTED, 9L));
   }
 
   @Test
-  void orphanRowsHaveUnknownToolAndNoInput() throws IOException {
+  void lateResultsAttachToTheirInterruptedRows() throws IOException {
     List<ToolCallRow> rows = rows("real-03-097a7ee0");
-    assertThat(rows.stream().filter(r -> r.status() == ToolCall.Status.ORPHAN))
+    assertThat(rows.stream().filter(r -> r.status() == ToolCall.Status.INTERRUPTED))
+        .hasSize(9)
         .allSatisfy(
             r -> {
-              assertThat(r.tool()).isEqualTo("(unknown)");
-              assertThat(r.inputDigest()).isNull();
-              assertThat(r.input()).isNull();
+              assertThat(r.tool()).isNotEqualTo("(unknown)");
               assertThat(r.resultBytes()).isPositive();
             });
   }

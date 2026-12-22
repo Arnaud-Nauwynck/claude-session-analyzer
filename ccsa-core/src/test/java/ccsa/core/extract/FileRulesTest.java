@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import ccsa.core.extract.FileEventRow.Confidence;
 import ccsa.core.extract.FileEventRow.Kind;
 import ccsa.core.extract.FileEventRow.Source;
-import ccsa.core.pattern.PatternFile;
 import ccsa.core.pattern.PatternFileException;
 import ccsa.core.pattern.PatternFiles;
 import ccsa.core.session.Session;
@@ -153,8 +152,7 @@ class FileRulesTest {
   void globRegexMatchesWholePaths() {
     assertThat(FileRule.globRegex("**/node_modules/**").matcher("/r/node_modules/x/y.js").matches())
         .isTrue();
-    assertThat(FileRule.globRegex("**/node_modules/**").matcher("/r/src/a.js").matches())
-        .isFalse();
+    assertThat(FileRule.globRegex("**/node_modules/**").matcher("/r/src/a.js").matches()).isFalse();
     assertThat(FileRule.globRegex("src/*.java").matcher("src/A.java").matches()).isTrue();
     assertThat(FileRule.globRegex("src/*.java").matcher("src/x/A.java").matches()).isFalse();
     assertThat(FileRule.globRegex("src/**").matcher("src/x/A.java").matches()).isTrue();
@@ -164,22 +162,27 @@ class FileRulesTest {
   @Test
   void filtersDropPathsAndKeepGlobsRestrict() {
     FileRule drop =
-        rules("- pattern: \"Bash(rg*)\"\n  kind: scanned\n  from: output\n  parser: lines\n"
-                + "  filter: [\"!**/node_modules/**\"]\n")
+        rules(
+                "- pattern: \"Bash(rg*)\"\n  kind: scanned\n  from: output\n  parser: lines\n"
+                    + "  filter: [\"!**/node_modules/**\"]\n")
             .get(0);
-    assertThat(drop.keeps(new ccsa.core.context.NormalizedPath(
-        "/r/node_modules/a.js", "node_modules/a.js", null))).isFalse();
-    assertThat(drop.keeps(new ccsa.core.context.NormalizedPath(
-        "/r/src/a.js", "src/a.js", null))).isTrue();
+    assertThat(
+            drop.keeps(
+                new ccsa.core.context.NormalizedPath(
+                    "/r/node_modules/a.js", "node_modules/a.js", null)))
+        .isFalse();
+    assertThat(drop.keeps(new ccsa.core.context.NormalizedPath("/r/src/a.js", "src/a.js", null)))
+        .isTrue();
 
     FileRule keep =
-        rules("- pattern: \"Bash(rg*)\"\n  kind: scanned\n  from: output\n  parser: lines\n"
-                + "  filter: [\"src/**\"]\n")
+        rules(
+                "- pattern: \"Bash(rg*)\"\n  kind: scanned\n  from: output\n  parser: lines\n"
+                    + "  filter: [\"src/**\"]\n")
             .get(0);
-    assertThat(keep.keeps(new ccsa.core.context.NormalizedPath(
-        "/r/src/a.js", "src/a.js", null))).isTrue();
-    assertThat(keep.keeps(new ccsa.core.context.NormalizedPath(
-        "/r/docs/a.md", "docs/a.md", null))).isFalse();
+    assertThat(keep.keeps(new ccsa.core.context.NormalizedPath("/r/src/a.js", "src/a.js", null)))
+        .isTrue();
+    assertThat(keep.keeps(new ccsa.core.context.NormalizedPath("/r/docs/a.md", "docs/a.md", null)))
+        .isFalse();
   }
 
   // ---- Extraction -------------------------------------------------------------------------
@@ -187,21 +190,41 @@ class FileRulesTest {
   /** One assistant entry holding a tool_use. */
   private String use(String id, String name, String inputJson) {
     n++;
-    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\"" + CWD
-        + "\",\"type\":\"assistant\",\"message\":{\"id\":\"m" + id + "\",\"type\":\"message\","
+    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\""
+        + CWD
+        + "\",\"type\":\"assistant\",\"message\":{\"id\":\"m"
+        + id
+        + "\",\"type\":\"message\","
         + "\"role\":\"assistant\",\"model\":\"claude-x\",\"content\":[{\"type\":\"tool_use\","
-        + "\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"input\":" + inputJson + "}]},"
-        + "\"uuid\":\"a" + n + "\",\"timestamp\":\"" + ts() + "\"}";
+        + "\"id\":\""
+        + id
+        + "\",\"name\":\""
+        + name
+        + "\",\"input\":"
+        + inputJson
+        + "}]},"
+        + "\"uuid\":\"a"
+        + n
+        + "\",\"timestamp\":\""
+        + ts()
+        + "\"}";
   }
 
   /** One user entry holding the tool_result of a call; {@code contentJson} is a JSON value. */
   private String result(String id, String contentJson) {
     n++;
-    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\"" + CWD
+    return "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"s1\",\"cwd\":\""
+        + CWD
         + "\",\"type\":\"user\",\"message\":{\"role\":\"user\","
-        + "\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"" + id + "\",\"content\":"
-        + contentJson + ",\"is_error\":false}]},\"uuid\":\"u" + n + "\",\"timestamp\":\""
-        + ts() + "\"}";
+        + "\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\""
+        + id
+        + "\",\"content\":"
+        + contentJson
+        + ",\"is_error\":false}]},\"uuid\":\"u"
+        + n
+        + "\",\"timestamp\":\""
+        + ts()
+        + "\"}";
   }
 
   private String ts() {
@@ -209,24 +232,24 @@ class FileRulesTest {
   }
 
   private static String json(String text) {
-    return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t") + "\"";
+    return "\""
+        + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t")
+        + "\"";
   }
 
-  private List<FileEventRow> events(List<FileRule> fileRules, String... lines)
-      throws IOException {
+  private List<FileEventRow> events(List<FileRule> fileRules, String... lines) throws IOException {
     Path file = dir.resolve("s1.jsonl");
     Files.write(file, List.of(lines));
     Session s = SessionAssembler.assemble("s1", new ArrayList<>(List.of(SourceFile.read(file))));
-    return new FileEventExtractor()
-        .extract(s, GoldenHarness.CTX.withFileRules(fileRules))
-        .toList();
+    return new FileEventExtractor().extract(s, GoldenHarness.CTX.withFileRules(fileRules)).toList();
   }
 
   @Test
   void inputRuleReadsPathFromJsonPath() throws IOException {
     List<FileRule> rs =
-        rules("- pattern: \"mcp__jira__search(*)\"\n  kind: read\n  from: input\n"
-            + "  field: \"$.issue.path\"\n");
+        rules(
+            "- pattern: \"mcp__jira__search(*)\"\n  kind: read\n  from: input\n"
+                + "  field: \"$.issue.path\"\n");
     List<FileEventRow> rows =
         events(
             rs,
@@ -243,15 +266,14 @@ class FileRulesTest {
   @Test
   void outputRuleGrepPrefixWithFilterDropsNodeModules() throws IOException {
     List<FileRule> rs =
-        rules("- pattern: \"Bash(mysearch*)\"\n  kind: scanned\n  from: output\n"
-            + "  parser: grep-prefix\n  filter: [\"!**/node_modules/**\"]\n");
+        rules(
+            "- pattern: \"Bash(mysearch*)\"\n  kind: scanned\n  from: output\n"
+                + "  parser: grep-prefix\n  filter: [\"!**/node_modules/**\"]\n");
     List<FileEventRow> rows =
         events(
             rs,
             use("b1", "Bash", "{\"command\":\"mysearch -n foo\"}"),
-            result(
-                "b1",
-                json("src/A.java:3:foo\nnode_modules/x/B.js:1:foo\n")));
+            result("b1", json("src/A.java:3:foo\nnode_modules/x/B.js:1:foo\n")));
     assertThat(rows).extracting(FileEventRow::repoRelPath).containsExactly("src/A.java");
     assertThat(rows.get(0).source()).isEqualTo(Source.BASH_HEURISTIC);
     assertThat(rows.get(0).confidence()).isEqualTo(Confidence.HEURISTIC);
@@ -260,8 +282,9 @@ class FileRulesTest {
   @Test
   void regexParserTakesThePathGroup() throws IOException {
     List<FileRule> rs =
-        rules("- pattern: \"Bash(find*)\"\n  kind: scanned\n  from: output\n"
-            + "  parser: regex\n  regex: \"^found (?<path>\\\\S+)\"\n");
+        rules(
+            "- pattern: \"Bash(find*)\"\n  kind: scanned\n  from: output\n"
+                + "  parser: regex\n  regex: \"^found (?<path>\\\\S+)\"\n");
     List<FileEventRow> rows =
         events(
             rs,
@@ -272,8 +295,7 @@ class FileRulesTest {
 
   @Test
   void commandArgsReadsPositionalArgumentsOfMatchingStages() throws IOException {
-    List<FileRule> rs =
-        rules("- pattern: \"Bash(mytool*)\"\n  kind: read\n  from: command-args\n");
+    List<FileRule> rs = rules("- pattern: \"Bash(mytool*)\"\n  kind: read\n  from: command-args\n");
     List<FileEventRow> rows =
         events(
             rs,
@@ -285,10 +307,57 @@ class FileRulesTest {
   }
 
   @Test
+  void commandArgsSkipsStagesWhoseProgramDoesNotMatchTheSpecifier() throws IOException {
+    List<FileRule> rs = rules("- pattern: \"Bash(mytool*)\"\n  kind: read\n  from: command-args\n");
+    List<FileEventRow> rows =
+        events(
+            rs,
+            use("c2", "Bash", "{\"command\":\"mytool cfg/a.yaml && echo done\"}"),
+            result("c2", json("ok")));
+    assertThat(rows).extracting(FileEventRow::repoRelPath).containsExactly("cfg/a.yaml");
+  }
+
+  @Test
+  void commandArgsOfNestedStagesWithTheSpecifierAreRead() throws IOException {
+    List<FileRule> rs = rules("- pattern: \"Bash(mytool*)\"\n  kind: read\n  from: command-args\n");
+    List<FileEventRow> rows =
+        events(
+            rs,
+            use("c3", "Bash", "{\"command\":\"mytool cfg/a.yaml && (mytool cfg/b.yaml)\"}"),
+            result("c3", json("ok")));
+    assertThat(rows)
+        .extracting(FileEventRow::repoRelPath)
+        .containsExactlyInAnyOrder("cfg/a.yaml", "cfg/b.yaml");
+  }
+
+  @Test
+  void commandArgsWithSubcommandSpecifierMatchesOnlyThatSubcommand() throws IOException {
+    List<FileRule> rs =
+        rules("- pattern: \"Bash(git commit:*)\"\n  kind: read\n  from: command-args\n");
+    List<FileEventRow> rows =
+        events(
+            rs,
+            use("c4", "Bash", "{\"command\":\"git commit b.txt && git status a.txt\"}"),
+            result("c4", json("ok")));
+    assertThat(rows).extracting(FileEventRow::repoRelPath).containsExactly("b.txt");
+  }
+
+  @Test
+  void commandSpecifierIsTheRulePatternSpecifier() {
+    FileRule r = rules("- pattern: \"Bash(mytool*)\"\n  kind: read\n  from: command-args\n").get(0);
+    assertThat(r.commandSpec()).isEqualTo("mytool*");
+    FileRule noSpec =
+        new FileRule(
+            "x", null, Kind.READ, FileRule.From.COMMAND_ARGS, null, null, null, List.of(), null);
+    assertThat(noSpec.commandMatches(List.of())).isTrue();
+  }
+
+  @Test
   void ruleDoesNotApplyToOtherTools() throws IOException {
     List<FileRule> rs =
-        rules("- pattern: \"mcp__jira__search(*)\"\n  kind: read\n  from: input\n"
-            + "  field: \"$.issue.path\"\n");
+        rules(
+            "- pattern: \"mcp__jira__search(*)\"\n  kind: read\n  from: input\n"
+                + "  field: \"$.issue.path\"\n");
     List<FileEventRow> rows =
         events(rs, use("x1", "Bash", "{\"command\":\"ls\"}"), result("x1", json("")));
     assertThat(rows).isEmpty();

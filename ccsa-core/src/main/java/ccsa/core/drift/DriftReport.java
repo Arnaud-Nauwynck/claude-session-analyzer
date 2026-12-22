@@ -155,9 +155,26 @@ public final class DriftReport {
     return skippedLines;
   }
 
-  /** True when any unknown entry type, block type or field was found. */
+  /**
+   * True when an unknown entry type, block type or field was found that is not acknowledged. Known
+   * unknown entry types (see {@link #isAcknowledged}) are reported but do not count as drift.
+   */
   public boolean hasDrift() {
-    return !byVersion.isEmpty();
+    return byVersion.values().stream()
+        .anyMatch(m -> m.keySet().stream().anyMatch(f -> !isAcknowledged(f)));
+  }
+
+  /**
+   * True when the finding is listed as acknowledged in {@link KnownSchema}: an entry type in {@code
+   * ACKNOWLEDGED_ENTRY_TYPES}, a field in {@code ACKNOWLEDGED_FIELDS} or a block type in {@code
+   * ACKNOWLEDGED_BLOCK_TYPES}. Acknowledged findings are reported but do not count as drift.
+   */
+  public static boolean isAcknowledged(Finding f) {
+    return switch (f.kind()) {
+      case ENTRY_TYPE -> KnownSchema.ACKNOWLEDGED_ENTRY_TYPES.contains(f.name());
+      case FIELD -> KnownSchema.ACKNOWLEDGED_FIELDS.contains(f.name());
+      case BLOCK_TYPE -> KnownSchema.ACKNOWLEDGED_BLOCK_TYPES.contains(f.name());
+    };
   }
 
   /** Findings by version, sorted; read-only view. */
@@ -197,6 +214,9 @@ public final class DriftReport {
         if (o.example() != null) {
           sb.append("  example=").append(o.example());
         }
+        if (isAcknowledged(f.getKey())) {
+          sb.append("  acknowledged");
+        }
         sb.append('\n');
       }
     }
@@ -226,6 +246,7 @@ public final class DriftReport {
         if (o.example() != null) {
           fn.put("example", o.example());
         }
+        fn.put("acknowledged", isAcknowledged(f.getKey()));
       }
     }
     try {

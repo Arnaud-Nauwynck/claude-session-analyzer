@@ -39,7 +39,7 @@ public final class EntryParser {
     } else {
       raw = new ObjectNode(JsonNodeFactory.instance);
       raw.set("value", node);
-      return new UnknownBlock(null, raw);
+      return new UnknownBlock(null, raw, true);
     }
     String type = text(raw, "type");
     if (type == null) {

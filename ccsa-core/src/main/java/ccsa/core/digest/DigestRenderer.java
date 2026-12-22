@@ -11,11 +11,15 @@ import ccsa.core.extract.PromptExtractor;
 import ccsa.core.extract.PromptRow;
 import ccsa.core.extract.SessionSummaryExtractor;
 import ccsa.core.extract.SessionSummaryRow;
+import ccsa.core.extract.TaskEventRow;
+import ccsa.core.extract.TaskTimelineExtractor;
+import ccsa.core.extract.TodoCrossCheck;
 import ccsa.core.extract.ToolCallExtractor;
 import ccsa.core.extract.ToolCallRow;
 import ccsa.core.session.Session;
 import ccsa.core.session.ToolCall;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -28,9 +32,10 @@ import java.util.Set;
  * The fact digest of one session (E14): a compact handoff that can be pasted into a new session.
  *
  * <p>Built from the rows of E01 (header), E08 (prompts), E04 (modified files), E06 (Bash commands),
- * E07 (errors and interrupts) and E03 (tool calls, for open items). E09 (tasks) and E11 (plans) are
- * not available yet, so their sections are missing. Output is deterministic: no wall-clock time,
- * stable ordering, and fixed caps with "(+N more)" counts when a section is truncated.
+ * E07 (errors and interrupts), E09 (final task states, and the {@code todos/} cross-check when the
+ * context carries todo files) and E03 (tool calls, for open items). E11 (plans) is not available
+ * yet, so its section is missing. Output is deterministic: no wall-clock time, stable ordering, and
+ * fixed caps with "(+N more)" counts when a section is truncated.
  */
 public final class DigestRenderer {
 
@@ -51,6 +56,7 @@ public final class DigestRenderer {
   static final int COMMANDS_CAP = 20;
   static final int FAILED_COMMANDS_CAP = 10;
   static final int ERRORS_CAP = 20;
+  static final int TASKS_CAP = 30;
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -85,6 +91,9 @@ public final class DigestRenderer {
       List<Command> commands,
       int distinctCommands,
       List<ErrorEventRow> errors,
+      List<TaskEventRow> tasks,
+      List<TodoCrossCheck.Mismatch> todoMismatches,
+      String todoCheckError,
       List<String> openItems) {
 
     static Digest build(Session session, ExtractContext ctx) {
@@ -99,8 +108,7 @@ public final class DigestRenderer {
               ? List.of()
               : prompts.subList(Math.max(1, prompts.size() - LAST_PROMPTS), prompts.size());
 
-      List<ModifiedFileRow> allFiles =
-          new ModifiedFilesExtractor().extract(session, ctx).toList();
+      List<ModifiedFileRow> allFiles = new ModifiedFilesExtractor().extract(session, ctx).toList();
       List<ModifiedFileRow> files = allFiles.stream().filter(f -> !f.heuristicOnly()).toList();
       int heuristicFiles = allFiles.size() - files.size();
 
@@ -113,6 +121,18 @@ public final class DigestRenderer {
 
       List<ToolCallRow> calls = new ToolCallExtractor().extract(session, ctx).toList();
 
+      List<TaskEventRow> allTasks = new TaskTimelineExtractor().extract(session, ctx).toList();
+      List<TaskEventRow> finalTasks = allTasks.stream().filter(TaskEventRow::isFinal).toList();
+      List<TodoCrossCheck.Mismatch> mismatches = List.of();
+      String checkError = null;
+      if (!ctx.todoFiles().isEmpty()) {
+        try {
+          mismatches = TodoCrossCheck.check(allTasks, ctx.todoFiles());
+        } catch (IOException e) {
+          checkError = e.getMessage();
+        }
+      }
+
       return new Digest(
           header,
           goal,
@@ -122,6 +142,9 @@ public final class DigestRenderer {
           shown,
           distinct,
           errors,
+          finalTasks,
+          mismatches,
+          checkError,
           openItems(calls));
     }
 
@@ -148,8 +171,8 @@ public final class DigestRenderer {
     }
 
     /**
-     * The commands to show: every failed command (most recent {@link #FAILED_COMMANDS_CAP}) and
-     * the most recent ones, kept in first-occurrence order and capped at {@link #COMMANDS_CAP}.
+     * The commands to show: every failed command (most recent {@link #FAILED_COMMANDS_CAP}) and the
+     * most recent ones, kept in first-occurrence order and capped at {@link #COMMANDS_CAP}.
      */
     static List<Command> selectCommands(List<Command> all) {
       List<Command> byRecency = new ArrayList<>(all);
@@ -178,8 +201,8 @@ public final class DigestRenderer {
     }
 
     /**
-     * Open items: when the last tool call that did not succeed comes after the last successful
-     * one, that call is unresolved. Only the most recent unresolved call is reported.
+     * Open items: when the last tool call that did not succeed comes after the last successful one,
+     * that call is unresolved. Only the most recent unresolved call is reported.
      */
     static List<String> openItems(List<ToolCallRow> calls) {
       int lastOk = -1;
@@ -223,9 +246,16 @@ public final class DigestRenderer {
         sb.append("- none\n");
       }
       for (ModifiedFileRow f : files.subList(0, Math.min(FILES_CAP, files.size()))) {
-        sb.append("- ").append(f.repoRelPath()).append(" — ").append(f.op())
-            .append(", ").append(f.editCount()).append(" edit(s), +")
-            .append(f.linesAdded()).append(" -").append(f.linesRemoved());
+        sb.append("- ")
+            .append(f.repoRelPath())
+            .append(" — ")
+            .append(f.op())
+            .append(", ")
+            .append(f.editCount())
+            .append(" edit(s), +")
+            .append(f.linesAdded())
+            .append(" -")
+            .append(f.linesRemoved());
         if (f.failed()) {
           sb.append(", some writes failed");
         }
@@ -238,7 +268,8 @@ public final class DigestRenderer {
         sb.append("- (+").append(files.size() - FILES_CAP).append(" more)\n");
       }
       if (heuristicFiles > 0) {
-        sb.append("- (").append(heuristicFiles)
+        sb.append("- (")
+            .append(heuristicFiles)
             .append(" path(s) only guessed from Bash commands, not listed)\n");
       }
 
@@ -282,6 +313,36 @@ public final class DigestRenderer {
         sb.append('\n');
       }
 
+      sb.append("\n## Tasks\n");
+      if (tasks.isEmpty() && todoMismatches.isEmpty() && todoCheckError == null) {
+        sb.append("- none\n");
+      }
+      for (TaskEventRow t : tasks.subList(0, Math.min(TASKS_CAP, tasks.size()))) {
+        sb.append("- [").append(t.status()).append("] ").append(orNa(taskName(t)));
+        sb.append(" (").append(t.source().name().toLowerCase()).append(')');
+        if (t.agentId() != null) {
+          sb.append(" (agent ").append(t.agentId()).append(')');
+        }
+        sb.append('\n');
+      }
+      if (tasks.size() > TASKS_CAP) {
+        sb.append("- (+").append(tasks.size() - TASKS_CAP).append(" more)\n");
+      }
+      for (TodoCrossCheck.Mismatch m : todoMismatches) {
+        sb.append("- MISMATCH todos/ ")
+            .append(head(m.taskKey(), ERROR_MAX))
+            .append(": transcript ")
+            .append(orNa(m.transcriptStatus()))
+            .append(", file ")
+            .append(orNa(m.fileStatus()))
+            .append('\n');
+      }
+      if (todoCheckError != null) {
+        sb.append("- todos/ cross-check failed: ")
+            .append(head(todoCheckError, ERROR_MAX))
+            .append('\n');
+      }
+
       sb.append("\n## Open items\n");
       if (openItems.isEmpty()) {
         sb.append("- none\n");
@@ -310,10 +371,14 @@ public final class DigestRenderer {
       sb.append(" · Turns: ").append(header.turns());
       sb.append(" · User prompts: ").append(header.userPrompts());
       sb.append(" · Tool calls: ").append(header.toolCalls());
-      sb.append("\n- Tokens: input ").append(header.inputTokens())
-          .append(", output ").append(header.outputTokens())
-          .append(", cache read ").append(header.cacheReadTokens())
-          .append(", cache creation ").append(header.cacheCreationTokens());
+      sb.append("\n- Tokens: input ")
+          .append(header.inputTokens())
+          .append(", output ")
+          .append(header.outputTokens())
+          .append(", cache read ")
+          .append(header.cacheReadTokens())
+          .append(", cache creation ")
+          .append(header.cacheCreationTokens());
       if (header.title() != null) {
         sb.append("\n- Title: ").append(header.title());
       }
@@ -394,12 +459,41 @@ public final class DigestRenderer {
         errorItems.add(m);
       }
       root.put("errors", section(errors.size(), errorItems));
+
+      List<Object> taskItems = new ArrayList<>();
+      for (TaskEventRow t : tasks.subList(0, Math.min(TASKS_CAP, tasks.size()))) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("source", t.source().name());
+        m.put("taskKey", t.taskKey());
+        m.put("title", t.title());
+        m.put("status", t.status());
+        m.put("agentId", t.agentId());
+        taskItems.add(m);
+      }
+      root.put("tasks", section(tasks.size(), taskItems));
+      List<Object> mismatchItems = new ArrayList<>();
+      for (TodoCrossCheck.Mismatch m : todoMismatches) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("taskKey", m.taskKey());
+        item.put("transcriptStatus", m.transcriptStatus());
+        item.put("fileStatus", m.fileStatus());
+        item.put("agentId", m.agentId());
+        mismatchItems.add(item);
+      }
+      root.put("todoMismatches", section(todoMismatches.size(), mismatchItems));
+      root.put("todoCheckError", todoCheckError);
       root.put("openItems", openItems);
       try {
         return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(root);
       } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
         throw new IllegalStateException("digest JSON failed", e);
       }
+    }
+
+    /** The task title, or its key when the title is unknown. */
+    private static String taskName(TaskEventRow t) {
+      String name = t.title() != null ? t.title() : t.taskKey();
+      return name == null ? null : head(name, ERROR_MAX);
     }
 
     private static List<ErrorEventRow> lastErrors(List<ErrorEventRow> all) {

@@ -44,4 +44,28 @@ public record Session(
     mainChain = List.copyOf(mainChain);
     agents = Collections.unmodifiableMap(new LinkedHashMap<>(agents));
   }
+
+  /**
+   * A human-readable project name: the last path segment of the real {@link #cwd()}, since the
+   * encoded directory name is lossy. Falls back to the encoded directory name when there is no
+   * usable cwd (null, blank, or the filesystem root).
+   */
+  public String displayName() {
+    return displayNameOf(cwd, project);
+  }
+
+  /** The display name for a cwd, falling back to {@code encodedDir}; see {@link #displayName()}. */
+  public static String displayNameOf(String cwd, String encodedDir) {
+    String fallback = encodedDir == null ? "" : encodedDir;
+    if (cwd == null) {
+      return fallback;
+    }
+    String trimmed = cwd.strip();
+    while (trimmed.length() > 1 && trimmed.endsWith("/")) {
+      trimmed = trimmed.substring(0, trimmed.length() - 1);
+    }
+    int slash = trimmed.lastIndexOf('/');
+    String last = slash < 0 ? trimmed : trimmed.substring(slash + 1);
+    return last.isEmpty() ? fallback : last;
+  }
 }

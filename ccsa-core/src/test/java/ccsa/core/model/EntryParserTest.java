@@ -216,6 +216,21 @@ class EntryParserTest {
   }
 
   @Test
+  void nonObjectContentElementsRoundTripExactly() throws Exception {
+    String line =
+        "{\"type\":\"assistant\",\"message\":{\"content\":"
+            + "[\"stray string\",42,null,true,[1,2],{\"value\":7}]}}";
+    ObjectNode src = (ObjectNode) MAPPER.readTree(line);
+    Entry e = parse(line);
+    ObjectNode out = e.toJson();
+    assertThat(out).isEqualTo(src);
+    // The object that merely has a "value" key is not treated as a wrapper.
+    assertThat(((UnknownBlock) ((AssistantEntry) e).message().content().get(5)).wrapped())
+        .isFalse();
+    assertThat(((UnknownBlock) ((AssistantEntry) e).message().content().get(0)).wrapped()).isTrue();
+  }
+
+  @Test
   void usageDefaultsToZeroWhenFieldsMissing() throws Exception {
     AssistantEntry a =
         (AssistantEntry)

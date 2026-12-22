@@ -76,6 +76,31 @@ class DriftCommandTest {
   }
 
   @Test
+  void acknowledgedEntryTypesOnlyExitZero() throws IOException {
+    Path dir = tmp.resolve("ack");
+    Files.createDirectories(dir.resolve("projects/p"));
+    Files.writeString(
+        dir.resolve("projects/p/s.jsonl"),
+        "{\"type\":\"user\",\"uuid\":\"u\",\"version\":\"2.0.1\",\"message\":{\"role\":\"user\",\"content\":\"hi\"}}\n"
+            + "{\"type\":\"last-prompt\",\"sessionId\":\"s\",\"version\":\"2.0.1\"}\n");
+    Run r = drift("--config-dir", dir.toString());
+    assertThat(r.exit).isZero();
+    assertThat(r.out).contains("drift: none").contains("last-prompt").contains("acknowledged");
+  }
+
+  @Test
+  void injectedUnknownEntryTypeStillExitsThree() throws IOException {
+    Path dir = tmp.resolve("probe");
+    Files.createDirectories(dir.resolve("projects/p"));
+    Files.writeString(
+        dir.resolve("projects/p/s.jsonl"),
+        "{\"type\":\"last-prompt\",\"sessionId\":\"s\",\"version\":\"2.0.1\"}\n"
+            + "{\"type\":\"ccsa_drift_probe_unknown\",\"uuid\":\"drift-probe-1\",\"sessionId\":\"drift-probe\"}\n");
+    Run r = drift("--config-dir", dir.toString());
+    assertThat(r.exit).isEqualTo(3);
+  }
+
+  @Test
   void missingProjectsDirExitsOne() {
     Run r = drift("--config-dir", tmp.resolve("nope").toString());
     assertThat(r.exit).isEqualTo(1);

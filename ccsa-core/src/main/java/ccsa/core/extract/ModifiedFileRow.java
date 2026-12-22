@@ -3,8 +3,8 @@ package ccsa.core.extract;
 import java.time.Instant;
 
 /**
- * One modified file of one agent in a session (E04): the write and delete events of E18, folded
- * per path. Rows where every event is a Bash heuristic are flagged, so the UI can hide them.
+ * One modified file of one agent in a session (E04): the write and delete events of E18, folded per
+ * path. Rows where every event is a Bash heuristic are flagged, so the UI can hide them.
  *
  * @param sessionId the session id
  * @param agentId the subagent id, or null for the main agent

@@ -1,0 +1,2 @@
+{"sessionId":"33333333-0000-4000-8000-000000000001","agentId":null,"entryUuid":"i-a1","turn":0,"ts":"2026-01-01T10:02:00Z","messageId":"msg_err","contextTokens":0,"delta":null,"compactionBefore":false}
+{"sessionId":"33333333-0000-4000-8000-000000000001","agentId":null,"entryUuid":"i-a2","turn":1,"ts":"2026-01-01T10:04:00Z","messageId":"msg_i2","contextTokens":10,"delta":10,"compactionBefore":false}

@@ -15,16 +15,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * E03: one {@link ToolCallRow} per tool call of the session, in the order of
- * {@link ToolCalls#pair}. Subagent calls are included and tagged with their agent id. Token-free
- * and deterministic: nothing depends on the wall clock or on the machine's paths, so the result
- * file is recorded by its name only.
+ * E03: one {@link ToolCallRow} per tool call of the session, in the order of {@link
+ * ToolCalls#pair}. Subagent calls are included and tagged with their agent id. Token-free and
+ * deterministic: nothing depends on the wall clock or on the machine's paths, so the result file is
+ * recorded by its name only.
  */
 public final class ToolCallExtractor implements Extractor<ToolCallRow> {
 
@@ -182,8 +181,8 @@ public final class ToolCallExtractor implements Extractor<ToolCallRow> {
     String out =
         switch (tool) {
           case "Bash" -> text(in, "command");
-          case "Read", "Edit", "Write", "NotebookEdit" -> firstNonNull(
-              text(in, "file_path"), text(in, "notebook_path"));
+          case "Read", "Edit", "Write", "NotebookEdit" ->
+              firstNonNull(text(in, "file_path"), text(in, "notebook_path"));
           case "Grep" -> joined(text(in, "pattern"), text(in, "path"), " in ");
           case "Glob" -> text(in, "pattern");
           case "Agent", "Task" -> joined(text(in, "subagent_type"), text(in, "description"), ": ");
@@ -200,8 +199,8 @@ public final class ToolCallExtractor implements Extractor<ToolCallRow> {
     return switch (tool) {
       case "Bash" -> "shell";
       case "Grep" -> "grep-prefix";
-      case "Read", "Edit", "Write", "NotebookEdit" -> languageOf(
-          firstNonNull(text(in, "file_path"), text(in, "notebook_path")));
+      case "Read", "Edit", "Write", "NotebookEdit" ->
+          languageOf(firstNonNull(text(in, "file_path"), text(in, "notebook_path")));
       default -> "json";
     };
   }

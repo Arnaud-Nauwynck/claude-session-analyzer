@@ -177,8 +177,7 @@ class PatternSetTest {
 
   @Test
   void jsonPathOperatesOnToolAndInput() {
-    PatternSet s =
-        set(MatchMode.FIRST, def("bash-tool", Syntax.JSONPATH, "*", "$.tool == 'Bash'"));
+    PatternSet s = set(MatchMode.FIRST, def("bash-tool", Syntax.JSONPATH, "*", "$.tool == 'Bash'"));
     assertThat(names(s, ok("Bash", "{\"command\":\"ls\"}"))).containsExactly("bash-tool");
     assertThat(names(s, ok("Read", "{\"file_path\":\"a\"}")))
         .containsExactly(PatternId.UNCLASSIFIED_NAME);
@@ -189,8 +188,8 @@ class PatternSetTest {
   @Test
   void resultFilterSelectsOutcomes() {
     PatternDef errorsOnly =
-        new PatternDef("bash-error", null, "Bash", Syntax.GLOB, "*", null, ResultFilter.ERROR, 0,
-            true, 1);
+        new PatternDef(
+            "bash-error", null, "Bash", Syntax.GLOB, "*", null, ResultFilter.ERROR, 0, true, 1);
     PatternSet s = set(MatchMode.FIRST, errorsOnly);
     assertThat(names(s, call("Bash", "{\"command\":\"x\"}", ToolCall.Status.ERROR)))
         .containsExactly("bash-error");
@@ -200,10 +199,12 @@ class PatternSetTest {
 
   @Test
   void firstModePicksHighestPriorityThenLowerName() {
-    PatternDef generic = new PatternDef("generic", null, "Bash", Syntax.GLOB, "*", null,
-        ResultFilter.ANY, 0, true, 1);
-    PatternDef specific = new PatternDef("specific", null, "Bash", Syntax.GLOB, "git *", null,
-        ResultFilter.ANY, 5, true, 1);
+    PatternDef generic =
+        new PatternDef(
+            "generic", null, "Bash", Syntax.GLOB, "*", null, ResultFilter.ANY, 0, true, 1);
+    PatternDef specific =
+        new PatternDef(
+            "specific", null, "Bash", Syntax.GLOB, "git *", null, ResultFilter.ANY, 5, true, 1);
     String cmd = "{\"command\":\"git status\"}";
 
     assertThat(names(set(MatchMode.FIRST, generic, specific), ok("Bash", cmd)))
@@ -226,8 +227,8 @@ class PatternSetTest {
   @Test
   void disabledPatternsAreIgnoredEvenWhenBroken() {
     PatternDef broken =
-        new PatternDef("off", null, "Bash", Syntax.REGEX, "(unclosed", null, ResultFilter.ANY,
-            0, false, 1);
+        new PatternDef(
+            "off", null, "Bash", Syntax.REGEX, "(unclosed", null, ResultFilter.ANY, 0, false, 1);
     PatternSet s = set(MatchMode.FIRST, broken);
     assertThat(s.names()).isEmpty();
   }
@@ -243,15 +244,7 @@ class PatternSetTest {
     PatternDef recursive = def("recursive", Syntax.JSONPATH, "*", "$..x == 1");
     PatternDef filter = def("filter", Syntax.JSONPATH, "*", "$.input[?(@.a)] == 1");
     assertThatThrownBy(
-            () ->
-                set(
-                    MatchMode.FIRST,
-                    badRegex,
-                    badRule,
-                    emptyRule,
-                    badPath,
-                    recursive,
-                    filter))
+            () -> set(MatchMode.FIRST, badRegex, badRule, emptyRule, badPath, recursive, filter))
         .isInstanceOfSatisfying(
             PatternException.class,
             e -> {
@@ -259,8 +252,7 @@ class PatternSetTest {
               assertThat(e.errors().stream().map(PatternError::pattern))
                   .containsExactlyInAnyOrder(
                       "bad-regex", "bad-rule", "empty-rule", "bad-path", "recursive", "filter");
-              assertThat(e.errors())
-                  .allSatisfy(err -> assertThat(err.message()).isNotBlank());
+              assertThat(e.errors()).allSatisfy(err -> assertThat(err.message()).isNotBlank());
             });
   }
 
@@ -273,9 +265,7 @@ class PatternSetTest {
                     PatternDef.of("same", Syntax.GLOB, "*"),
                     PatternDef.of("same", Syntax.GLOB, "*"),
                     PatternDef.of(" ", Syntax.GLOB, "*")))
-        .isInstanceOfSatisfying(
-            PatternException.class,
-            e -> assertThat(e.errors()).hasSize(2));
+        .isInstanceOfSatisfying(PatternException.class, e -> assertThat(e.errors()).hasSize(2));
   }
 
   @Test
@@ -295,16 +285,32 @@ class PatternSetTest {
     for (int i = 0; i < 100; i++) {
       String tool = tools[i % tools.length];
       String expr = tool.equals("Bash") ? "cmd" + i + " *" : "*";
-      defs.add(new PatternDef("p" + i, null, tool, Syntax.GLOB, expr, null, ResultFilter.ANY,
-          i % 7, true, 1));
+      defs.add(
+          new PatternDef(
+              "p" + i, null, tool, Syntax.GLOB, expr, null, ResultFilter.ANY, i % 7, true, 1));
     }
     PatternSet s = PatternCompiler.compile(defs, MatchMode.FIRST);
 
     ToolCall[] calls = new ToolCall[1_000];
     for (int i = 0; i < calls.length; i++) {
       ObjectNode in = JSON.createObjectNode().put("command", "cmd" + (i % 150) + " x");
-      calls[i] = new ToolCall("t" + i, tools[i % tools.length], in, null, ToolCall.Status.OK,
-          null, null, "e", null, null, null, null, null, null, null);
+      calls[i] =
+          new ToolCall(
+              "t" + i,
+              tools[i % tools.length],
+              in,
+              null,
+              ToolCall.Status.OK,
+              null,
+              null,
+              "e",
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null);
     }
 
     long start = System.nanoTime();
@@ -316,8 +322,8 @@ class PatternSetTest {
       }
     }
     long ms = (System.nanoTime() - start) / 1_000_000;
-    System.out.println("E17 micro-bench: 1M calls x 100 patterns in " + ms + " ms, classified "
-        + classified);
+    System.out.println(
+        "E17 micro-bench: 1M calls x 100 patterns in " + ms + " ms, classified " + classified);
     assertThat(classified).isPositive();
     assertThat(ms).isLessThan(20_000);
   }

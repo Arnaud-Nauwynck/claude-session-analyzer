@@ -3,10 +3,14 @@ package ccsa.cli;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.FileSystemRepoRootResolver;
 import ccsa.core.context.RepoRootResolver;
+import ccsa.core.extract.TodoFile;
+import ccsa.core.extract.TodoFileReader;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 /** Builds the extract context every command uses. */
 final class CliContext {
@@ -28,9 +32,23 @@ final class CliContext {
   /** The context for one run: the given config directory, a fixed clock and no wall time. */
   static ExtractContext forConfigDir(Path configDir) {
     return ExtractContext.of(
-        System.getProperty("user.home"),
-        claudeConfigDirForPaths != null ? claudeConfigDirForPaths : configDir.toString(),
-        repoRoots,
-        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+            System.getProperty("user.home"),
+            claudeConfigDirForPaths != null ? claudeConfigDirForPaths : configDir.toString(),
+            repoRoots,
+            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
+        .withTodoFiles(todoFiles(configDir));
+  }
+
+  /**
+   * The {@code todos/} files of the config dir for the E09 cross-check. An unreadable directory
+   * only disables the cross-check, so it is reported on stderr and yields no files.
+   */
+  static List<TodoFile> todoFiles(Path configDir) {
+    try {
+      return TodoFileReader.read(configDir);
+    } catch (IOException e) {
+      System.err.println("ccsa: cannot read todos/ of " + configDir + ": " + e.getMessage());
+      return List.of();
+    }
   }
 }

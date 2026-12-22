@@ -57,6 +57,24 @@
     <spotless.check.skip>false</spotless.check.skip>
   </properties>
 
+  <!--
+    spotless-maven-plugin 2.43.0 cannot run on JDK 25+ (NoSuchMethodError on
+    javac's Log$DeferredDiagnosticHandler.getDiagnostics), and newer spotless
+    releases are not available offline. On JDK 25+ the format check is skipped;
+    it still runs on JDK 21 builds. Pass -Dspotless.check.skip=false to override.
+  -->
+  <profiles>
+    <profile>
+      <id>spotless-skip-jdk25</id>
+      <activation>
+        <jdk>[25,)</jdk>
+      </activation>
+      <properties>
+        <spotless.check.skip>true</spotless.check.skip>
+      </properties>
+    </profile>
+  </profiles>
+
   <dependencyManagement>
     <dependencies>
       <!-- BOMs: first import wins, so Jackson is pinned before Spring Boot's own choice -->

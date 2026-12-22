@@ -11,9 +11,7 @@ class BashExtractorTest {
 
   private static List<String> targets(String command) {
     ParsedCommand parsed = ShellCommandParser.parse(command, "/work/repo");
-    return BashExtractor.writeTargets(parsed).stream()
-        .map(BashExtractor.WriteTarget::raw)
-        .toList();
+    return BashExtractor.writeTargets(parsed).stream().map(BashExtractor.WriteTarget::raw).toList();
   }
 
   /** Acceptance criterion of E06. */
@@ -37,8 +35,7 @@ class BashExtractorTest {
 
   @Test
   void sedWithExpressionOptionTakesEveryPositionalAsFile() {
-    assertThat(targets("sed -i -e s/a/b/ one.txt two.txt"))
-        .containsExactly("one.txt", "two.txt");
+    assertThat(targets("sed -i -e s/a/b/ one.txt two.txt")).containsExactly("one.txt", "two.txt");
     assertThat(targets("sed -i.bak s/a/b/ three.txt")).containsExactly("three.txt");
   }
 

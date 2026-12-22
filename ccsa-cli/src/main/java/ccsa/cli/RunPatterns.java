@@ -39,9 +39,9 @@ final class RunPatterns {
   private RunPatterns() {}
 
   /**
-   * Loads and compiles the pattern file for a run over {@code session}. With no file given and
-   * none discovered, the result is {@link PatternSet#EMPTY}. The MCP server patterns are generated
-   * from the tool names the session actually uses.
+   * Loads and compiles the pattern file for a run over {@code session}. With no file given and none
+   * discovered, the result is {@link PatternSet#EMPTY}. The MCP server patterns are generated from
+   * the tool names the session actually uses.
    */
   static Loaded load(String command, Path explicitFile, Session session) {
     Path source =

@@ -152,8 +152,7 @@ class SessionAssemblerTest {
         line("c-u1", "gone-1", resumed, "user", "2026-01-02T10:00:00.000Z")
             + line("c-a1", "c-u1", resumed, "assistant", "2026-01-02T10:01:00.000Z"));
     Path other = dir.resolve(predecessor + ".jsonl");
-    Files.writeString(
-        other, line("gone-1", null, predecessor, "user", "2026-01-01T10:00:00.000Z"));
+    Files.writeString(other, line("gone-1", null, predecessor, "user", "2026-01-01T10:00:00.000Z"));
     List<SourceFile> files = List.of(SourceFile.read(main));
 
     Session without = SessionAssembler.assemble(resumed, files);
@@ -167,11 +166,47 @@ class SessionAssemblerTest {
     assertThat(uuids(with)).containsExactlyInAnyOrder("c-u1", "c-a1");
   }
 
+  @Test
+  void forkThatCopiesItsParentsPrefixIsReportedAsResumedFromTheParent(@TempDir Path dir)
+      throws IOException {
+    String parent = "44444444-0000-4000-8000-000000000001";
+    String fork = "44444444-0000-4000-8000-000000000002";
+    // The fork file copies the parent's first entry with the parent's sessionId, then diverges.
+    Path forkFile = dir.resolve(fork + ".jsonl");
+    Files.writeString(
+        forkFile,
+        line("p-u1", null, parent, "user", "2026-01-02T10:00:00.000Z")
+            + line("p-a1", "p-u1", parent, "assistant", "2026-01-02T10:01:00.000Z")
+            + line("k-u2", "p-a1", fork, "user", "2026-01-02T10:05:00.000Z"));
+    Path parentFile = dir.resolve(parent + ".jsonl");
+    Files.writeString(
+        parentFile,
+        line("p-u1", null, parent, "user", "2026-01-02T10:00:00.000Z")
+            + line("p-a1", "p-u1", parent, "assistant", "2026-01-02T10:01:00.000Z"));
+
+    Session s = SessionAssembler.assemble(fork, List.of(SourceFile.read(forkFile)));
+
+    assertThat(s.resumed()).isTrue();
+    assertThat(s.parentSessionId()).isEqualTo(parent);
+    assertThat(uuids(s)).containsExactlyInAnyOrder("p-u1", "p-a1", "k-u2");
+    assertThat(uuids(s)).doesNotHaveDuplicates();
+  }
+
   private static String line(String uuid, String parent, String sid, String type, String ts) {
-    return "{\"parentUuid\": " + (parent == null ? "null" : "\"" + parent + "\"")
+    return "{\"parentUuid\": "
+        + (parent == null ? "null" : "\"" + parent + "\"")
         + ", \"isSidechain\": false, \"userType\": \"external\", \"cwd\": \"/home/user/proj\","
-        + " \"sessionId\": \"" + sid + "\", \"version\": \"2.1.354\", \"gitBranch\": \"main\","
-        + " \"type\": \"" + type + "\", \"message\": {\"role\": \"" + type
-        + "\", \"content\": \"x\"}, \"uuid\": \"" + uuid + "\", \"timestamp\": \"" + ts + "\"}\n";
+        + " \"sessionId\": \""
+        + sid
+        + "\", \"version\": \"2.1.354\", \"gitBranch\": \"main\","
+        + " \"type\": \""
+        + type
+        + "\", \"message\": {\"role\": \""
+        + type
+        + "\", \"content\": \"x\"}, \"uuid\": \""
+        + uuid
+        + "\", \"timestamp\": \""
+        + ts
+        + "\"}\n";
   }
 }

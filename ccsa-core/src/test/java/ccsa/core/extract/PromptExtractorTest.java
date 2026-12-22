@@ -61,8 +61,6 @@ class PromptExtractorTest {
     List<PromptRow> rows = rows("syn-images-api-error");
     assertThat(rows)
         .allSatisfy(
-            r ->
-                assertThat(r.length())
-                    .isEqualTo(r.text().codePointCount(0, r.text().length())));
+            r -> assertThat(r.length()).isEqualTo(r.text().codePointCount(0, r.text().length())));
   }
 }

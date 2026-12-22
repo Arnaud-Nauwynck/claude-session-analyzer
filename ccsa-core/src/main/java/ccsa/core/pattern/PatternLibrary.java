@@ -6,9 +6,9 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.HashSet;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 
@@ -97,11 +97,11 @@ public final class PatternLibrary {
   }
 
   /**
-   * One pattern per MCP server prefix {@code mcp__<server>__} found in the tool names, named
-   * {@code mcp-<server>}, in group {@code mcp}. Priority 5 puts it ahead of the generic {@code
-   * mcp-any} (priority 0) in first-match mode. A generated name already in {@code taken} is
-   * skipped, so the generic pattern still covers that server. Names that are not a plain server
-   * identifier ({@code [A-Za-z0-9_-]+}) are ignored. Output is sorted by server name.
+   * One pattern per MCP server prefix {@code mcp__<server>__} found in the tool names, named {@code
+   * mcp-<server>}, in group {@code mcp}. Priority 5 puts it ahead of the generic {@code mcp-any}
+   * (priority 0) in first-match mode. A generated name already in {@code taken} is skipped, so the
+   * generic pattern still covers that server. Names that are not a plain server identifier ({@code
+   * [A-Za-z0-9_-]+}) are ignored. Output is sorted by server name.
    */
   public static List<PatternDef> mcpServerPatterns(
       Collection<String> toolNames, Collection<String> taken) {

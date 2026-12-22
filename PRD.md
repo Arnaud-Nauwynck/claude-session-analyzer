@@ -198,6 +198,7 @@ Each event records `source` (tool, bash-heuristic, hook) and `confidence` (exact
 | filter | path glob to keep or drop | `!**/node_modules/**` |
 
 - Shell commands are split into pipeline stages and tokenized (quotes, `&&`, `;`, `|`, redirects) before rules apply. `cd` inside a command updates the base directory for relative paths.
+- `command-args` with a `Bash(spec)` pattern reads only the stages whose program matches the spec (and whose further words match its subcommand words): `Bash(mytool*)` on `mytool cfg/a.yaml && echo done` gives `cfg/a.yaml`, not `done`. The spec's own words (such as `commit` in `git commit:*`) are not paths. Flag values are not recognised: `-o NAME` gives `NAME` as a positional path; use a `filter` or a narrower pattern to drop them.
 - Relative paths are resolved against the tool call’s `cwd`, then stored repo-relative. Paths outside the repo go under a synthetic `(external)` root; `~/.claude` paths go under `(claude)`.
 - Output parsing keeps only tokens that look like paths: relative or absolute, no spaces unless quoted, and an existing path in the repo at index time or a known extension. Output truncated by Claude Code is flagged as `partial`.
 - Rule changes trigger the same background re-match job as patterns.

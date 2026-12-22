@@ -9,8 +9,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
+import java.nio.channels.ReadableByteChannel;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
@@ -69,11 +72,12 @@ public final class SessionFileParser {
       throw new IllegalArgumentException("startOffset < 0: " + startOffset);
     }
     try (FileChannel ch = FileChannel.open(file, StandardOpenOption.READ)) {
+      Source src = ch::read;
       if (startOffset == 0) {
-        return new Scan(file, ch, 0, 1, sink, null).run();
+        return new Scan(file, src, 0, 1, sink, null).run();
       }
       if (startOffset <= ch.size() && precededByNewline(ch, startOffset)) {
-        return new Scan(file, ch, startOffset, startLineNo, sink, null).run();
+        return new Scan(file, src, startOffset, startLineNo, sink, null).run();
       }
       String warning =
           "startOffset "
@@ -81,8 +85,42 @@ public final class SessionFileParser {
               + " is not just after a line terminator in "
               + file
               + "; re-parsed from offset 0";
-      return new Scan(file, ch, 0, 1, sink, warning).run();
+      return new Scan(file, src, 0, 1, sink, warning).run();
     }
+  }
+
+  /**
+   * Parses a whole session file given as a sequential stream, for example a decompressed archive
+   * copy. Positions and offsets are those of the decompressed bytes; {@code logicalPath} is only
+   * recorded in each {@link SourcePos}, so it should be the path the file is indexed under.
+   *
+   * @param logicalPath the path the entries are attributed to
+   * @param in the file content from its first byte; closed by the caller
+   */
+  public static ParseResult parse(Path logicalPath, InputStream in, Consumer<Entry> sink)
+      throws IOException {
+    Objects.requireNonNull(logicalPath, "logicalPath");
+    Objects.requireNonNull(in, "in");
+    Objects.requireNonNull(sink, "sink");
+    ReadableByteChannel rc = Channels.newChannel(in);
+    long[] streamPos = {0};
+    Source src =
+        (dst, pos) -> {
+          if (pos != streamPos[0]) {
+            throw new IllegalStateException("stream read out of order at " + pos);
+          }
+          int n = rc.read(dst);
+          if (n > 0) {
+            streamPos[0] += n;
+          }
+          return n;
+        };
+    return new Scan(logicalPath, src, 0, 1, sink, null).run();
+  }
+
+  /** Reads bytes at a file offset. */
+  private interface Source {
+    int read(ByteBuffer dst, long position) throws IOException;
   }
 
   private static boolean precededByNewline(FileChannel ch, long offset) throws IOException {
@@ -141,7 +179,7 @@ public final class SessionFileParser {
   /** State of one pass over the file. */
   private static final class Scan {
     private final Path file;
-    private final FileChannel ch;
+    private final Source ch;
     private final Consumer<Entry> sink;
     private final String warning;
     private final ByteBuffer buf = ByteBuffer.allocate(BUFFER_SIZE);
@@ -158,7 +196,7 @@ public final class SessionFileParser {
 
     Scan(
         Path file,
-        FileChannel ch,
+        Source ch,
         long startOffset,
         long startLineNo,
         Consumer<Entry> sink,

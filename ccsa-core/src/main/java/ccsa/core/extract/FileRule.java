@@ -5,7 +5,9 @@ import ccsa.core.extract.FileEventRow.Kind;
 import ccsa.core.pattern.PatternId;
 import ccsa.core.pattern.PatternSet;
 import ccsa.core.session.ToolCall;
+import ccsa.core.shell.ParsedCommand.Token;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -22,6 +24,9 @@ import java.util.regex.Pattern;
  * @param parser for {@link From#OUTPUT}: how the output is read; else null
  * @param regex for {@link Parser#REGEX}: a pattern with a {@code path} group; else null
  * @param filters path globs that keep or drop a path; empty to keep every path
+ * @param commandSpec for {@link From#COMMAND_ARGS} with a rule pattern {@code Bash(spec)}: the
+ *     specifier, such as {@code mytool*} or {@code git commit:*}; only the stages whose command
+ *     matches it give paths. Null for any other pattern: every stage gives paths.
  */
 public record FileRule(
     String pattern,
@@ -31,7 +36,58 @@ public record FileRule(
     String jsonPath,
     Parser parser,
     Pattern regex,
-    List<PathFilter> filters) {
+    List<PathFilter> filters,
+    String commandSpec) {
+
+  /** The specifier of a rule pattern {@code Tool(spec)}, or null when the pattern has none. */
+  static String specifierOf(String pattern) {
+    if (pattern == null) {
+      return null;
+    }
+    Matcher m = RULE_SPECIFIER.matcher(pattern);
+    return m.matches() ? m.group(1).strip() : null;
+  }
+
+  private static final Pattern RULE_SPECIFIER = Pattern.compile("^\\s*[^()]+\\((.*)\\)\\s*$");
+
+  /**
+   * True when a Bash stage's command matches the specifier, word by word: the program name matches
+   * the first word, and each further word matches the argument at the same place. Extra arguments
+   * after the specifier are allowed, so {@code mytool*} matches {@code mytool a b}. Always true
+   * when the rule has no specifier.
+   */
+  public boolean commandMatches(List<Token> command) {
+    if (commandSpec == null) {
+      return true;
+    }
+    String[] words = specifierWords();
+    if (command.isEmpty() || words.length > command.size()) {
+      return false;
+    }
+    for (int i = 0; i < words.length; i++) {
+      String actual = i == 0 ? BashExtractor.program(command.get(0).text()) : command.get(i).text();
+      if (!globRegex(words[i]).matcher(actual).matches()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Index of the first positional argument of a matching command: 1 after the program, or after the
+   * words of the specifier, so that {@code git commit:*} does not read {@code commit} as a path.
+   */
+  public int commandArgsStart() {
+    return commandSpec == null ? 1 : Math.max(1, specifierWords().length);
+  }
+
+  private String[] specifierWords() {
+    String spec = commandSpec;
+    if (spec.endsWith(":*")) {
+      spec = spec.substring(0, spec.length() - 2);
+    }
+    return spec.strip().split("\\s+");
+  }
 
   /** Where a rule reads its paths from. */
   public enum From {
@@ -54,8 +110,8 @@ public record FileRule(
   }
 
   /**
-   * A path glob that keeps ({@code keep}) or drops the paths it matches. The glob is tested
-   * against the absolute path and the repo-relative path.
+   * A path glob that keeps ({@code keep}) or drops the paths it matches. The glob is tested against
+   * the absolute path and the repo-relative path.
    */
   public record PathFilter(boolean keep, Pattern glob) {
 
@@ -80,8 +136,8 @@ public record FileRule(
   }
 
   /**
-   * True when a path passes the filters: it matches no drop glob and, when there are keep globs,
-   * at least one of them.
+   * True when a path passes the filters: it matches no drop glob and, when there are keep globs, at
+   * least one of them.
    */
   public boolean keeps(NormalizedPath p) {
     boolean hasKeep = false;
@@ -98,8 +154,8 @@ public record FileRule(
   }
 
   /**
-   * Translates a glob to a regular expression over a whole path. {@code **} matches any text, and
-   * a {@code **} followed by a slash also matches no directory at all. {@code *} matches within one
+   * Translates a glob to a regular expression over a whole path. {@code **} matches any text, and a
+   * {@code **} followed by a slash also matches no directory at all. {@code *} matches within one
    * path segment, and {@code ?} matches one character that is not a slash.
    */
   static Pattern globRegex(String glob) {

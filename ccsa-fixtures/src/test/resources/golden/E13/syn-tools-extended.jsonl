@@ -1,0 +1,8 @@
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a1","turn":0,"ts":"2026-01-01T10:01:00Z","messageId":"msg_x1","contextTokens":10,"delta":null,"compactionBefore":false}
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a2","turn":1,"ts":"2026-01-01T10:02:00Z","messageId":"msg_x2","contextTokens":10,"delta":0,"compactionBefore":false}
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a3","turn":2,"ts":"2026-01-01T10:03:00Z","messageId":"msg_x3","contextTokens":10,"delta":0,"compactionBefore":false}
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a4","turn":3,"ts":"2026-01-01T10:04:00Z","messageId":"msg_x4","contextTokens":10,"delta":0,"compactionBefore":false}
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a5","turn":4,"ts":"2026-01-01T10:05:00Z","messageId":"msg_x5","contextTokens":10,"delta":0,"compactionBefore":false}
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a6","turn":5,"ts":"2026-01-01T10:06:00Z","messageId":"msg_x6","contextTokens":10,"delta":0,"compactionBefore":false}
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a7","turn":6,"ts":"2026-01-01T10:07:00Z","messageId":"msg_x7","contextTokens":10,"delta":0,"compactionBefore":false}
+{"sessionId":"55555555-0000-4000-8000-000000000001","agentId":null,"entryUuid":"x-a8","turn":7,"ts":"2026-01-01T10:08:00Z","messageId":"msg_x8","contextTokens":10,"delta":0,"compactionBefore":false}

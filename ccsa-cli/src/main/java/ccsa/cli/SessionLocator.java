@@ -1,8 +1,8 @@
 package ccsa.cli;
 
 import ccsa.core.session.Session;
-import ccsa.core.session.SourceFile;
 import ccsa.core.session.SessionAssembler;
+import ccsa.core.session.SourceFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

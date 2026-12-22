@@ -1,0 +1,167 @@
+# Nightly drift watch (PRD §Testing strategy, §Risks).
+#
+# Installs the latest Claude Code, records a short scripted non-interactive session in a
+# temporary repo (with a temporary CLAUDE_CONFIG_DIR), runs `ccsa drift` over that config
+# directory and fails when drift is found (exit 3: unknown entry types, block types or fields).
+#
+# Requires the repository secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions).
+# It is never hardcoded here. See docs/drift-watch.md.
+#
+# Run by hand with: gh workflow run drift-watch.yml -f inject_unknown=true
+# (test mode: injects an unknown entry type into the recorded session, so the job must fail).
+
+name: Drift watch
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      inject_unknown:
+        description: 'Test mode: inject an unknown entry type so the job must fail'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: ccsa drift against latest Claude Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      INJECT_UNKNOWN: ${{ inputs.inject_unknown || 'false' }}
+      DRIFT_WORK: ${{ runner.temp }}/drift-watch
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fail early when the API key secret is missing
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Repository secret ANTHROPIC_API_KEY is not set; see docs/drift-watch.md"
+            exit 1
+          fi
+
+      - name: Set up JDK 21 (Temurin) with Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build ccsa-cli and ccsa-fixtures, resolve runtime classpaths
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$DRIFT_WORK"
+          ./mvnw -B -pl ccsa-cli,ccsa-fixtures -am install -DskipTests
+          ./mvnw -B -q -pl ccsa-cli dependency:build-classpath \
+            -Dmdep.outputFile="$DRIFT_WORK/cli.cp" -Dmdep.includeScope=runtime
+          ./mvnw -B -q -pl ccsa-fixtures dependency:build-classpath \
+            -Dmdep.outputFile="$DRIFT_WORK/fixtures.cp" -Dmdep.includeScope=runtime
+
+      - name: Install latest Claude Code and record its version
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm i -g @anthropic-ai/claude-code@latest
+          claude --version | tee "$DRIFT_WORK/claude-version.txt"
+
+      - name: Record a scripted session in a temp repo
+        shell: bash
+        run: |
+          set -euo pipefail
+          TMP_ROOT="$(mktemp -d)"
+          REPO="$TMP_ROOT/repo"
+          export CLAUDE_CONFIG_DIR="$TMP_ROOT/config"
+          mkdir -p "$REPO" "$CLAUDE_CONFIG_DIR"
+          echo "$TMP_ROOT" > "$DRIFT_WORK/tmp-root.txt"
+
+          cd "$REPO"
+          git init -q
+          git config user.email "drift-watch@example.invalid"
+          git config user.name "drift-watch"
+          printf '# drift probe repo\n\nA tiny repository for the nightly drift session.\n' > README.md
+          printf 'alpha\nbeta\ngamma\n' > words.txt
+          git add . && git commit -q -m "initial"
+
+          PROMPT='This is a drift probe. Do these steps in order, without asking questions: 1. List the files in the current directory. 2. Read README.md and words.txt. 3. Create notes.txt containing the word "drift" on its own line. 4. Append the line "count: 3" to notes.txt by editing it. 5. Run git status. Finish with one short sentence summarising what you did.'
+
+          # Non-interactive print mode. The timeout bounds the session; a failed session
+          # still leaves a recording to scan, so the exit code is not checked here.
+          timeout 10m claude -p "$PROMPT" \
+            --permission-mode bypassPermissions \
+            --output-format json > "$DRIFT_WORK/claude-run.json" || \
+            echo "claude -p exited with $? (session recording is still scanned)"
+
+          find "$CLAUDE_CONFIG_DIR/projects" -name '*.jsonl' | sort | wc -l
+
+      - name: Test mode - inject an unknown entry type
+        if: env.INJECT_UNKNOWN == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SESSION="$(find "$(cat "$DRIFT_WORK/tmp-root.txt")/config/projects" -name '*.jsonl' | sort | head -n 1)"
+          printf '%s\n' '{"type":"ccsa_drift_probe_unknown","uuid":"drift-probe-1","sessionId":"drift-probe"}' >> "$SESSION"
+          echo "injected unknown entry type into $SESSION"
+
+      - name: Run ccsa drift
+        shell: bash
+        run: |
+          set -uo pipefail
+          CONFIG_DIR="$(cat "$DRIFT_WORK/tmp-root.txt")/config"
+          CP="$(cat "$DRIFT_WORK/cli.cp")"
+          java -cp "ccsa-cli/target/classes:$CP" ccsa.cli.Main drift \
+            --config-dir "$CONFIG_DIR" --json > "$DRIFT_WORK/drift-report.json"
+          code=$?
+          echo "ccsa drift exit code: $code"
+          echo "$code" > "$DRIFT_WORK/drift-exit-code.txt"
+          cat "$DRIFT_WORK/drift-report.json"
+          # Keep the job result for the final step; uploads run regardless.
+          exit 0
+
+      - name: Redact the recorded session (candidate fixture)
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          TMP_ROOT="$(cat "$DRIFT_WORK/tmp-root.txt" 2>/dev/null || echo "")"
+          [ -n "$TMP_ROOT" ] || { echo "no session recorded"; exit 0; }
+          mkdir -p "$DRIFT_WORK/redacted"
+          CP="$(cat "$DRIFT_WORK/fixtures.cp")"
+          # Claude encodes the project cwd as a directory name: '/' and '.' become '-'.
+          ENCODED_REPO="$(echo "$TMP_ROOT/repo" | tr '/.' '--')"
+          mapfile -t SESSIONS < <(find "$TMP_ROOT/config/projects" -name '*.jsonl' | sort)
+          java -cp "ccsa-fixtures/target/classes:$CP" ccsa.fixtures.redact.RedactMain \
+            --out "$DRIFT_WORK/redacted" \
+            --home "$HOME=/home/user" \
+            --replace "$TMP_ROOT=/tmp/drift-probe" \
+            --replace "$ENCODED_REPO=-tmp-drift-probe" \
+            "${SESSIONS[@]}" || echo "redaction failed; raw session is not uploaded"
+
+      - name: Upload drift report and redacted session
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-watch-${{ github.run_id }}
+          path: |
+            ${{ env.DRIFT_WORK }}/drift-report.json
+            ${{ env.DRIFT_WORK }}/drift-exit-code.txt
+            ${{ env.DRIFT_WORK }}/claude-version.txt
+            ${{ env.DRIFT_WORK }}/claude-run.json
+            ${{ env.DRIFT_WORK }}/redacted/**
+          if-no-files-found: ignore
+
+      - name: Fail on drift
+        if: always()
+        shell: bash
+        run: |
+          code="$(cat "$DRIFT_WORK/drift-exit-code.txt" 2>/dev/null || echo 1)"
+          case "$code" in
+            0) echo "no schema drift" ;;
+            3) echo "::error::schema drift found (unknown entry types, block types or fields); see drift-report.json"; exit 1 ;;
+            *) echo "::error::ccsa drift failed with exit code $code"; exit 1 ;;
+          esac

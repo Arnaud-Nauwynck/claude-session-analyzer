@@ -43,8 +43,7 @@ class PatternPackGoldenTest {
     String first = render(set, GoldenHarness.sessions(fixture, null));
     assertThat(render(set, GoldenHarness.sessions(fixture, new Random(42)))).isEqualTo(first);
 
-    Optional<String> failure =
-        GoldenHarness.compare(first, GoldenHarness.goldenFile(ID, fixture));
+    Optional<String> failure = GoldenHarness.compare(first, GoldenHarness.goldenFile(ID, fixture));
     assertThat(failure).as("golden check").isEmpty();
   }
 

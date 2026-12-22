@@ -1,17 +1,16 @@
 package ccsa.core.pattern;
 
+import ccsa.core.pattern.CompiledPattern.CallTest;
 import ccsa.core.session.ToolCall;
-
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.re2j.Matcher;
 import com.google.re2j.Pattern;
 import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.JsonPath;
 import com.jayway.jsonpath.PathNotFoundException;
 import com.jayway.jsonpath.spi.json.JacksonJsonNodeJsonProvider;
-import ccsa.core.pattern.CompiledPattern.CallTest;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -23,8 +22,8 @@ import java.util.Set;
  *
  * <p>Expressions. RULE: {@code Tool(specifier)}; the specifier is a glob, a prefix {@code text:*},
  * or {@code domain:host} for {@code url}. GLOB: a glob over the field. REGEX: RE2/J over the field,
- * or {@code $.path =~ /regex/} over the call. JSONPATH: {@code $.path OP literal} over the call,
- * OP one of {@code ==}, {@code !=}, {@code =~}; the path is a plain Jayway path, without filters
+ * or {@code $.path =~ /regex/} over the call. JSONPATH: {@code $.path OP literal} over the call, OP
+ * one of {@code ==}, {@code !=}, {@code =~}; the path is a plain Jayway path, without filters
  * {@code ?()} or recursive descent {@code ..}, so its cost is bounded by its length.
  *
  * <p>Globs: {@code *} and {@code **} match any text (including {@code /}); {@code ?} matches one
@@ -40,8 +39,7 @@ public final class PatternCompiler {
   private static final Configuration JSON_CONF =
       Configuration.builder().jsonProvider(new JacksonJsonNodeJsonProvider()).build();
 
-  private static final Pattern RULE =
-      Pattern.compile("^\\s*([^()\\s]+)\\((.*)\\)\\s*$");
+  private static final Pattern RULE = Pattern.compile("^\\s*([^()\\s]+)\\((.*)\\)\\s*$");
 
   private static final Pattern PATH_REGEX = Pattern.compile("^\\s*(\\$\\S*)\\s*=~\\s*/(.*)/\\s*$");
 
@@ -58,6 +56,7 @@ public final class PatternCompiler {
   public static PatternSet compile(List<PatternDef> defs, MatchMode mode) {
     List<PatternError> errors = new ArrayList<>();
     List<CompiledPattern> out = new ArrayList<>();
+    List<PatternDef> enabled = new ArrayList<>();
     Set<String> names = new HashSet<>();
     for (PatternDef def : defs) {
       if (!def.enabled()) {
@@ -73,6 +72,7 @@ public final class PatternCompiler {
       }
       try {
         out.add(compileOne(def));
+        enabled.add(def);
       } catch (Failure f) {
         errors.add(new PatternError(def.name(), f.position, f.getMessage()));
       }
@@ -84,7 +84,7 @@ public final class PatternCompiler {
         Comparator.comparingInt(CompiledPattern::priority)
             .reversed()
             .thenComparing(p -> p.id().name()));
-    return new PatternSet(out, mode);
+    return new PatternSet(out, enabled, mode);
   }
 
   /** A problem with one pattern; the position is in its expression, or -1. */
@@ -149,8 +149,7 @@ public final class PatternCompiler {
         throw new Failure(offset, "empty domain");
       }
       Pattern re =
-          compileOrFail(
-              "[A-Za-z][A-Za-z0-9+.-]*://" + escape(host) + "(?:[:/?#].*)?", offset);
+          compileOrFail("[A-Za-z][A-Za-z0-9+.-]*://" + escape(host) + "(?:[:/?#].*)?", offset);
       return call -> matchesField(re, call, URL_FIELD, true);
     }
     String regex;
@@ -366,5 +365,4 @@ public final class PatternCompiler {
     }
     return literal;
   }
-
 }
