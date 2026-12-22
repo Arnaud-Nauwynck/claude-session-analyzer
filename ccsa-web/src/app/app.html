@@ -1,0 +1,28 @@
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <span class="brand">ccsa</span>
+  <nav aria-label="Main">
+    <ul>
+      @for (item of nav; track item.path) {
+        <li>
+          <a [routerLink]="item.path" routerLinkActive="active" [attr.aria-current]="null">{{
+            item.label
+          }}</a>
+        </li>
+      }
+    </ul>
+  </nav>
+  <button
+    type="button"
+    class="theme-toggle"
+    [attr.aria-label]="theme.mode() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+    (click)="theme.toggle()"
+  >
+    {{ theme.mode() === 'dark' ? 'Light' : 'Dark' }}
+  </button>
+</header>
+
+<main id="main" tabindex="-1">
+  <router-outlet />
+</main>

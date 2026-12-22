@@ -13,6 +13,7 @@ import ccsa.store.FileQuery.PathType;
 import ccsa.store.FileQuery.Scope;
 import ccsa.store.grid.GridRequest;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -89,7 +90,7 @@ public class FileController {
       @RequestParam(name = "parentId", required = false) Long parentId,
       @RequestParam(name = "depth", defaultValue = "1") int depth,
       @RequestParam(name = "project", required = false) String project,
-      @RequestParam MultiValueMap<String, String> params) {
+      @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params) {
     if (parentId != null) {
       node(parentId);
     }
@@ -105,7 +106,7 @@ public class FileController {
       @RequestParam(name = "type", defaultValue = "file") String type,
       @RequestParam(name = "project", required = false) String project,
       @RequestParam(name = "under", required = false) Long under,
-      @RequestParam MultiValueMap<String, String> params,
+      @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params,
       @RequestBody(required = false) GridRequest request) {
     if (under != null) {
       node(under);
@@ -126,7 +127,7 @@ public class FileController {
   public Summary summary(
       @PathVariable("pathId") long pathId,
       @RequestParam(name = "scope", defaultValue = "subtree") String scope,
-      @RequestParam MultiValueMap<String, String> params) {
+      @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params) {
     Node node = node(pathId);
     Scope s = parse(Scope.class, "scope", scope);
     List<Crumb> crumbs =
@@ -151,7 +152,7 @@ public class FileController {
       @PathVariable("pathId") long pathId,
       @RequestParam(name = "kind", required = false) String kind,
       @RequestParam(name = "scope", defaultValue = "subtree") String scope,
-      @RequestParam MultiValueMap<String, String> params,
+      @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params,
       @RequestBody(required = false) GridRequest request) {
     var page =
         FileQuery.messages(
@@ -206,7 +207,7 @@ public class FileController {
       @PathVariable("pathId") long pathId,
       @RequestParam(name = "bucket", defaultValue = "day") String bucket,
       @RequestParam(name = "scope", defaultValue = "subtree") String scope,
-      @RequestParam MultiValueMap<String, String> params) {
+      @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params) {
     if (!bucket.equals("day") && !bucket.equals("week")) {
       throw badRequest("bucket must be day or week");
     }
@@ -225,7 +226,7 @@ public class FileController {
   public List<Map<String, Object>> sessions(
       @PathVariable("pathId") long pathId,
       @RequestParam(name = "scope", defaultValue = "subtree") String scope,
-      @RequestParam MultiValueMap<String, String> params) {
+      @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params) {
     return FileRows.clean(
         FileQuery.sessions(db, node(pathId), parse(Scope.class, "scope", scope), filter(params)),
         redaction);

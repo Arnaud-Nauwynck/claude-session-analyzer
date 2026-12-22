@@ -1,0 +1,44 @@
+/* Theme custom properties are set on <html> by ThemeService (see src/app/theme/palette.ts). */
+:root {
+  --ccsa-background: #ffffff;
+  --ccsa-surface: #f3f4f6;
+  --ccsa-foreground: #111827;
+  --ccsa-muted: #4b5563;
+  --ccsa-border: #7a8292;
+  --ccsa-accent: #1d4ed8;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--ccsa-background);
+  color: var(--ccsa-foreground);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 0.5rem;
+}
+
+a {
+  color: var(--ccsa-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ccsa-accent);
+  outline-offset: 2px;
+}

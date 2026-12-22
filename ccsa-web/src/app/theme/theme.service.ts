@@ -1,0 +1,70 @@
+import { DOCUMENT } from '@angular/common';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { PALETTES, ThemeMode } from './palette';
+
+/** localStorage key holding the user's choice: 'light' or 'dark'. */
+export const THEME_STORAGE_KEY = 'ccsa.theme';
+
+/**
+ * Owns the light/dark theme. The mode is persisted in localStorage, falls back to the operating
+ * system preference, and is applied as a `data-theme` attribute plus CSS custom properties on
+ * the document root. Grids read the same palette through `ag-theme.ts`.
+ */
+@Injectable({ providedIn: 'root' })
+export class ThemeService {
+  private readonly document = inject(DOCUMENT);
+  private readonly window = this.document.defaultView;
+
+  readonly mode = signal<ThemeMode>(this.initialMode());
+  readonly palette = computed(() => PALETTES[this.mode()]);
+
+  constructor() {
+    effect(() => {
+      const mode = this.mode();
+      this.apply(mode);
+      this.store(mode);
+    });
+  }
+
+  toggle(): void {
+    this.mode.update((m) => (m === 'light' ? 'dark' : 'light'));
+  }
+
+  private initialMode(): ThemeMode {
+    const stored = this.readStored();
+    if (stored) {
+      return stored;
+    }
+    return this.window?.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
+  private apply(mode: ThemeMode): void {
+    const root = this.document.documentElement;
+    root.dataset['theme'] = mode;
+    root.style.colorScheme = mode;
+    const palette = PALETTES[mode];
+    root.style.setProperty('--ccsa-background', palette.background);
+    root.style.setProperty('--ccsa-surface', palette.surface);
+    root.style.setProperty('--ccsa-foreground', palette.foreground);
+    root.style.setProperty('--ccsa-muted', palette.muted);
+    root.style.setProperty('--ccsa-border', palette.border);
+    root.style.setProperty('--ccsa-accent', palette.accent);
+  }
+
+  private readStored(): ThemeMode | null {
+    try {
+      const value = this.window?.localStorage.getItem(THEME_STORAGE_KEY);
+      return value === 'light' || value === 'dark' ? value : null;
+    } catch {
+      return null; // storage disabled: fall back to the system preference
+    }
+  }
+
+  private store(mode: ThemeMode): void {
+    try {
+      this.window?.localStorage.setItem(THEME_STORAGE_KEY, mode);
+    } catch {
+      // storage disabled: the choice simply is not remembered
+    }
+  }
+}

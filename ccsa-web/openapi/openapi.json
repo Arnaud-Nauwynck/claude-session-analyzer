@@ -1,0 +1,2485 @@
+{
+  "components": {
+    "schemas": {
+      "ColumnDef": {
+        "properties": {
+          "aggregations": {
+            "items": {
+              "enum": [
+                "SUM",
+                "AVG",
+                "MIN",
+                "MAX",
+                "COUNT",
+                "P95"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enumValues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "filterType": {
+            "enum": [
+              "AUTO",
+              "TEXT",
+              "NUMBER",
+              "DATE",
+              "MULTI",
+              "NONE"
+            ],
+            "type": "string"
+          },
+          "groupable": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "boolean"
+          },
+          "javaType": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "STRING",
+              "TEXT",
+              "INT",
+              "LONG",
+              "DOUBLE",
+              "BOOL",
+              "INSTANT",
+              "DURATION",
+              "ENUM",
+              "JSON",
+              "STRING_ARRAY"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "boolean"
+          },
+          "sortable": {
+            "type": "boolean"
+          },
+          "sqlName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Context": {
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "assistantText": {
+            "type": "string"
+          },
+          "entryUuid": {
+            "type": "string"
+          },
+          "input": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "promptTs": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "promptUuid": {
+            "type": "string"
+          },
+          "resultHead": {
+            "type": "string"
+          },
+          "resultTruncated": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "toolUseId": {
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Crumb": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Filter": {
+        "properties": {
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            },
+            "type": "array"
+          },
+          "dateFrom": {
+            "type": "string"
+          },
+          "dateTo": {
+            "type": "string"
+          },
+          "filter": {
+            "type": "object"
+          },
+          "filterTo": {
+            "type": "object"
+          },
+          "filterType": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "GridRequest": {
+        "properties": {
+          "endRow": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "filterModel": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Filter"
+            },
+            "type": "object"
+          },
+          "groupBy": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sortModel": {
+            "items": {
+              "$ref": "#/components/schemas/SortItem"
+            },
+            "type": "array"
+          },
+          "startRow": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ImportResult": {
+        "properties": {
+          "created": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deleted": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "jobId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updated": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "IndexStatus": {
+        "properties": {
+          "redaction": {
+            "$ref": "#/components/schemas/RedactionStats"
+          },
+          "sessionCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Job": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "finished": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "progress": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "terminal": {
+            "type": "boolean"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Page": {
+        "properties": {
+          "lastRow": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": {
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Pattern": {
+        "properties": {
+          "builtin": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "expression": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "resultFilter": {
+            "type": "string"
+          },
+          "syntax": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PatternInput": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "expression": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "resultFilter": {
+            "enum": [
+              "OK",
+              "ERROR",
+              "ANY"
+            ],
+            "type": "string"
+          },
+          "syntax": {
+            "enum": [
+              "RULE",
+              "GLOB",
+              "REGEX",
+              "JSONPATH"
+            ],
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Preview": {
+        "properties": {
+          "matches": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/Sample"
+            },
+            "type": "array"
+          },
+          "scanned": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "share": {
+            "format": "double",
+            "type": "number"
+          },
+          "toolCalls": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectItem": {
+        "properties": {
+          "cacheCreationTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cacheReadTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "encodedDir": {
+            "type": "string"
+          },
+          "inputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastActivity": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "outputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "repoRoot": {
+            "type": "string"
+          },
+          "sessionCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Redaction": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "extraPatterns": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "RedactionStats": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "matchesPerRule": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "totalMatches": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RowsPage": {
+        "properties": {
+          "lastRow": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": {
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "RuleDef": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "field": {
+            "type": "string"
+          },
+          "filter": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "parser": {
+            "type": "string"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "regex": {
+            "type": "string"
+          },
+          "syntax": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RuleInput": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "field": {
+            "type": "string"
+          },
+          "filter": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "parser": {
+            "type": "string"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "regex": {
+            "type": "string"
+          },
+          "syntax": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Sample": {
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "entryUuid": {
+            "type": "string"
+          },
+          "input": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "toolCallId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "toolUseId": {
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SavedPattern": {
+        "properties": {
+          "jobId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pattern": {
+            "$ref": "#/components/schemas/Pattern"
+          }
+        },
+        "type": "object"
+      },
+      "SavedRule": {
+        "properties": {
+          "jobId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/Stored"
+          }
+        },
+        "type": "object"
+      },
+      "SessionDetail": {
+        "properties": {
+          "rowCounts": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "session": {
+            "additionalProperties": {
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SessionRows": {
+        "properties": {
+          "rows": {
+            "items": {
+              "additionalProperties": {
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "Settings": {
+        "properties": {
+          "redaction": {
+            "$ref": "#/components/schemas/Redaction"
+          },
+          "showThinking": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "SortItem": {
+        "properties": {
+          "colId": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SseEmitter": {
+        "properties": {
+          "timeout": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Stored": {
+        "properties": {
+          "def": {
+            "$ref": "#/components/schemas/RuleDef"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "StreamingResponseBody": {
+        "type": "object"
+      },
+      "Summary": {
+        "properties": {
+          "breadcrumb": {
+            "items": {
+              "$ref": "#/components/schemas/Crumb"
+            },
+            "type": "array"
+          },
+          "counters": {
+            "additionalProperties": {
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "isDir": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "pathId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "project": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Timeline": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineItem"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "redacted": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TimelineItem": {
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "entryUuid": {
+            "type": "string"
+          },
+          "errorHead": {
+            "type": "string"
+          },
+          "input": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "toolUseId": {
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ToolCount": {
+        "properties": {
+          "calls": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tool": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Unclassified": {
+        "properties": {
+          "calls": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "command": {
+            "type": "string"
+          },
+          "example": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "OpenAPI definition",
+    "version": "v0"
+  },
+  "openapi": "3.0.1",
+  "paths": {
+    "/api/v1/extracts/{extractId}/export": {
+      "get": {
+        "operationId": "exportExtract",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "extractId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeSubagents",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "request",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Streamed full-result export of an extract (csv, xlsx or json), honouring the grid filter and sort model passed as JSON in the request parameter",
+        "tags": [
+          "extracts"
+        ]
+      },
+      "post": {
+        "operationId": "exportExtractPost",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "extractId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeSubagents",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GridRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Streamed full-result export of an extract, grid request in the body",
+        "tags": [
+          "extracts"
+        ]
+      }
+    },
+    "/api/v1/extracts/{extractId}/query": {
+      "post": {
+        "operationId": "queryExtract",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "extractId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeSubagents",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GridRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Rows of one extract across sessions, in the AG Grid request format",
+        "tags": [
+          "extracts"
+        ]
+      }
+    },
+    "/api/v1/extracts/{extractId}/schema": {
+      "get": {
+        "operationId": "getExtractSchema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "extractId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ColumnDef"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Column definitions of one extract: type, filter type, enum values, aggregations",
+        "tags": [
+          "extracts"
+        ]
+      }
+    },
+    "/api/v1/extracts/{extractId}/values/{col}": {
+      "get": {
+        "operationId": "getExtractValues",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "extractId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "col",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Distinct values of a filterable column, most frequent first (top 1,000)",
+        "tags": [
+          "extracts"
+        ]
+      }
+    },
+    "/api/v1/file-rules": {
+      "get": {
+        "operationId": "listFileRules",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Stored"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The stored file-access rules",
+        "tags": [
+          "file-rules"
+        ]
+      },
+      "post": {
+        "operationId": "createFileRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRule"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Creates a rule and starts a re-match job",
+        "tags": [
+          "file-rules"
+        ]
+      }
+    },
+    "/api/v1/file-rules/preview": {
+      "post": {
+        "operationId": "previewFileRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Matches of an unsaved rule among the last 10,000 tool calls",
+        "tags": [
+          "file-rules"
+        ]
+      }
+    },
+    "/api/v1/file-rules/{id}": {
+      "delete": {
+        "operationId": "deleteFileRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "additionalProperties": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Deletes a rule and starts a re-match job",
+        "tags": [
+          "file-rules"
+        ]
+      },
+      "get": {
+        "operationId": "getFileRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stored"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "file-rules"
+        ]
+      },
+      "put": {
+        "operationId": "updateFileRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRule"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Replaces a rule and starts a re-match job",
+        "tags": [
+          "file-rules"
+        ]
+      }
+    },
+    "/api/v1/files/query": {
+      "post": {
+        "operationId": "queryFiles",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "default": "file",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "under",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GridRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Flat grid of files or directories with their counters (grid request format)",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/files/tree": {
+      "post": {
+        "operationId": "getFileTree",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "parentId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "depth",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Children of a directory with all counters; without parentId, the repo roots",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/files/{pathId}/messages/query": {
+      "post": {
+        "operationId": "queryFileMessages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pathId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "subtree",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GridRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Grid of the tool calls that targeted a file or directory, one row per call",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/files/{pathId}/messages/{toolUseId}/context": {
+      "get": {
+        "operationId": "getFileMessageContext",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pathId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "toolUseId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sessionId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Context"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Triggering prompt, assistant text, input and result head of a call that targeted a path",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/files/{pathId}/series": {
+      "get": {
+        "operationId": "getFileSeries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pathId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "default": "day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "subtree",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Events per kind per day or ISO week",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/files/{pathId}/sessions": {
+      "get": {
+        "operationId": "getFileSessions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pathId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "subtree",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Sessions that touched a file or directory, with counts per kind",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/files/{pathId}/summary": {
+      "get": {
+        "operationId": "getFileSummary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pathId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "subtree",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Counter tiles of one file or directory",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/index/status": {
+      "get": {
+        "operationId": "getIndexStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexStatus"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Indexed session count and redaction match counts per rule",
+        "tags": [
+          "index"
+        ]
+      }
+    },
+    "/api/v1/jobs/{id}": {
+      "get": {
+        "operationId": "getJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The state and progress of a job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{id}/events": {
+      "get": {
+        "operationId": "streamJobEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEmitter"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Server-sent events: one 'job' event per state or progress change",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/patterns": {
+      "get": {
+        "operationId": "listPatterns",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Pattern"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "All patterns, by group then name",
+        "tags": [
+          "patterns"
+        ]
+      },
+      "post": {
+        "operationId": "createPattern",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatternInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPattern"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Creates a pattern and starts a re-match job",
+        "tags": [
+          "patterns"
+        ]
+      }
+    },
+    "/api/v1/patterns/export": {
+      "get": {
+        "operationId": "exportPatterns",
+        "responses": {
+          "200": {
+            "content": {
+              "application/yaml;charset=UTF-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "All patterns as a YAML pattern file",
+        "tags": [
+          "patterns"
+        ]
+      }
+    },
+    "/api/v1/patterns/import": {
+      "post": {
+        "operationId": "importPatterns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "merge",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-yaml": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "application/yaml": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "text/yaml": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Imports a YAML pattern file",
+        "tags": [
+          "patterns"
+        ]
+      }
+    },
+    "/api/v1/patterns/preview": {
+      "post": {
+        "operationId": "previewPattern",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatternInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Matches of an unsaved pattern among the last 10,000 tool calls",
+        "tags": [
+          "patterns"
+        ]
+      }
+    },
+    "/api/v1/patterns/unclassified": {
+      "get": {
+        "operationId": "listUnclassifiedCommands",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Unclassified"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Most frequent unmatched commands, cut after their first two words",
+        "tags": [
+          "patterns"
+        ]
+      }
+    },
+    "/api/v1/patterns/{id}": {
+      "delete": {
+        "operationId": "deletePattern",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "additionalProperties": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Disables a pattern and starts the job that re-matches its calls and removes it",
+        "tags": [
+          "patterns"
+        ]
+      },
+      "get": {
+        "operationId": "getPattern",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pattern"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "patterns"
+        ]
+      },
+      "put": {
+        "operationId": "updatePattern",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatternInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPattern"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Replaces a pattern, bumps its version and starts a re-match job",
+        "tags": [
+          "patterns"
+        ]
+      }
+    },
+    "/api/v1/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectItem"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Projects with session count, last activity and token totals, most recent first",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/sessions/query": {
+      "post": {
+        "operationId": "querySessions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GridRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Session grid (E01) in the AG Grid request format",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}": {
+      "get": {
+        "operationId": "getSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Session header and the number of stored rows per extract",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}/digest": {
+      "get": {
+        "operationId": "getSessionDigest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "md",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Fact digest of a session (E14), Markdown or JSON, secrets masked",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}/entries/{uuid}": {
+      "get": {
+        "operationId": "getSessionEntry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Raw JSON of one entry, read from the JSONL file or its archive, secrets masked",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}/extracts/{extractId}": {
+      "get": {
+        "operationId": "getSessionExtract",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "extractId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeSubagents",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRows"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "All rows of one extract for one session, capped at 50,000 (flagged when truncated)",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}/timeline": {
+      "get": {
+        "operationId": "getSessionTimeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Timeline"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Prompts and tool calls of a session, in time order, secrets masked, paged by cursor",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}/timeline/export": {
+      "get": {
+        "operationId": "exportSessionTimeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "CSV export of the session timeline, secrets masked",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Redaction and display settings in force",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/stats/patterns/query": {
+      "post": {
+        "description": "groupBy: pattern, group, tool, project, session, model, agent, day, week (default pattern). The body is a grid request; it may filter on those columns, on ts and on the metrics. attributedTokensEstimate is an ESTIMATE: the output tokens of the assistant message carrying a call, split evenly over its tool calls. daily holds the calls per day of the 30 days that end on the day of the latest stored call.",
+        "operationId": "queryPatternStats",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "groupBy",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GridRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Pattern statistics, one row per combination of the groupBy values",
+        "tags": [
+          "pattern-stats"
+        ]
+      }
+    },
+    "/api/v1/stats/patterns/{id}/series": {
+      "get": {
+        "operationId": "getPatternSeries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "default": "day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Calls, errors, error rate and latency p50/p95 per day or week",
+        "tags": [
+          "pattern-stats"
+        ]
+      }
+    },
+    "/api/v1/tools": {
+      "get": {
+        "operationId": "listTools",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolCount"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Tool names seen, with call counts",
+        "tags": [
+          "patterns"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "Generated server url",
+      "url": "http://127.0.0.1:7879"
+    }
+  ]
+}
