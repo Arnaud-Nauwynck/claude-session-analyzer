@@ -95,11 +95,20 @@ public final class Database implements AutoCloseable {
   }
 
   /**
-   * The shared JDBC URL: {@code jdbc:h2:file:<home>/db/ccsa;AUTO_SERVER=TRUE;CACHE_SIZE=<kb>}.
-   * Every process must use this URL.
+   * The shared JDBC URL: {@code
+   * jdbc:h2:file:<home>/db/ccsa;AUTO_SERVER=TRUE;WRITE_DELAY=0;CACHE_SIZE=<kb>}. Every process must
+   * use this URL.
+   *
+   * <p>{@code WRITE_DELAY=0} writes each commit to the file before it returns. With the H2 default
+   * (500 ms), killing the process shortly after a commit could leave a file holding only part of a
+   * transaction: a {@code session_file} row without its session, so the session was never indexed
+   * again, or a row lock that was never released.
    */
   public static String jdbcUrl(Path home, long cacheSizeKb) {
-    return "jdbc:h2:file:" + checkedBase(home) + ";AUTO_SERVER=TRUE;CACHE_SIZE=" + cacheSizeKb;
+    return "jdbc:h2:file:"
+        + checkedBase(home)
+        + ";AUTO_SERVER=TRUE;WRITE_DELAY=0;CACHE_SIZE="
+        + cacheSizeKb;
   }
 
   private static String checkedBase(Path home) {

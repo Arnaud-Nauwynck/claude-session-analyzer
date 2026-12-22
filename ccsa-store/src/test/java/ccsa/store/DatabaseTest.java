@@ -23,6 +23,7 @@ class DatabaseTest {
     assertThat(url)
         .startsWith("jdbc:h2:file:" + Database.dbBase(home))
         .contains(";AUTO_SERVER=TRUE")
+        .contains(";WRITE_DELAY=0")
         .endsWith(";CACHE_SIZE=262144");
     assertThat(Database.DEFAULT_CACHE_SIZE_KB).isEqualTo(262_144L);
     assertThat(Database.POOL_SIZE).isEqualTo(10);

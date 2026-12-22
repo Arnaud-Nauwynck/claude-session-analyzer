@@ -16,14 +16,14 @@ import java.util.Set;
  *
  * <p>{@code .git}, {@code node_modules} and {@code target} are not entered.
  */
-final class RepoFileIndex {
+public final class RepoFileIndex {
 
   private static final Set<String> SKIPPED_DIRS = Set.of(".git", "node_modules", "target");
 
   private RepoFileIndex() {}
 
   /** The index of the tree under {@code repoRoot}; empty when the root cannot be read. */
-  static Set<String> of(String repoRoot) {
+  public static Set<String> of(String repoRoot) {
     Set<String> out = new HashSet<>();
     Path root = Path.of(repoRoot);
     if (!Files.isDirectory(root)) {

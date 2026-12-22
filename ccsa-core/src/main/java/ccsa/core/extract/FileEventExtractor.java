@@ -526,7 +526,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       }
       NormalizedPath np = ctx.normalizePath(raw, cwd, cdBase, cwd);
       String root = ctx.repoRoots().repoRoot(cwd);
-      return indexes.computeIfAbsent(root, RepoFileIndex::of).contains(np.absolute());
+      return indexes.computeIfAbsent(root, ctx.repoFiles()).contains(np.absolute());
     }
 
     private void bashScanned(String raw, Stage stage) {

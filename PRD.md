@@ -325,7 +325,7 @@ Indexing is incremental per file, keyed on byte offset. Results go to an embedde
 
 **H2 configuration**
 
-- URL: `jdbc:h2:file:~/.ccsa/db/ccsa;AUTO_SERVER=TRUE`. With `AUTO_SERVER`, the CLI and the server can open the same file at the same time; the first process to open it serves the other over TCP on loopback.
+- URL: `jdbc:h2:file:~/.ccsa/db/ccsa;AUTO_SERVER=TRUE;WRITE_DELAY=0`. `WRITE_DELAY=0` keeps a killed process from leaving part of a transaction in the file. With `AUTO_SERVER`, the CLI and the server can open the same file at the same time; the first process to open it serves the other over TCP on loopback.
 - MVStore engine with row-level locking. One writer thread does all ingest writes; API reads run concurrently.
 - Connection pool: HikariCP, 10 connections. Cache: `CACHE_SIZE` set to 256 MB by default (configurable).
 - Maintenance: `ccsa db compact` runs `SHUTDOWN COMPACT` offline; `ccsa db backup` runs `BACKUP TO '~/.ccsa/backup/ccsa-<date>.zip'`.

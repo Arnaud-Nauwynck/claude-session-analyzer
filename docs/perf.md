@@ -45,3 +45,42 @@ dedicated reference machine.
 Both are above the 50 MB/s target, so no profiling is needed yet. The measured path is
 `SessionFileParser.parse` with a counting sink: it includes JSON decoding and the typed mapping,
 and it does not include `Entry.toJson()`.
+
+# Ingest and grid performance (gate G3)
+
+`bash ccsa-bench/perf.sh` runs it; the nightly job is `.github/workflows/perf.yml`. Limits are in
+`ccsa-bench/perf-thresholds.json`.
+
+## Baseline (2026-12-22, commit 67536a8)
+
+Same machine as above, JDK 21.0.12.1, `-Xmx1g` for `ccsa index` and the server. The machine was not
+idle (other builds could run at the same time), so treat the timings as approximate.
+
+Corpus (seed 42): 5.00 GB, 1,000,781 tool calls, 5,949 sessions, 7,609 files.
+
+| Ingest | Measured | Limit |
+|---|---|---|
+| Cold index time | 3508 s (1.4 MB/s) | 180 s |
+| Database size / raw | 112% (5.59 GB) | 10% |
+| Failed sessions / out of memory | none | heap 1 GB |
+
+The compressed archive (0.70 GB) is not part of the database size. Pattern re-match (4 patterns)
+took 30.7 s.
+
+| Grid query | p50 ms | p95 ms |
+|---|---:|---:|
+| e03-first-page | 13 | 31 |
+| e03-sort-ts | 14361 | 14655 |
+| e03-sort-latency | timed out (60 s) | |
+| e03-filter-tool | 8108 | 8368 |
+| e03-filter-errors | 4281 | 4475 |
+| e03-filter-path | 7315 | 7963 |
+| e03-filter-date-number | 32202 | 32202 |
+| e03-deep-page | 15616 | 15739 |
+| e03-deepest-page | 18930 | 19369 |
+| stats-by-pattern | 45715 | 45715 |
+| stats-by-project-week | 46459 | 46459 |
+| stats-one-tool | 43194 | 43194 |
+
+The limit is 300 ms; only `e03-first-page` meets it. Cases slower than the 60 s per-case budget have
+few samples, so their p95 is close to a single measurement. G3 is not met.

@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -35,13 +36,17 @@ final class GoldenHarness {
           .toAbsolutePath()
           .normalize();
 
-  /** Fixed, machine-independent context: identity repo roots and a fixed clock. */
+  /**
+   * Fixed, machine-independent context: identity repo roots, a fixed clock, and an empty repo file
+   * index, so that output does not depend on which files exist on the host running the test.
+   */
   static final ExtractContext CTX =
       ExtractContext.of(
-          "/home/ccsa-test",
-          "/home/ccsa-test/.claude",
-          (RepoRootResolver) cwd -> cwd,
-          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+              "/home/ccsa-test",
+              "/home/ccsa-test/.claude",
+              (RepoRootResolver) cwd -> cwd,
+              Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
+          .withRepoFiles(root -> Set.of());
 
   private GoldenHarness() {}
 

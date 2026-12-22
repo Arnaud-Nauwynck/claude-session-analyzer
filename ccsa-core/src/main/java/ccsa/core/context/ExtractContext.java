@@ -2,11 +2,14 @@ package ccsa.core.context;
 
 import ccsa.core.extract.FileRule;
 import ccsa.core.extract.PlanFile;
+import ccsa.core.extract.RepoFileIndex;
 import ccsa.core.extract.TodoFile;
 import ccsa.core.pattern.PatternSet;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Everything an extractor may consult besides the session itself. Carries no mutable state, so
@@ -21,6 +24,9 @@ import java.util.Objects;
  * @param planFiles the {@code plans/*.md} files of the Claude config dir (E11); may be empty
  * @param todoFiles the {@code todos/*.json} files of the Claude config dir (E09 cross-check); may
  *     be empty
+ * @param repoFiles the files and directories under a repo root, as absolute {@code /}-separated
+ *     paths, by repo root (E18 scanner tokens); the default reads the disk, tests inject a fixed
+ *     index so that output does not depend on the checkout
  */
 public record ExtractContext(
     RepoRootResolver repoRoots,
@@ -30,7 +36,8 @@ public record ExtractContext(
     ExtractSettings settings,
     List<FileRule> fileRules,
     List<PlanFile> planFiles,
-    List<TodoFile> todoFiles) {
+    List<TodoFile> todoFiles,
+    Function<String, Set<String>> repoFiles) {
 
   public ExtractContext {
     Objects.requireNonNull(repoRoots, "repoRoots");
@@ -41,6 +48,7 @@ public record ExtractContext(
     fileRules = List.copyOf(fileRules);
     planFiles = List.copyOf(planFiles);
     todoFiles = List.copyOf(todoFiles);
+    Objects.requireNonNull(repoFiles, "repoFiles");
   }
 
   /**
@@ -61,31 +69,38 @@ public record ExtractContext(
         ExtractSettings.DEFAULTS,
         List.of(),
         List.of(),
-        List.of());
+        List.of(),
+        RepoFileIndex::of);
   }
 
   /** The same context with the given user-defined patterns in place of the current ones. */
   public ExtractContext withPatterns(PatternSet newPatterns) {
     return new ExtractContext(
-        repoRoots, paths, newPatterns, clock, settings, fileRules, planFiles, todoFiles);
+        repoRoots, paths, newPatterns, clock, settings, fileRules, planFiles, todoFiles, repoFiles);
   }
 
   /** The same context with the given user-defined file-access rules in place of the current. */
   public ExtractContext withFileRules(List<FileRule> newFileRules) {
     return new ExtractContext(
-        repoRoots, paths, patterns, clock, settings, newFileRules, planFiles, todoFiles);
+        repoRoots, paths, patterns, clock, settings, newFileRules, planFiles, todoFiles, repoFiles);
   }
 
   /** The same context with the given {@code plans/*.md} files in place of the current ones. */
   public ExtractContext withPlanFiles(List<PlanFile> newPlanFiles) {
     return new ExtractContext(
-        repoRoots, paths, patterns, clock, settings, fileRules, newPlanFiles, todoFiles);
+        repoRoots, paths, patterns, clock, settings, fileRules, newPlanFiles, todoFiles, repoFiles);
   }
 
   /** The same context with the given {@code todos/*.json} files in place of the current ones. */
   public ExtractContext withTodoFiles(List<TodoFile> newTodoFiles) {
     return new ExtractContext(
-        repoRoots, paths, patterns, clock, settings, fileRules, planFiles, newTodoFiles);
+        repoRoots, paths, patterns, clock, settings, fileRules, planFiles, newTodoFiles, repoFiles);
+  }
+
+  /** The same context with the given repo file index in place of the current one. */
+  public ExtractContext withRepoFiles(Function<String, Set<String>> newRepoFiles) {
+    return new ExtractContext(
+        repoRoots, paths, patterns, clock, settings, fileRules, planFiles, todoFiles, newRepoFiles);
   }
 
   /**
