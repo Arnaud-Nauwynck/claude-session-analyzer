@@ -3,12 +3,12 @@
 - Project: -home-user-proj
 - Working directory: /home/user/proj (repo root: /home/user/proj)
 - Branch: main (all: main)
-- Started: 2026-01-01T10:01:00Z · Ended: 2026-01-01T10:05:00Z · Duration ms: 240000
+- Started: 2026-01-01T10:01:00Z · Ended: 2026-01-01T10:03:00Z · Duration ms: 120000
 - Models: claude-sonnet-5-6
 - Claude Code: 2.1.354
 - Resumed from: n/a
-- Subagents: 0 · Turns: 2 · User prompts: 3 · Tool calls: 0
-- Tokens: input 20, output 10, cache read 0, cache creation 0
+- Subagents: 0 · Turns: 1 · User prompts: 2 · Tool calls: 0
+- Tokens: input 10, output 5, cache read 0, cache creation 0
 - Title: plan a feature
 
 ## Goal
@@ -16,7 +16,6 @@
 
 ## Last prompts
 - keep going
-- try another approach instead
 
 ## Files changed
 - none
@@ -42,7 +41,7 @@
 - Models: claude-sonnet-5-6
 - Claude Code: 2.1.354
 - Resumed from: n/a
-- Subagents: 0 · Turns: 2 · User prompts: 3 · Tool calls: 0
+- Subagents: 0 · Turns: 2 · User prompts: 2 · Tool calls: 0
 - Tokens: input 20, output 10, cache read 0, cache creation 0
 - Title: plan a feature
 
@@ -50,7 +49,6 @@
 > plan a feature
 
 ## Last prompts
-- keep going
 - try another approach instead
 
 ## Files changed

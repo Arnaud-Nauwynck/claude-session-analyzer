@@ -1,8 +1,8 @@
 pattern: Bash(*) (syntax RULE)
 tool: *
 sessions: 2
-matches: 142 of 178 calls (79.8%)
-sample (5 of 142):
+matches: 90 of 112 calls (80.4%)
+sample (5 of 90):
   a72afa81-e717-4163-ae57-c5fa530eb293 Bash OK toolu_01DfQHmTBAdKpZAjpKwYfr2D {"command":"bd ready --json","description":"List ready beads"}
   a72afa81-e717-4163-ae57-c5fa530eb293 Bash OK toolu_01CkoKDjYVcqNVGfeAtKqwbG {"command":"bd ready --json | python3 -c \"import json,sys; [print(i['id'],i.get('priority'),i.get('issue_type',i.get('type')),i['title'][:120]) for i in json.l…
   a72afa81-e717-4163-ae57-c5fa530eb293 Bash OK toolu_01Tk93zRdoNGjZ9RhKLuUg5n {"command":"for id in qxotic-chi.16 qxotic-4hx qxotic-chi.17 qxotic-sxq; do echo \"=== $id\"; bd show $id | head -60; done","description":"Show details for cand…

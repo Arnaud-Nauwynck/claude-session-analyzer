@@ -6,11 +6,11 @@
   "gitBranch" : "main",
   "gitBranches" : [ "main" ],
   "start" : "2026-01-01T10:01:00Z",
-  "end" : "2026-01-01T10:05:00Z",
-  "durationMs" : 240000,
+  "end" : "2026-01-01T10:03:00Z",
+  "durationMs" : 120000,
   "models" : [ "claude-sonnet-5-6" ],
-  "turns" : 2,
-  "userPrompts" : 3,
+  "turns" : 1,
+  "userPrompts" : 2,
   "toolCalls" : 0,
   "title" : "plan a feature",
   "ccVersion" : "2.1.354",
@@ -19,13 +19,13 @@
   "parentSessionId" : null,
   "subagentCount" : 0,
   "tokens" : {
-    "input" : 20,
-    "output" : 10,
+    "input" : 10,
+    "output" : 5,
     "cacheRead" : 0,
     "cacheCreation" : 0
   },
   "goal" : "plan a feature",
-  "lastPrompts" : [ "keep going", "try another approach instead" ],
+  "lastPrompts" : [ "keep going" ],
   "filesChanged" : {
     "total" : 0,
     "shown" : [ ]
@@ -63,7 +63,7 @@
   "durationMs" : 240000,
   "models" : [ "claude-sonnet-5-6" ],
   "turns" : 2,
-  "userPrompts" : 3,
+  "userPrompts" : 2,
   "toolCalls" : 0,
   "title" : "plan a feature",
   "ccVersion" : "2.1.354",
@@ -78,7 +78,7 @@
     "cacheCreation" : 0
   },
   "goal" : "plan a feature",
-  "lastPrompts" : [ "keep going", "try another approach instead" ],
+  "lastPrompts" : [ "try another approach instead" ],
   "filesChanged" : {
     "total" : 0,
     "shown" : [ ]

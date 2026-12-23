@@ -13,10 +13,12 @@ import java.util.stream.Stream;
 
 /**
  * Finds the sessions under a Claude config directory and assembles them. A session is the file
- * {@code projects/<project>/<sessionId>.jsonl}; its subagent files and resumed predecessors are
- * read from the same project directory.
+ * {@code projects/<project>/<sessionId>.jsonl} with its subagent files in {@code
+ * projects/<project>/<sessionId>/subagents/}, the same files as the indexer reads.
  */
 final class SessionLocator {
+
+  private static final String JSONL = ".jsonl";
 
   /** A main session file and the project directory it lives in. */
   record Located(String id, String project, Path mainFile, Path projectDir) {}
@@ -54,14 +56,10 @@ final class SessionLocator {
         if (projectFilter != null && !projectFilter.equals(project)) {
           continue;
         }
-        try (Stream<Path> files = Files.list(dir)) {
-          for (Path f : files.filter(Files::isRegularFile).sorted().toList()) {
-            String name = f.getFileName().toString();
-            if (name.endsWith(".jsonl")) {
-              String id = name.substring(0, name.length() - ".jsonl".length());
-              out.add(new Located(id, project, f, dir));
-            }
-          }
+        for (Path f : jsonlFiles(dir)) {
+          String name = f.getFileName().toString();
+          String id = name.substring(0, name.length() - JSONL.length());
+          out.add(new Located(id, project, f, dir));
         }
       }
     }
@@ -92,16 +90,36 @@ final class SessionLocator {
     return hits.get(0);
   }
 
-  /** Reads every {@code .jsonl} file of the project and assembles the session. */
+  /**
+   * Reads and assembles one session. Files of other sessions must not be passed to the assembler:
+   * it keeps every entry it is given. A resumed session needs no other file, because its own file
+   * starts with copies of its predecessor's entries.
+   */
   static Session load(Located l) throws IOException {
     List<SourceFile> files = new ArrayList<>();
-    try (Stream<Path> walk = Files.walk(l.projectDir())) {
-      for (Path p : walk.filter(Files::isRegularFile).sorted().toList()) {
-        if (p.getFileName().toString().endsWith(".jsonl")) {
-          files.add(SourceFile.read(p));
-        }
-      }
+    for (Path p : filesOf(l)) {
+      files.add(SourceFile.read(p));
     }
     return SessionAssembler.assemble(l.id(), files);
+  }
+
+  /** The main file of the session, then its subagent files. */
+  static List<Path> filesOf(Located l) throws IOException {
+    List<Path> out = new ArrayList<>();
+    out.add(l.mainFile());
+    Path subagents = l.projectDir().resolve(l.id()).resolve("subagents");
+    if (Files.isDirectory(subagents)) {
+      out.addAll(jsonlFiles(subagents));
+    }
+    return out;
+  }
+
+  private static List<Path> jsonlFiles(Path dir) throws IOException {
+    try (Stream<Path> files = Files.list(dir)) {
+      return files
+          .filter(f -> f.getFileName().toString().endsWith(JSONL) && Files.isRegularFile(f))
+          .sorted()
+          .toList();
+    }
   }
 }

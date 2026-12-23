@@ -60,24 +60,29 @@ final class GoldenHarness {
   }
 
   /**
-   * The main sessions of a fixture, assembled from all its files. The files are passed in the given
-   * shuffled order when {@code shuffle} is not null; the result must not depend on it.
+   * The main sessions of a fixture, each assembled from its main file and its subagent files, as
+   * the indexer and the CLI do. The files are passed in the given shuffled order when {@code
+   * shuffle} is not null; the result must not depend on it.
    */
   static List<Session> sessions(String fixture, Random shuffle) throws IOException {
     List<Path> paths = jsonl(Corpus.path(fixture));
-    List<SourceFile> files = new ArrayList<>();
-    for (Path p : paths) {
-      files.add(SourceFile.read(p));
-    }
-    if (shuffle != null) {
-      Collections.shuffle(files, shuffle);
-    }
     List<Session> out = new ArrayList<>();
-    for (Path p : paths) {
-      if (!isSubagentFile(p)) {
-        String stem = p.getFileName().toString().replaceFirst("\\.jsonl$", "");
-        out.add(SessionAssembler.assemble(stem, files));
+    for (Path main : paths) {
+      if (isSubagentFile(main)) {
+        continue;
       }
+      String stem = main.getFileName().toString().replaceFirst("\\.jsonl$", "");
+      Path subagents = main.resolveSibling(stem).resolve("subagents");
+      List<SourceFile> files = new ArrayList<>();
+      for (Path p : paths) {
+        if (p.equals(main) || subagents.equals(p.getParent())) {
+          files.add(SourceFile.read(p));
+        }
+      }
+      if (shuffle != null) {
+        Collections.shuffle(files, shuffle);
+      }
+      out.add(SessionAssembler.assemble(stem, files));
     }
     return out;
   }
