@@ -40,10 +40,10 @@ final class IndexCommand implements Callable<Integer> {
   static final int EXIT_FAILURE = 1;
   static final int EXIT_USAGE = 2;
 
-  /** Quiet time before a changed session file is re-indexed (PRD: debounced to 1 s per file). */
+  /** Quiet time before a changed session file is re-indexed (debounced to 1 s per file). */
   static final Duration WATCH_DEBOUNCE = SessionWatcher.DEFAULT_DEBOUNCE;
 
-  /** Interval of the polling scan with {@code --poll} (PRD: every 2 s). */
+  /** Interval of the polling scan with {@code --poll} (every 2 s). */
   static final Duration WATCH_POLL_INTERVAL = SessionWatcher.DEFAULT_POLL_INTERVAL;
 
   @Option(

@@ -1,4 +1,4 @@
-# Nightly drift watch (PRD §Testing strategy, §Risks).
+# Nightly drift watch.
 #
 # Installs the latest Claude Code, records a short scripted non-interactive session in a
 # temporary repo (with a temporary CLAUDE_CONFIG_DIR), runs `ccsa drift` over that config

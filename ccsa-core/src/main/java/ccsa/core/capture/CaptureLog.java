@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * The file changes of one session as recorded by ccsa-hook (PRD "Live capture").
+ * The file changes of one session as recorded by ccsa-hook.
  *
  * @param changes the changes, in the order they were logged
  */

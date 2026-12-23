@@ -2,7 +2,7 @@ package ccsa.store;
 
 import ccsa.core.Ccsa;
 
-/** Placeholder for the H2-backed store; the schema and ingest writer come in phase 2. */
+/** Placeholder for the H2-backed store; the schema and ingest writer come later. */
 public final class Store {
   private Store() {}
 

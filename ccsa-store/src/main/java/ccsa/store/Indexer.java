@@ -49,7 +49,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * Incremental indexing of the local Claude Code sessions into the database (PRD "Ingest pipeline").
+ * Incremental indexing of the local Claude Code sessions into the database.
  *
  * <p>Steps of {@link #index}:
  *

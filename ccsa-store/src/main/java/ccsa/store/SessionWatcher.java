@@ -31,7 +31,7 @@ import java.util.stream.Stream;
 
 /**
  * Watches the session files under {@code configDir/projects} and reports the {@code .jsonl} files
- * that changed (PRD "Ingest pipeline", step 5).
+ * that changed (ingest pipeline, step 5).
  *
  * <p>Two modes:
  *
@@ -140,8 +140,8 @@ public final class SessionWatcher implements AutoCloseable {
   }
 
   /**
-   * The mode used when none is chosen: polling on macOS (no native backend, as in the PRD), the
-   * native {@link WatchService} elsewhere.
+   * The mode used when none is chosen: polling on macOS (no native backend), the native {@link
+   * WatchService} elsewhere.
    */
   public static Mode defaultMode() {
     String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);

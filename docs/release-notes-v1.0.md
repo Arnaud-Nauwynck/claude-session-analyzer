@@ -1,4 +1,4 @@
-# ccsa 1.0 release notes (MVP, gate G4)
+# ccsa 1.0 release notes (MVP)
 
 ccsa (Claude Session Analyzer) reads your Claude Code session files and turns them into tables you
 can filter, sort, group and export. It uses no LLM, gives the same output for the same input, runs
@@ -43,7 +43,7 @@ See the [README](../README.md) to install and run.
 
 ## Known limits
 
-- **Bash side effects are a heuristic** until phase 4. The transcript records only the command
+- **Bash side effects are a heuristic** until the capture hook is complete. The transcript records only the command
   string, so files that a command reads, writes or deletes are guessed from it, and can be missed or
   wrong. These rows are marked as heuristic.
 - **Attributed tokens are estimates.** The output tokens of an assistant message are split evenly
@@ -52,7 +52,7 @@ See the [README](../README.md) to install and run.
 - **Community grid only** (AG Grid Community). There are no Enterprise features: grouping is done by
   server views with a group-by selector, and the multi-select filter, tree and sparklines are ccsa's
   own.
-- **Large histories are slow in places.** The targets of performance gate G3 are not met. In the
+- **Large histories are slow in places.** The performance targets are not met. In the
   last 5 GB measurements (1 million tool calls, one development machine, see
   [perf.md](perf.md)):
   - a first index took 13 to 19 minutes (target: 3 minutes);

@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * The AG Grid Community infinite-row-model request, plus the ccsa {@code multi} filter and the
- * {@code groupBy} list (PRD: "Grid request contract").
+ * {@code groupBy} list.
  *
  * <p>Filter values are kept as untyped JSON scalars ({@code Object}); {@link GridQueryTranslator}
  * converts them according to the column kind and rejects values that do not fit.

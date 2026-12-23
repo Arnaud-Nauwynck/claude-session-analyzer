@@ -11,7 +11,7 @@ export function sessionMatcher(segments: UrlSegment[]): UrlMatchResult | null {
 }
 
 /**
- * Client routes (PRD §Angular client). Each screen is a placeholder until its bead lands; the
+ * Client routes. Each screen is a placeholder until its bead lands; the
  * route shape and parameter names are final. Titles come from route data.
  */
 export const routes: Routes = [

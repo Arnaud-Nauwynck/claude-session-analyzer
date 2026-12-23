@@ -4,7 +4,7 @@ const CI = !!process.env['CI'];
 const WEB = 'http://localhost:4200';
 
 /**
- * End-to-end suite (PRD §Testing strategy, Web). The server runs on a seeded corpus (see
+ * End-to-end suite. The server runs on a seeded corpus (see
  * e2e/start-server.mjs); the Angular dev server proxies /api to it (proxy.conf.json).
  */
 export default defineConfig({

@@ -38,8 +38,7 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * The server and a separate CLI-style JVM open the same temporary H2 file at the same time (through
  * {@code AUTO_SERVER}). The server stays up and answers reads while the CLI indexes; afterwards
- * both see the same data. A re-index after one changed session finishes within the PRD's 2 s
- * target.
+ * both see the same data. A re-index after one changed session finishes within 2 s.
  */
 @Tag("integration")
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)

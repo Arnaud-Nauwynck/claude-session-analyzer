@@ -2,7 +2,7 @@
 
 ccsa parses Claude Code session JSONL files (`~/.claude/projects/**/*.jsonl`) deterministically,
 with no LLM involved, and computes structured extracts from them (files changed, commands run,
-errors, token usage, tasks, tool-pattern statistics…). See [PRD.md](PRD.md) for the full spec.
+errors, token usage, tasks, tool-pattern statistics…).
 
 ## Modules
 
@@ -12,8 +12,8 @@ errors, token usage, tasks, tool-pattern statistics…). See [PRD.md](PRD.md) fo
 | `ccsa-store` | H2 schema (Flyway), ingest writer, grid query translator (jOOQ) |
 | `ccsa-server` | Spring Boot REST API, watcher, jobs, hosts the web UI (port 7878) |
 | `ccsa-cli` | picocli command line (`ccsa index`, `extract`, `digest`, `drift`, …) |
-| `ccsa-hook` | Bash side-effect capture hook (phase 4) |
-| `ccsa-web` | Angular + AG Grid Community UI (phase 3) |
+| `ccsa-hook` | Bash side-effect capture hook |
+| `ccsa-web` | Angular + AG Grid Community UI |
 | `ccsa-fixtures` | Redacted session corpus and golden outputs, published as a test-jar |
 
 Java packages follow `ccsa.<module>` (for example `ccsa.core`, `ccsa.store`).
@@ -103,7 +103,7 @@ Without it, `--user "$(id -u):$(id -g)"` maps to a subordinate UID, so the read-
 is unreadable (`Permission denied`) and H2 fails to open `~/.ccsa`. The Dockerfile uses fully qualified
 base image names (`docker.io/library/…`) so that podman does not need a registry search list.
 
-## Capture hook (phase 4)
+## Capture hook
 
 `ccsa-hook` records which files each Bash call changed, in `~/.ccsa/capture/<sessionId>.jsonl`.
 Building the native binary `ccsa-hook/target/ccsa-hook` needs a GraalVM JDK 21+:

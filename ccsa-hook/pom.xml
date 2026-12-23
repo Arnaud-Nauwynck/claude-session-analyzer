@@ -13,7 +13,7 @@
   <artifactId>ccsa-hook</artifactId>
   <packaging>jar</packaging>
   <name>ccsa-hook</name>
-  <description>Claude Code hook that captures Bash side effects (phase 4; GraalVM native image).</description>
+  <description>Claude Code hook that captures Bash side effects (GraalVM native image).</description>
 
   <properties>
     <native-maven-plugin.version>0.10.4</native-maven-plugin.version>

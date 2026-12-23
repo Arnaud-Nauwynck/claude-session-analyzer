@@ -1,6 +1,6 @@
 /**
  * The wire side of the extract grids: column schema, grid request and response, as the server
- * reads and writes them (PRD §REST API). Kept free of Angular and of the grid.
+ * reads and writes them. Kept free of Angular and of the grid.
  */
 import type { ColumnDef } from '../api/model/column-def';
 import type { GridRequest as ApiGridRequest } from '../api/model/grid-request';

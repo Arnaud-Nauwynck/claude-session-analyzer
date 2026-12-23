@@ -40,7 +40,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ExtractService {
 
-  /** Most rows returned for one session and extract (the timeline-style cap of PRD §REST API). */
+  /** Most rows returned for one session and extract (the timeline-style cap of the REST API). */
   public static final int SESSION_ROW_CAP = 50_000;
 
   /** Rows fetched per translator call when reading a whole session. */

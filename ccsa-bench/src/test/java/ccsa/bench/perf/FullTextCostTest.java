@@ -26,9 +26,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
- * Opt-in measurement of the V15 full-text index (gate G3): a first index of a config directory, in
- * process, then the size of the index and the latency of searches. It prints aggregates and errors
- * only, not the text of the sessions.
+ * Opt-in measurement of the V15 full-text index: a first index of a config directory, in process,
+ * then the size of the index and the latency of searches. It prints aggregates and errors only, not
+ * the text of the sessions.
  *
  * <pre>
  * ./mvnw -pl ccsa-bench -am test -Dtest=FullTextCostTest -Dsurefire.failIfNoSpecifiedTests=false \

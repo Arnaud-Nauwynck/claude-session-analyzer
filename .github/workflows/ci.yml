@@ -8,8 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  # Phase 0 baseline: build, test, Spotless check and Error Prone compile.
-  # Later phases add separate jobs (ccsa-web Node build, nightly perf, nightly drift);
+  # Baseline: build, test, Spotless check and Error Prone compile.
+  # Separate jobs cover the ccsa-web Node build, nightly perf and nightly drift;
   # keep each as its own job so they can be extended without touching this one.
   verify:
     name: mvn verify (JDK 21)
@@ -39,7 +39,7 @@ jobs:
             **/target/failsafe-reports/**
           if-no-files-found: ignore
 
-  # Phase 3 gate G4: Playwright end-to-end suite against the server jar on a seeded corpus
+  # Playwright end-to-end suite against the server jar on a seeded corpus
   # (ccsa-web/e2e). Runs after the Maven build so that the jar exists.
   e2e:
     name: Playwright E2E (ccsa-web)

@@ -18,7 +18,7 @@ export const SEARCH_DEBOUNCE_MS = 300;
 /** The most values the server returns. */
 const VALUES_LIMIT = 1000;
 
-/** ccsa's own filter type (PRD §Grid request contract); `null` stands for a blank cell. */
+/** ccsa's own filter type; `null` stands for a blank cell. */
 export interface MultiFilterModel {
   readonly filterType: 'multi';
   readonly values: (string | null)[];

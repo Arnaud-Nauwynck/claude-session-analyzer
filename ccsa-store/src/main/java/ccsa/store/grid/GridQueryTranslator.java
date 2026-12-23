@@ -35,7 +35,7 @@ import org.jooq.impl.DSL;
 /**
  * Translates an AG Grid infinite-row-model request into jOOQ queries over one extract table.
  *
- * <p>Rules (PRD, "Translator rules"):
+ * <p>Rules:
  *
  * <ul>
  *   <li>Columns come from the row record's {@link RowSchema}, plus the explicit extra columns of

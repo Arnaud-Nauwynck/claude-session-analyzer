@@ -1,4 +1,4 @@
-# Nightly performance benchmark (PRD §Testing strategy, gate G3).
+# Nightly performance benchmark.
 #
 # Generates a 5 GB synthetic ~/.claude tree with 1M tool calls (deterministic seed), times a cold
 # `ccsa index` with -Xmx1g and the grid queries against the server, and fails when a limit of

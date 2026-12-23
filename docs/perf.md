@@ -46,7 +46,7 @@ Both are above the 50 MB/s target, so no profiling is needed yet. The measured p
 `SessionFileParser.parse` with a counting sink: it includes JSON decoding and the typed mapping,
 and it does not include `Entry.toJson()`.
 
-# Ingest and grid performance (gate G3)
+# Ingest and grid performance
 
 `bash ccsa-bench/perf.sh` runs it; the nightly job is `.github/workflows/perf.yml`. Limits are in
 `ccsa-bench/perf-thresholds.json`.
@@ -153,7 +153,7 @@ index then `SHUTDOWN COMPACT`. The 5 GB run was not repeated.
 ## Decision: database size limit raised (bead-8ve, 2026-12-22)
 
 The owner chose to raise the database size limit instead of redesigning the schema. `dbMaxRatio`
-in `ccsa-bench/perf-thresholds.json` is now **0.35** (was 0.10). The PRD text about the expected
+in `ccsa-bench/perf-thresholds.json` is now **0.35** (was 0.10). The text about the expected
 size is updated to match.
 
 Basis: the best measured state is 30.7% of raw (compacted, with `V10`) on the 100 MB corpus. The

@@ -2,8 +2,8 @@
 
 This document explains how Claude Session Analyzer (ccsa) is built: its modules, the concepts
 the code is organised around, how data flows from `~/.claude` to the browser, and how the
-pieces are deployed. It describes the code as it is at this commit. The product spec is
-[PRD.md](PRD.md); user-facing setup is in [README.md](README.md) and
+pieces are deployed. It describes the code as it is at this commit. User-facing setup is in
+[README.md](README.md) and
 [GETTING-STARTED.md](GETTING-STARTED.md).
 
 Contents:
@@ -439,7 +439,7 @@ sequenceDiagram
     CORE-->>IDX: rows per extract
   end
   IDX->>W: chunk of sessions
-  W->>DB: BEGIN; replace rows per session; update session_file; COMMIT
+  W->>DB: BEGIN, replace rows per session, update session_file, COMMIT
   W->>ARC: copy file to .jsonl.zst
   IDX->>DB: insert ingest_run (counts, drift)
   IDX-->>Trig: Report (sessions, files, errors)
@@ -450,7 +450,7 @@ sequenceDiagram
 `SessionWatcher` has two modes:
 
 - **NATIVE**: a `WatchService` on the config directory and every project directory.
-- **POLLING**: size and mtime of every session file are compared at an interval. Used where native events are unreliable (macOS fallback in the PRD).
+- **POLLING**: size and mtime of every session file are compared at an interval. Used where native events are unreliable (macOS fallback).
 
 Events are debounced to 1 s per file. A session still being written is re-indexed as it grows.
 

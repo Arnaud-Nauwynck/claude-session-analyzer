@@ -13,13 +13,13 @@ import java.util.Objects;
 /**
  * Compressed copies of the indexed JSONL files, kept after Claude Code deletes its transcripts.
  *
- * <p>Layout (PRD, "Ingest pipeline" step 6): the main file of session {@code S} is archived to
- * {@code <root>/S.jsonl.zst}, a subagent file {@code A} to {@code <root>/S/subagents/A.jsonl.zst}.
- * A copy holds the exact bytes of the source file, so {@code SourcePos} byte offsets stay valid in
- * the archive too.
+ * <p>Layout (ingest pipeline, step 6): the main file of session {@code S} is archived to {@code
+ * <root>/S.jsonl.zst}, a subagent file {@code A} to {@code <root>/S/subagents/A.jsonl.zst}. A copy
+ * holds the exact bytes of the source file, so {@code SourcePos} byte offsets stay valid in the
+ * archive too.
  *
  * <p>Each archive is rewritten in full when its source is indexed again (a rewrite is acceptable
- * per the PRD). The copy goes to a temporary file first and is moved into place atomically.
+ * here). The copy goes to a temporary file first and is moved into place atomically.
  */
 public final class Archive {
 

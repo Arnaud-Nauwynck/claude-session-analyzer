@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds ccsa and runs the ingest and grid benchmarks (PRD "Testing strategy", gate G3).
+# Builds ccsa and runs the ingest and grid benchmarks.
 #
 #   bash ccsa-bench/perf.sh                                  # 5 GB, 1M tool calls, with thresholds
 #   bash ccsa-bench/perf.sh --size 100MB --tool-calls 20000  # quick run, limits are for full size

@@ -135,12 +135,12 @@ class PatternSetTest {
   }
 
   @Test
-  void prdRegexFormOverTheWholeCall() {
+  void regexFormOverTheWholeCall() {
     PatternSet s =
         set(
             MatchMode.FIRST,
-            def("prd", Syntax.REGEX, "*", "$.input.command =~ /^(mvn|gradle)\\b.*\\btest\\b/"));
-    assertThat(names(s, ok("Bash", "{\"command\":\"gradle test\"}"))).containsExactly("prd");
+            def("regex", Syntax.REGEX, "*", "$.input.command =~ /^(mvn|gradle)\\b.*\\btest\\b/"));
+    assertThat(names(s, ok("Bash", "{\"command\":\"gradle test\"}"))).containsExactly("regex");
     assertThat(names(s, ok("Bash", "{\"command\":\"make\"}")))
         .containsExactly(PatternId.UNCLASSIFIED_NAME);
   }

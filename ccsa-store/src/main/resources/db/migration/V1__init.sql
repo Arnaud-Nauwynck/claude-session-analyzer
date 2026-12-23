@@ -1,4 +1,4 @@
--- ccsa H2 schema, version 1 (PRD: "Indexing and storage").
+-- ccsa H2 schema, version 1.
 -- Extract tables use the snake_case column names of their RowSchema record components, so that
 -- SchemaConsistencyTest can check them. Tables for P1 extracts are created now with nullable
 -- columns to avoid churn later. Extracts E04 (modified files) and E05 (file reads) are folded

@@ -29,7 +29,7 @@ const PREVIEW_POLICY =
   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:">';
 
 /**
- * Shows one message body in format tabs (PRD §Message viewer). Screens use it through
+ * Shows one message body in format tabs. Screens use it through
  * `LazyMessageViewer`, which keeps the viewer libraries out of the main bundle.
  */
 @Component({

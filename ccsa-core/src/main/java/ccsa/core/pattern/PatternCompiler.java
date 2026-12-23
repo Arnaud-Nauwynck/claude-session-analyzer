@@ -162,7 +162,7 @@ public final class PatternCompiler {
     return call -> matchesField(re, call, field, true);
   }
 
-  /** REGEX: RE2/J searched in the field, or the PRD form {@code $.path =~ /regex/}. */
+  /** REGEX: RE2/J searched in the field, or the form {@code $.path =~ /regex/}. */
   private static CallTest regexTest(String expr, String field) {
     Matcher path = PATH_REGEX.matcher(expr);
     if (path.matches()) {
