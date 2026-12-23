@@ -539,15 +539,13 @@ public final class SessionAssembler {
     }
     Map<String, String> toolUseByAgent = new HashMap<>();
     for (SessionEntry se : entries) {
-      if (se.agentId() != null) {
-        continue;
-      }
       JsonNode tur = se.entry().raw().get("toolUseResult");
       if (tur == null || !tur.isObject() || !tur.has("agentId")) {
         continue;
       }
       String agentId = tur.get("agentId").asText();
-      if (!(se.entry() instanceof UserEntry u)) {
+      // A subagent may start subagents, so its own entries count too, except about itself.
+      if (agentId.equals(se.agentId()) || !(se.entry() instanceof UserEntry u)) {
         continue;
       }
       for (ContentBlock b : u.message().content()) {

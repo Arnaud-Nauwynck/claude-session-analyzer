@@ -74,8 +74,8 @@
 ## Files changed
 - (external)/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/run-1t8-ab.sh — CREATE, 2 edit(s), +45 -0
 - jinfer/jinfer-stablehlo/src/test/java/com/qxotic/jinfer/stablehlo/nn/QuantXlaBench.java — UPDATE, 2 edit(s), +25 -0
-- jinfer/jinfer-stablehlo/src/test/java/com/qxotic/jinfer/stablehlo/nn/QuantXlaFormatBench.java — CREATE, 1 edit(s), +204 -0
-- (5 path(s) only guessed from Bash commands, not listed)
+- jinfer/jinfer-stablehlo/src/test/java/com/qxotic/jinfer/stablehlo/nn/QuantXlaFormatBench.java — CREATE, 2 edit(s), +204 -0
+- (4 path(s) only guessed from Bash commands, not listed)
 
 ## Commands run
 - `ls jinfer/jinfer-stablehlo/tools/ ; ls models/stablehlo-exports/qwen4/ 2>&1 | head -50; ls ~/.local/share/jinfer-stablehlo/ ; ls -d jinfer/jinfer-stablehlo/../../models 2>&1` — FAILED

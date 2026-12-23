@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
 /**
@@ -43,6 +44,14 @@ public class RedactionService {
     if (enabled) {
       ruleNames.forEach(name -> matchCounts.put(name, new LongAdder()));
     }
+  }
+
+  /** Response header carrying the redaction state: {@code enabled} or {@code disabled}. */
+  public static final String HEADER = "X-Ccsa-Redaction";
+
+  /** Adds {@link #HEADER} to a response. */
+  public ResponseEntity.BodyBuilder mark(ResponseEntity.BodyBuilder response) {
+    return response.header(HEADER, enabled ? "enabled" : "disabled");
   }
 
   /** Whether secrets are masked. Off only when {@code ccsa.redaction.enabled=false}. */

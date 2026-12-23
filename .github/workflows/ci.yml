@@ -26,8 +26,11 @@ jobs:
           java-version: '21'
           cache: maven
 
+      # A zone far from UTC, so that anything depending on the JVM time zone fails here.
       - name: Build, test, Spotless check, Error Prone
         run: ./mvnw -B verify
+        env:
+          TZ: Asia/Tokyo
 
       - name: Upload surefire reports on failure
         if: failure()

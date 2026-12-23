@@ -225,14 +225,14 @@
       "repoRelPath" : "jinfer/jinfer-stablehlo/src/test/java/com/qxotic/jinfer/stablehlo/nn/QuantXlaFormatBench.java",
       "absPath" : "/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/jinfer/jinfer-stablehlo/src/test/java/com/qxotic/jinfer/stablehlo/nn/QuantXlaFormatBench.java",
       "op" : "CREATE",
-      "editCount" : 1,
+      "editCount" : 2,
       "failed" : false,
       "linesAdded" : 204,
       "linesRemoved" : 0,
       "agentId" : null
     } ]
   },
-  "heuristicOnlyFilesHidden" : 5,
+  "heuristicOnlyFilesHidden" : 4,
   "commands" : {
     "total" : 82,
     "shown" : [ {

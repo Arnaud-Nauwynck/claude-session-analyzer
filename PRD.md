@@ -87,7 +87,7 @@ The session JSONL is the source of truth. The other directories under `~/.claude
 **Parsing pitfalls (all are requirements)**
 
 1. One API response is written as several assistant lines, one per content block, and each line repeats the same `usage` object. Aggregate tokens once per `message.id`.
-2. A resumed session’s file starts by re-copying earlier entries with the same `uuid`. Deduplicate by `uuid` across files.
+2. A resumed session’s file starts by re-copying earlier entries with the same `uuid`. Deduplicate by `uuid` across files. A copied entry (one that carries the `sessionId` of another indexed session) is attributed to the session that first wrote it: the successor stores no calls or tokens for it.
 3. Conversation order comes from the `parentUuid` tree, not file order. Forks and sidechains are branches.
 4. The schema drifts between Claude Code versions. Unknown entry types and fields are kept raw, never dropped. A round-trip check reports drift.
 5. Lines can be truncated: a session still being written, or a crash. Skip them, log them and count them.

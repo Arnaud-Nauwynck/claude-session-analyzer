@@ -55,8 +55,17 @@ The server binds to 127.0.0.1. On any other address (`--server.address=0.0.0.0`)
 startup log. The web UI asks for the token when the server refuses a request, and keeps it in the
 browser's local storage until you choose "Forget token".
 
+On 127.0.0.1 no token is needed, so requests are only accepted with a loopback `Host` name, and
+writes only from the server's own pages or `ccsa.cors-origin` (otherwise 403). Behind a local reverse
+proxy that keeps another `Host`, list it: `--ccsa.allowed-hosts=ccsa.internal`.
+
 The sessions are read from `$CLAUDE_CONFIG_DIR`, else `~/.claude`, and never written. The database
 is kept in `$CCSA_HOME`, else `~/.ccsa`.
+
+Indexing (`ccsa index`, the watcher and the server's "Re-index now") classifies calls with one
+pattern file: `ccsa index --patterns <file>` (server: `--ccsa.patterns.file=<file>`), else the nearest `.ccsa/patterns.yaml` at or above the
+current directory, plus the file rules stored from the UI. Unchanged sessions are skipped, so after
+editing the file run `ccsa index --rebuild`.
 
 ### macOS
 

@@ -102,8 +102,6 @@ public class SearchController {
                         // Masked before the excerpt is cut, so no part of a secret slips through.
                         SearchSnippet.of(redaction.apply(h.text()), q)))
             .toList();
-    return ResponseEntity.ok()
-        .header(SessionController.REDACTION_HEADER, redaction.enabled() ? "enabled" : "disabled")
-        .body(new SearchPage(rows, page.lastRow()));
+    return redaction.mark(ResponseEntity.ok()).body(new SearchPage(rows, page.lastRow()));
   }
 }

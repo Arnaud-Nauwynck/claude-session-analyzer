@@ -22,6 +22,8 @@ import ccsa.core.pattern.PatternSet;
 import ccsa.core.schema.ColumnDef;
 import ccsa.core.schema.RowSchema;
 import ccsa.core.session.Session;
+import ccsa.core.session.ToolCall;
+import ccsa.core.session.ToolCalls;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
@@ -62,6 +64,13 @@ public final class IngestWriter {
 
   /** JDBC batch size for inserts. */
   public static final int BATCH_SIZE = 1000;
+
+  /**
+   * The version of the extracts this code writes, stored per session. Raise it whenever an
+   * extractor, or what is stored of it, changes: the next index then reads the older sessions
+   * again.
+   */
+  public static final int EXTRACTOR_VERSION = 1;
 
   /** Extract row type to the table that stores its rows, in insert order (parents first). */
   static final Map<Class<? extends Record>, String> TABLE_OF_ROW = tableOfRow();
@@ -216,6 +225,7 @@ public final class IngestWriter {
    */
   public PreparedSession prepareStored(
       Session session,
+      Session own,
       ExtractorRegistry registry,
       ExtractContext ctx,
       List<SourceFileState> files,
@@ -223,7 +233,7 @@ public final class IngestWriter {
       CaptureFileState capture) {
     return new PreparedSession(
         session,
-        extractRows(session, registry, ctx),
+        ownRows(session, own, registry, ctx),
         files,
         ctx.patterns(),
         true,
@@ -317,6 +327,29 @@ public final class IngestWriter {
     }
   }
 
+  /**
+   * The rows of {@code own}, the part of {@code session} it wrote itself (the whole of it unless it
+   * was resumed with copied entries). The session row keeps the title of the whole conversation.
+   */
+  private static Map<String, List<Map<String, Object>>> ownRows(
+      Session session, Session own, ExtractorRegistry registry, ExtractContext ctx) {
+    if (own.entries().size() == session.entries().size() || own.entries().isEmpty()) {
+      return extractRows(session, registry, ctx);
+    }
+    Map<String, List<Map<String, Object>>> rows = extractRows(own, registry, ctx);
+    for (Extractor<?> extractor : registry.all()) {
+      if (extractor.rowType() == SessionSummaryRow.class) {
+        extractor
+            .extract(session, ctx)
+            .forEach(
+                whole ->
+                    rows.get("session")
+                        .forEach(row -> row.put("title", valuesOf(whole).get("title"))));
+      }
+    }
+    return rows;
+  }
+
   /** Runs every extractor that has a table and returns the column values of its rows by table. */
   static Map<String, List<Map<String, Object>>> extractRows(
       Session session, ExtractorRegistry registry, ExtractContext ctx) {
@@ -333,7 +366,21 @@ public final class IngestWriter {
     byTable.put(
         "assistant_text", AssistantTexts.of(session).stream().map(IngestWriter::valuesOf).toList());
     attachPlanFiles(byTable.getOrDefault("plan", List.of()), ctx.planFiles());
+    attachCallCwd(byTable.getOrDefault("tool_call", List.of()), session);
     return byTable;
+  }
+
+  /** {@code tool_call.cwd} is not part of the E03 row: only the file rule re-match reads it. */
+  private static void attachCallCwd(List<Map<String, Object>> rows, Session session) {
+    Map<String, String> cwdByCall = new HashMap<>();
+    for (ToolCall call : ToolCalls.pair(session)) {
+      if (call.cwd() != null) {
+        cwdByCall.put(call.toolUseId(), call.cwd());
+      }
+    }
+    for (Map<String, Object> row : rows) {
+      row.put("cwd", cwdByCall.get((String) row.get("tool_use_id")));
+    }
   }
 
   /** Not a column of {@code plan}: the matched file, on its way to {@code plan_file_archive}. */
@@ -414,6 +461,7 @@ public final class IngestWriter {
     long projectId = upsertProject(c, session, sessionRows);
     for (Map<String, Object> row : sessionRows) {
       row.put("project_id", projectId);
+      row.put("extractor_version", EXTRACTOR_VERSION);
     }
     Set<Long> touchedPaths =
         assignPaths(c, projectId, rows.getOrDefault("file_event", List.of()), paths);
@@ -459,6 +507,7 @@ public final class IngestWriter {
     } else {
       PathStore.refreshDirStats(c, affectedAncestors);
     }
+    deleteStaleSessionFiles(c, sessionId, p.files());
     int sessionFiles = upsertSessionFiles(c, p.files());
     updateArchivedPaths(c, p.archivedPaths());
     replaceCaptureFile(c, sessionId, p.capture());
@@ -599,6 +648,26 @@ public final class IngestWriter {
       touched.add(pathId);
     }
     return touched;
+  }
+
+  /** Removes the rows of files the session no longer has, which would keep it dirty for ever. */
+  private static void deleteStaleSessionFiles(
+      Connection c, String sessionId, List<SourceFileState> files) throws SQLException {
+    if (files.isEmpty()) {
+      return;
+    }
+    String sql =
+        "DELETE FROM session_file WHERE session_id = ? AND path NOT IN ("
+            + "?, ".repeat(files.size() - 1)
+            + "?)";
+    try (PreparedStatement ps = c.prepareStatement(sql)) {
+      int i = 1;
+      ps.setString(i++, sessionId);
+      for (SourceFileState f : files) {
+        ps.setString(i++, f.path());
+      }
+      ps.executeUpdate();
+    }
   }
 
   private static int upsertSessionFiles(Connection c, List<SourceFileState> files)

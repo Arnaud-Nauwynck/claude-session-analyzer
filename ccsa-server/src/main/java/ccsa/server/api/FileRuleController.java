@@ -1,11 +1,9 @@
 package ccsa.server.api;
 
 import ccsa.core.context.ExtractContext;
-import ccsa.core.context.FileSystemRepoRootResolver;
 import ccsa.core.extract.FileRule;
 import ccsa.server.jobs.Job;
 import ccsa.server.jobs.JobService;
-import ccsa.server.pattern.ServerPatterns;
 import ccsa.server.redact.RedactionService;
 import ccsa.store.Database;
 import ccsa.store.FileRuleRematch;
@@ -15,10 +13,6 @@ import ccsa.store.FileRuleStore.RuleDef;
 import ccsa.store.FileRuleStore.Stored;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.nio.file.Path;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
@@ -78,17 +72,17 @@ public class FileRuleController {
 
   private final Database db;
   private final JobService jobs;
-  private final ServerPatterns serverPatterns;
+  private final ServerExtractContext contexts;
   private final RedactionService redaction;
 
   /** One re-match at a time, so that an older rule list never overwrites a newer one. */
   private final ReentrantLock lock = new ReentrantLock(true);
 
-  public FileRuleController(
-      Database db, JobService jobs, ServerPatterns serverPatterns, RedactionService redaction) {
+  FileRuleController(
+      Database db, JobService jobs, ServerExtractContext contexts, RedactionService redaction) {
     this.db = db;
     this.jobs = jobs;
-    this.serverPatterns = serverPatterns;
+    this.contexts = contexts;
     this.redaction = redaction;
   }
 
@@ -190,16 +184,8 @@ public class FileRuleController {
         .sum();
   }
 
-  /** The context of the server's pattern file, for detecting the files of stored calls. */
+  /** The server's context, for detecting the files of stored calls. */
   private ExtractContext context() {
-    String env = System.getenv("CLAUDE_CONFIG_DIR");
-    String home = System.getProperty("user.home");
-    Path config = env != null && !env.isBlank() ? Path.of(env) : Path.of(home, ".claude");
-    return ExtractContext.of(
-            home,
-            config.toString(),
-            new FileSystemRepoRootResolver(),
-            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
-        .withFileRules(serverPatterns.fileRules());
+    return contexts.create();
   }
 }

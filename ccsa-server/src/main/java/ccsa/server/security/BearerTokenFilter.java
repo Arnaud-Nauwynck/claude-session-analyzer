@@ -73,15 +73,23 @@ public class BearerTokenFilter extends OncePerRequestFilter {
     };
   }
 
-  /** Whether the request path needs a token. */
-  static boolean isProtected(String path) {
-    if (path.startsWith("/api/") || path.equals("/api")) {
+  /**
+   * Whether the request needs a token. {@code path} is the {@link RequestPaths#normalized
+   * normalised} path. Anything but reading needs one; reading is open only for the health endpoint
+   * and the static files of the UI.
+   */
+  static boolean isProtected(String method, String path) {
+    if (!"GET".equalsIgnoreCase(method) && !"HEAD".equalsIgnoreCase(method)) {
       return true;
     }
-    if (path.startsWith("/v3/api-docs")) {
+    if (isUnder(path, "/api") || isUnder(path, "/v3")) {
       return true;
     }
-    return path.startsWith("/actuator") && !isHealth(path);
+    return isUnder(path, "/actuator") && !isHealth(path);
+  }
+
+  private static boolean isUnder(String path, String root) {
+    return path.equals(root) || path.startsWith(root + "/");
   }
 
   private static boolean isHealth(String path) {
@@ -98,7 +106,7 @@ public class BearerTokenFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     if (!required
         || "OPTIONS".equalsIgnoreCase(request.getMethod())
-        || !isProtected(request.getRequestURI())
+        || !isProtected(request.getMethod(), RequestPaths.normalized(request))
         || presentedTokenMatches(request.getHeader(HttpHeaders.AUTHORIZATION))) {
       chain.doFilter(request, response);
       return;

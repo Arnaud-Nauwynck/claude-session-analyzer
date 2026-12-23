@@ -2,7 +2,7 @@ package ccsa.server.api;
 
 import ccsa.core.secondary.FileHistoryReader;
 import ccsa.core.secondary.FileHistoryReader.Version;
-import ccsa.server.api.SessionController.FileRef;
+import ccsa.server.api.TranscriptService.FileRef;
 import ccsa.server.config.CcsaProperties;
 import ccsa.server.redact.RedactionService;
 import ccsa.store.Database;
@@ -48,7 +48,14 @@ public class FileHistoryController {
   private final RedactionService redaction;
   private final CcsaProperties props;
 
-  public FileHistoryController(Database db, RedactionService redaction, CcsaProperties props) {
+  private final TranscriptService transcripts;
+
+  FileHistoryController(
+      Database db,
+      RedactionService redaction,
+      CcsaProperties props,
+      TranscriptService transcripts) {
+    this.transcripts = transcripts;
     this.db = db;
     this.redaction = redaction;
     this.props = props;
@@ -91,8 +98,8 @@ public class FileHistoryController {
       List<Path> temps = new ArrayList<>();
       try {
         List<Path> files = new ArrayList<>();
-        for (FileRef ref : SessionController.sessionFiles(db, session)) {
-          Path file = SessionController.readable(ref, temps);
+        for (FileRef ref : transcripts.files(session)) {
+          Path file = TranscriptService.readable(ref, temps);
           if (file != null) {
             files.add(file);
           }
@@ -105,7 +112,7 @@ public class FileHistoryController {
       } catch (IOException e) {
         throw new IllegalStateException("cannot read the history of path " + pathId, e);
       } finally {
-        SessionController.deleteAll(temps);
+        TranscriptService.deleteAll(temps);
       }
     }
     List<Version> masked =
@@ -115,8 +122,8 @@ public class FileHistoryController {
                     new Version(
                         v.version(), v.backupTime(), v.existed(), redaction.apply(v.content())))
             .toList();
-    return ResponseEntity.ok()
-        .header(SessionController.REDACTION_HEADER, redaction.enabled() ? "enabled" : "disabled")
+    return redaction
+        .mark(ResponseEntity.ok())
         .body(new FileHistory(pathId, session, masked, redaction.apply(current)));
   }
 }

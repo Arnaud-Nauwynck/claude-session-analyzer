@@ -63,6 +63,30 @@ public class JobService {
     this.started = meters.counter("ccsa.jobs.started");
     this.succeeded = meters.counter("ccsa.jobs.succeeded");
     this.failed = meters.counter("ccsa.jobs.failed");
+    failInterrupted();
+  }
+
+  /** Jobs a previous process left unfinished will never finish: nothing is running them. */
+  private void failInterrupted() {
+    int rows =
+        db.write(
+            () -> {
+              try (Connection c = db.dataSource().getConnection();
+                  PreparedStatement ps =
+                      c.prepareStatement(
+                          "UPDATE job SET state = ?, finished = ?, error = ?"
+                              + " WHERE state IN (?, ?)")) {
+                ps.setString(1, JobState.FAILED.name());
+                ps.setTimestamp(2, Timestamp.from(Instant.now()));
+                ps.setString(3, "interrupted: the server stopped before the job finished");
+                ps.setString(4, JobState.QUEUED.name());
+                ps.setString(5, JobState.RUNNING.name());
+                return ps.executeUpdate();
+              }
+            });
+    if (rows > 0) {
+      LOG.info("marked {} interrupted job(s) as failed", rows);
+    }
   }
 
   /** Starts a job of the given kind and returns its persisted state (QUEUED). */
@@ -130,7 +154,8 @@ public class JobService {
       work.run(progress);
       update(id, JobState.SUCCEEDED, -1, -1, null);
       succeeded.increment();
-    } catch (Exception e) {
+    } catch (Throwable e) {
+      // Errors too (out of memory, stack overflow): the job must not stay RUNNING.
       LOG.warn("job {} failed", id, e);
       update(id, JobState.FAILED, -1, -1, String.valueOf(e));
       failed.increment();
@@ -162,7 +187,8 @@ public class JobService {
           }
         });
     Job after = find(id).orElseThrow();
-    for (SseEmitter emitter : subscribers.getOrDefault(id, List.of())) {
+    // A copy: a failing emitter removes itself.
+    for (SseEmitter emitter : List.copyOf(subscribers.getOrDefault(id, List.of()))) {
       send(emitter, after);
       if (after.isTerminal()) {
         emitter.complete();
@@ -188,7 +214,8 @@ public class JobService {
   private static void send(SseEmitter emitter, Job job) {
     try {
       emitter.send(SseEmitter.event().name("job").id(String.valueOf(job.id())).data(job));
-    } catch (IOException e) {
+    } catch (IOException | IllegalStateException e) {
+      // The client went away, or the emitter is already completed; the job goes on.
       emitter.completeWithError(e);
     }
   }

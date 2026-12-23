@@ -46,6 +46,13 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
   private static final Pattern GREP_CONTENT = Pattern.compile("^(.+?):(\\d+)[:-]");
   private static final Pattern GREP_COUNT = Pattern.compile("^(.+):(\\d+)$");
   static final Pattern GREP_PREFIX = Pattern.compile("^(.+?):\\d+[:-]");
+
+  /** Lines of Grep and Glob output that are messages of the tool, not results. */
+  private static final Pattern GREP_NOTICE =
+      Pattern.compile(
+          "No (files|matches) found|Found \\d+ (files?|total occurrences?)\\b.*"
+              + "|\\(Results are truncated.*\\)|\\[(Showing|Results) .*\\]");
+
   private static final Pattern EXTENSION = Pattern.compile(".*\\.[A-Za-z][A-Za-z0-9]{0,9}$");
 
   /** Extensions (lower case, no dot) that mark a Bash scanner token as a file name. */
@@ -253,7 +260,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
     if (c.name() == null || c.input() == null || c.status() != ToolCall.Status.OK) {
       return List.of();
     }
-    CallEvents events = new CallEvents(sessionId, cwd, c, ctx, indexes);
+    CallEvents events = new CallEvents(sessionId, cwd, c.cwdOr(cwd), c, ctx, indexes);
     events.collect();
     for (FileRule rule : ctx.fileRules()) {
       if (rule.matches(c)) {
@@ -266,7 +273,13 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
   /** The events of one tool call, de-duplicated by kind and path (the first wins). */
   private static final class CallEvents {
     private final String sessionId;
+
+    /** The session's cwd: the repo root of every path is looked up from it. */
+    private final String sessionCwd;
+
+    /** The call's cwd: relative paths start from it. */
     private final String cwd;
+
     private final ToolCall c;
     private final ExtractContext ctx;
     private final String resultText;
@@ -278,11 +291,13 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
 
     CallEvents(
         String sessionId,
+        String sessionCwd,
         String cwd,
         ToolCall c,
         ExtractContext ctx,
         Map<String, Set<String>> indexes) {
       this.sessionId = sessionId;
+      this.sessionCwd = sessionCwd;
       this.cwd = cwd;
       this.c = c;
       this.ctx = ctx;
@@ -400,7 +415,18 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       String mode = text(c.input(), "output_mode");
       if ("content".equals(mode)) {
         Map<String, Long> counts = new LinkedHashMap<>();
+        String file = singleFile(text(c.input(), "path"));
         for (String line : resultText.split("\n")) {
+          if (GREP_NOTICE.matcher(line.strip()).matches()) {
+            continue;
+          }
+          if (file != null) {
+            // Matches and context lines; "--" only separates groups.
+            if (!line.isBlank() && !line.equals("--")) {
+              counts.merge(file, 1L, Long::sum);
+            }
+            continue;
+          }
           Matcher m = GREP_CONTENT.matcher(line);
           if (m.find()) {
             counts.merge(m.group(1), 1L, Long::sum);
@@ -437,6 +463,22 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       }
     }
 
+    /**
+     * The searched path when it is one file, whose content lines carry no path prefix, else null. A
+     * path is taken for a file when it has a known extension and no output line starts with it.
+     */
+    private String singleFile(String path) {
+      if (path == null || !hasKnownExtension(path)) {
+        return null;
+      }
+      for (String line : resultText.split("\n")) {
+        if (line.startsWith(path)) {
+          return null;
+        }
+      }
+      return path;
+    }
+
     private void edit(String raw, List<JsonNode> edits) {
       long added = 0;
       long removed = 0;
@@ -464,7 +506,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
     private void scannedLines(String text) {
       for (String line : text.split("\n")) {
         String v = line.strip();
-        if (v.isEmpty()) {
+        if (v.isEmpty() || GREP_NOTICE.matcher(v).matches()) {
           continue;
         }
         if (partial && !looksLikePath(v)) {
@@ -572,8 +614,8 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       if (hasKnownExtension(raw)) {
         return true;
       }
-      NormalizedPath np = ctx.normalizePath(raw, cwd, cdBase, cwd);
-      String root = ctx.repoRoots().repoRoot(cwd);
+      NormalizedPath np = ctx.normalizePath(raw, cwd, cdBase, sessionCwd);
+      String root = ctx.repoRoots().repoRoot(sessionCwd);
       return indexes.computeIfAbsent(root, ctx.repoFiles()).contains(np.absolute());
     }
 
@@ -644,7 +686,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       if (raw == null || raw.isBlank() || raw.equals("/dev/null") || raw.equals("-")) {
         return;
       }
-      NormalizedPath np = ctx.normalizePath(raw, cwd, cdBase, cwd);
+      NormalizedPath np = ctx.normalizePath(raw, cwd, cdBase, sessionCwd);
       if (rule != null && !rule.keeps(np)) {
         return;
       }

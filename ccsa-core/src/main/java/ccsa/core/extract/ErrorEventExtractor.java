@@ -77,7 +77,8 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
                           later.isBoolean() ? later.booleanValue() : null,
                           refusalReason(u.raw().path("toolRefusal"), text)));
             }
-          } else if (b instanceof TextBlock t && t.text().contains(ToolCalls.INTERRUPTED_TEXT)) {
+          } else if (b instanceof TextBlock t
+              && t.text().stripLeading().startsWith(ToolCalls.INTERRUPTED_TEXT)) {
             out.add(row(s, se, null, ErrorEventRow.Kind.USER_INTERRUPT, null, t.text()));
           }
         }
@@ -108,10 +109,10 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
   /** The kind of a tool result, or null when it is not an error. Rejection wins over error. */
   static ErrorEventRow.Kind toolResultKind(ToolResultBlock r) {
     String text = ToolCallExtractor.payloadText(r.content());
-    if (text.contains(ToolCalls.REJECTED_TEXT)) {
+    if (ToolCalls.isMarked(r, text, ToolCalls.REJECTED_TEXT)) {
       return ErrorEventRow.Kind.TOOL_REJECTED;
     }
-    if (text.contains(ToolCalls.INTERRUPTED_TEXT)) {
+    if (ToolCalls.isMarked(r, text, ToolCalls.INTERRUPTED_TEXT)) {
       return ErrorEventRow.Kind.USER_INTERRUPT;
     }
     return r.isError() ? ErrorEventRow.Kind.TOOL_ERROR : null;

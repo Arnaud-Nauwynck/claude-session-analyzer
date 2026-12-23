@@ -2,9 +2,12 @@ package ccsa.core.session;
 
 import java.time.Instant;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * One assembled session: its entries in conversation (tree) order, the main chain, the subagents
@@ -46,6 +49,40 @@ public record Session(
     entries = List.copyOf(entries);
     mainChain = List.copyOf(mainChain);
     agents = Collections.unmodifiableMap(new LinkedHashMap<>(agents));
+  }
+
+  /**
+   * This session with only the entries {@code keep} accepts, for example without those copied from
+   * the session it was resumed from. Its identity, cwd and resume information stay; the timestamps
+   * are those of the kept entries.
+   */
+  public Session keeping(Predicate<SessionEntry> keep) {
+    List<SessionEntry> kept = entries.stream().filter(keep).toList();
+    Instant first = null;
+    Instant last = null;
+    Set<String> uuids = new HashSet<>();
+    for (SessionEntry se : kept) {
+      uuids.add(se.entry().uuid());
+      Instant t = se.entry().timestamp();
+      if (t != null) {
+        first = first == null || t.isBefore(first) ? t : first;
+        last = last == null || t.isAfter(last) ? t : last;
+      }
+    }
+    return new Session(
+        id,
+        project,
+        cwd,
+        gitBranches,
+        versions,
+        resumed,
+        parentSessionId,
+        continuedInSessionId,
+        first,
+        last,
+        kept,
+        mainChain.stream().filter(uuids::contains).toList(),
+        agents);
   }
 
   /**

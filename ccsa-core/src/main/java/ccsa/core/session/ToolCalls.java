@@ -10,6 +10,7 @@ import ccsa.core.model.UserEntry;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +39,9 @@ public final class ToolCalls {
     // toolUseId -> index in out, for calls interrupted before their result: a result arriving
     // later is attached to its call (keeping the INTERRUPTED status) rather than becoming an orphan
     Map<String, Integer> interrupted = new LinkedHashMap<>();
+    // The cwd a call starts in is that of the last user entry (prompt or result) of its agent: the
+    // tool_use entry itself already carries the directory after a `cd` of its own command.
+    Map<String, String> cwdByAgent = new HashMap<>();
     for (SessionEntry se : session.entries()) {
       Entry e = se.entry();
       if (e instanceof AssistantEntry a) {
@@ -60,10 +64,14 @@ public final class ToolCalls {
                     null,
                     e.pos(),
                     null,
-                    null));
+                    null,
+                    cwdByAgent.getOrDefault(se.agentId(), e.header().cwd())));
           }
         }
       } else if (e instanceof UserEntry u) {
+        if (e.header().cwd() != null) {
+          cwdByAgent.put(se.agentId(), e.header().cwd());
+        }
         boolean markInterrupted = false;
         for (ContentBlock b : u.message().content()) {
           if (b instanceof ToolResultBlock r) {
@@ -77,7 +85,8 @@ public final class ToolCalls {
             } else {
               out.add(orphanResult(r, se, u));
             }
-          } else if (b instanceof TextBlock t && t.text().contains(INTERRUPTED_TEXT)) {
+          } else if (b instanceof TextBlock t
+              && t.text().stripLeading().startsWith(INTERRUPTED_TEXT)) {
             markInterrupted = true;
           }
         }
@@ -109,7 +118,8 @@ public final class ToolCalls {
         u.timestamp(),
         use.usePos(),
         u.pos(),
-        u.toolUseResult());
+        u.toolUseResult(),
+        use.cwd());
   }
 
   private static ToolCall orphanResult(ToolResultBlock r, SessionEntry se, UserEntry u) {
@@ -154,11 +164,19 @@ public final class ToolCalls {
   }
 
   /**
+   * Whether a failed result is a message of Claude Code itself: the text starts with {@code
+   * marker}. Output that merely quotes the text, such as {@code cat} of this file, is not one.
+   */
+  public static boolean isMarked(ToolResultBlock r, String text, String marker) {
+    return r.isError() && text.stripLeading().startsWith(marker);
+  }
+
+  /**
    * The outcome of a call from its result: interruption or rejection first, then {@code is_error}.
    */
   static ToolCall.Status statusOf(ToolResultBlock r) {
     String text = textOf(r.content());
-    if (text.contains(INTERRUPTED_TEXT) || text.contains(REJECTED_TEXT)) {
+    if (isMarked(r, text, INTERRUPTED_TEXT) || isMarked(r, text, REJECTED_TEXT)) {
       return ToolCall.Status.INTERRUPTED;
     }
     return r.isError() ? ToolCall.Status.ERROR : ToolCall.Status.OK;

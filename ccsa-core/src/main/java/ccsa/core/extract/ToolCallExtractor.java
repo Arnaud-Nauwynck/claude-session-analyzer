@@ -158,13 +158,13 @@ public final class ToolCallExtractor implements Extractor<ToolCallRow> {
     if (raw == null || raw.isBlank()) {
       return FilePath.NONE;
     }
-    NormalizedPath np = ctx.normalizePath(raw, s.cwd(), null, s.cwd());
+    NormalizedPath np = ctx.normalizePath(raw, c.cwdOr(s.cwd()), null, s.cwd());
     return new FilePath(np.absolute(), np.repoRelative());
   }
 
   private static boolean isFileTool(String tool) {
     return switch (tool) {
-      case "Read", "Edit", "Write", "NotebookEdit" -> true;
+      case "Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "NotebookRead" -> true;
       default -> false;
     };
   }
@@ -181,7 +181,7 @@ public final class ToolCallExtractor implements Extractor<ToolCallRow> {
     String out =
         switch (tool) {
           case "Bash" -> text(in, "command");
-          case "Read", "Edit", "Write", "NotebookEdit" ->
+          case "Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "NotebookRead" ->
               firstNonNull(text(in, "file_path"), text(in, "notebook_path"));
           case "Grep" -> joined(text(in, "pattern"), text(in, "path"), " in ");
           case "Glob" -> text(in, "pattern");
@@ -199,7 +199,7 @@ public final class ToolCallExtractor implements Extractor<ToolCallRow> {
     return switch (tool) {
       case "Bash" -> "shell";
       case "Grep" -> "grep-prefix";
-      case "Read", "Edit", "Write", "NotebookEdit" ->
+      case "Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "NotebookRead" ->
           languageOf(firstNonNull(text(in, "file_path"), text(in, "notebook_path")));
       default -> "json";
     };

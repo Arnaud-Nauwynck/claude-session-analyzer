@@ -2,11 +2,15 @@ package ccsa.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URI;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -27,6 +31,8 @@ class NonLoopbackTokenTest {
   }
 
   @Autowired TestRestTemplate rest;
+
+  @LocalServerPort int port;
 
   @Test
   void apiWithoutTokenIsUnauthorized() {
@@ -59,6 +65,26 @@ class NonLoopbackTokenTest {
   void healthStaysOpen() {
     assertThat(rest.getForEntity("/actuator/health", String.class).getStatusCode())
         .isEqualTo(HttpStatus.OK);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/%61pi/v1/jobs/1",
+        "/api;x=1/v1/jobs/1",
+        "/api/v1;x=1/jobs/1",
+        "//api/v1/jobs/1",
+        "/x/../api/v1/jobs/1",
+        "/%76%33/api-docs",
+        "/%61ctuator/metrics",
+        "/actuator/health/../metrics"
+      })
+  void disguisedPathsStillRequireTheToken(String path) {
+    // a URI object, so that TestRestTemplate does not encode the path again
+    URI uri = URI.create("http://127.0.0.1:" + port + path);
+    ResponseEntity<String> r = rest.getForEntity(uri, String.class);
+    // Tomcat itself may refuse a path as malformed; what matters is that nothing is answered
+    assertThat(r.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.BAD_REQUEST);
   }
 
   private ResponseEntity<String> exchange(String path, String authorization) {

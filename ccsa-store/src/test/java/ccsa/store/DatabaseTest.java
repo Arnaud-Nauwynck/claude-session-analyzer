@@ -9,6 +9,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.util.TimeZone;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,6 +28,23 @@ class DatabaseTest {
         .endsWith(";CACHE_SIZE=262144");
     assertThat(Database.DEFAULT_CACHE_SIZE_KB).isEqualTo(262_144L);
     assertThat(Database.POOL_SIZE).isEqualTo(10);
+  }
+
+  @Test
+  void daysAreUtcWhateverTheJvmZone() throws Exception {
+    TimeZone zone = TimeZone.getDefault();
+    TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"));
+    try (Database db = Database.open(home);
+        Connection c = db.dataSource().getConnection();
+        Statement s = c.createStatement();
+        ResultSet rs =
+            s.executeQuery(
+                "SELECT CAST(CAST('2026-01-01 23:30:01+00' AS TIMESTAMP WITH TIME ZONE) AS DATE)")) {
+      assertThat(rs.next()).isTrue();
+      assertThat(rs.getString(1)).isEqualTo("2026-01-01");
+    } finally {
+      TimeZone.setDefault(zone);
+    }
   }
 
   @Test

@@ -112,7 +112,11 @@ final class EntryJson {
     }
     ObjectNode o = b.raw().deepCopy();
     switch (b) {
-      case TextBlock t -> str(o, "text", t.text());
+      case TextBlock t -> {
+        if (!o.path("text").isNull()) {
+          str(o, "text", t.text());
+        }
+      }
       case ThinkingBlock t -> str(o, "thinking", t.thinking());
       case ToolUseBlock t -> {
         str(o, "id", t.id());

@@ -52,8 +52,6 @@ public class PromptHistoryController {
     } catch (IOException e) {
       throw new IllegalStateException("cannot read history.jsonl", e);
     }
-    return ResponseEntity.ok()
-        .header(SessionController.REDACTION_HEADER, redaction.enabled() ? "enabled" : "disabled")
-        .body(prompts);
+    return redaction.mark(ResponseEntity.ok()).body(prompts);
   }
 }

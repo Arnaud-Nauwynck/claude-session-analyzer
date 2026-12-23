@@ -143,7 +143,8 @@ public final class FileRuleRematch {
     try (PreparedStatement ps =
         c.prepareStatement(
             "SELECT tool_use_id, tool, input, status, agent_id, entry_uuid, ts, result_file,"
-                + " result_byte_offset, result_byte_length FROM tool_call WHERE session_id = ?"
+                + " result_byte_offset, result_byte_length, cwd FROM tool_call"
+                + " WHERE session_id = ?"
                 + " ORDER BY id")) {
       ps.setString(1, sessionId);
       try (ResultSet rs = ps.executeQuery()) {
@@ -160,7 +161,8 @@ public final class FileRuleRematch {
                   null,
                   rs.getString(5),
                   rs.getString(6),
-                  instant(rs.getObject(7, OffsetDateTime.class)));
+                  instant(rs.getObject(7, OffsetDateTime.class)),
+                  rs.getString(11));
           if (changed.stream().anyMatch(r -> r.matches(call))) {
             affected.add(new Affected(call, rs.getString(8), rs.getLong(9), rs.getInt(10)));
           }
@@ -200,7 +202,8 @@ public final class FileRuleRematch {
                 result,
                 old.agentId(),
                 old.entryUuid(),
-                old.timestamp());
+                old.timestamp(),
+                old.cwd());
         redetected++;
         del.setString(1, sessionId);
         del.setString(2, call.toolUseId());
@@ -244,7 +247,9 @@ public final class FileRuleRematch {
     return out;
   }
 
-  /** A successful call, with what file detection reads of it. */
+  /**
+   * As {@link #call(String, String, JsonNode, ToolResultBlock, String, String, Instant, String)}.
+   */
   static ToolCall call(
       String toolUseId,
       String tool,
@@ -253,6 +258,19 @@ public final class FileRuleRematch {
       String agentId,
       String entryUuid,
       Instant ts) {
+    return call(toolUseId, tool, input, result, agentId, entryUuid, ts, null);
+  }
+
+  /** A successful call, with what file detection reads of it. */
+  static ToolCall call(
+      String toolUseId,
+      String tool,
+      JsonNode input,
+      ToolResultBlock result,
+      String agentId,
+      String entryUuid,
+      Instant ts,
+      String cwd) {
     return new ToolCall(
         toolUseId,
         tool,
@@ -268,7 +286,8 @@ public final class FileRuleRematch {
         null,
         null,
         null,
-        null);
+        null,
+        cwd);
   }
 
   /** The source files of a session by file name, as {@code tool_call.result_file} records them. */

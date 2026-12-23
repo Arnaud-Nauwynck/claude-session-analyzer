@@ -214,7 +214,7 @@ public final class FileRuleStore {
             c.prepareStatement(
                 "SELECT t.tool_use_id, t.tool, t.input, t.status, t.agent_id, t.entry_uuid, t.ts,"
                     + " t.result_file, t.result_byte_offset, t.result_byte_length, t.session_id,"
-                    + " s.cwd FROM tool_call t JOIN session s ON s.session_id = t.session_id"
+                    + " s.cwd, t.cwd FROM tool_call t JOIN session s ON s.session_id = t.session_id"
                     + " ORDER BY t.ts DESC NULLS LAST, t.id DESC LIMIT ?")) {
       ps.setInt(1, PREVIEW_WINDOW);
       try (ResultSet rs = ps.executeQuery()) {
@@ -259,7 +259,8 @@ public final class FileRuleStore {
                   result,
                   call.agentId(),
                   call.entryUuid(),
-                  call.timestamp());
+                  call.timestamp(),
+                  rs.getString(13));
           samples.add(
               new Sample(
                   sessionId,

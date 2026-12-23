@@ -87,9 +87,7 @@ public class ProjectController {
         files.stream()
             .map(f -> new MemoryFile(redaction.apply(f.name()), redaction.apply(f.content())))
             .toList();
-    return ResponseEntity.ok()
-        .header(SessionController.REDACTION_HEADER, redaction.enabled() ? "enabled" : "disabled")
-        .body(new ProjectMemory(encodedDir, masked));
+    return redaction.mark(ResponseEntity.ok()).body(new ProjectMemory(encodedDir, masked));
   }
 
   @GetMapping
@@ -133,9 +131,7 @@ public class ProjectController {
     } catch (SQLException e) {
       throw new IllegalStateException("cannot list projects", e);
     }
-    return ResponseEntity.ok()
-        .header(SessionController.REDACTION_HEADER, redaction.enabled() ? "enabled" : "disabled")
-        .body(out);
+    return redaction.mark(ResponseEntity.ok()).body(out);
   }
 
   private static Instant instant(OffsetDateTime t) {

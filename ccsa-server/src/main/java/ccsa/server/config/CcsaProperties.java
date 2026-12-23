@@ -2,6 +2,7 @@ package ccsa.server.config;
 
 import ccsa.store.Database;
 import java.nio.file.Path;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -16,6 +17,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param showThinking whether thinking block text may be shown; off by default (opt-in)
  * @param configDir the Claude config directory that "Re-index now" reads; null means {@code
  *     CLAUDE_CONFIG_DIR}, else {@code ~/.claude}
+ * @param allowedHosts {@code Host} names accepted besides the loopback ones when the server is
+ *     bound to loopback, for example behind a local reverse proxy
  */
 @ConfigurationProperties(prefix = "ccsa")
 public record CcsaProperties(
@@ -23,7 +26,8 @@ public record CcsaProperties(
     String token,
     @DefaultValue("http://localhost:4200") String corsOrigin,
     @DefaultValue("false") boolean showThinking,
-    String configDir) {
+    String configDir,
+    @DefaultValue List<String> allowedHosts) {
 
   /** The ccsa home in effect. */
   public Path homeDir() {

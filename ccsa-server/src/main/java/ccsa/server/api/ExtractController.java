@@ -157,16 +157,24 @@ public class ExtractController {
     StreamingResponseBody body =
         out -> {
           RowWriter writer = f.open(out, e, columns, mapper);
-          rows.forEachRow(
-              row -> {
-                try {
-                  writer.write(row);
-                } catch (IOException ex) {
-                  throw new UncheckedIOException(ex);
-                }
-              });
-          // Only a complete export is finished; a failed one ends without its closing bytes.
-          writer.close();
+          boolean complete = false;
+          try {
+            rows.forEachRow(
+                row -> {
+                  try {
+                    writer.write(row);
+                  } catch (IOException ex) {
+                    throw new UncheckedIOException(ex);
+                  }
+                });
+            // Only a complete export is finished; a failed one ends without its closing bytes.
+            writer.close();
+            complete = true;
+          } finally {
+            if (!complete) {
+              writer.abort();
+            }
+          }
         };
     return redactionHeader()
         .contentType(f.mediaType)
@@ -224,7 +232,6 @@ public class ExtractController {
   }
 
   private ResponseEntity.BodyBuilder redactionHeader() {
-    return ResponseEntity.ok()
-        .header(SessionController.REDACTION_HEADER, redaction.enabled() ? "enabled" : "disabled");
+    return redaction.mark(ResponseEntity.ok());
   }
 }

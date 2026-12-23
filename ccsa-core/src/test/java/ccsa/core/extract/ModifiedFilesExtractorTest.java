@@ -107,6 +107,22 @@ class ModifiedFilesExtractorTest {
   }
 
   @Test
+  void failedFirstWriteDoesNotMeanTheFileIsNew() throws IOException {
+    ModifiedFileRow r =
+        find(
+            rows(
+                use("w1", "Write", WRITE_NEW),
+                result("w1", "File has not been read yet", true),
+                use(
+                    "e1",
+                    "Edit",
+                    "{\"file_path\":\"src/New.java\",\"old_string\":\"a\",\"new_string\":\"b\"}"),
+                result("e1", "ok", false)),
+            "src/New.java");
+    assertThat(r.op()).isEqualTo(Op.UPDATE);
+  }
+
+  @Test
   void writeResultSaysUpdateWins() throws IOException {
     ModifiedFileRow r =
         find(

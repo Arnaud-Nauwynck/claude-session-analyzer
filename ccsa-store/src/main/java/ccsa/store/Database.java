@@ -136,6 +136,9 @@ public final class Database implements AutoCloseable {
     config.setUsername(USER);
     config.setPassword(PASSWORD);
     config.setMaximumPoolSize(POOL_SIZE);
+    // Days, months and date filters are UTC days whatever the zone of the JVM, so the CLI, the
+    // server and a container write and read the same statistics.
+    config.setConnectionInitSql("SET TIME ZONE 'UTC'");
     HikariDataSource ds = new HikariDataSource(config);
     try {
       // The scripts are re-runnable, so a process killed mid-migration can migrate again.
@@ -174,6 +177,41 @@ public final class Database implements AutoCloseable {
         throw re;
       }
       throw new IllegalStateException("database write failed", cause);
+    }
+  }
+
+  /** Work done on one connection inside a transaction. */
+  @FunctionalInterface
+  public interface SqlWork<T> {
+    T apply(Connection c) throws SQLException;
+  }
+
+  /**
+   * Runs {@code work} on the writer thread in one transaction: committed when it returns, rolled
+   * back when it throws.
+   */
+  public <T> T inTransaction(SqlWork<T> work) {
+    return write(
+        () -> {
+          try (Connection c = dataSource.getConnection()) {
+            return transaction(c, work);
+          }
+        });
+  }
+
+  /** Runs {@code work} in one transaction of {@code c}, restoring its auto-commit mode after. */
+  public static <T> T transaction(Connection c, SqlWork<T> work) throws SQLException {
+    boolean autoCommit = c.getAutoCommit();
+    c.setAutoCommit(false);
+    try {
+      T result = work.apply(c);
+      c.commit();
+      return result;
+    } catch (Throwable e) {
+      c.rollback();
+      throw e;
+    } finally {
+      c.setAutoCommit(autoCommit);
     }
   }
 

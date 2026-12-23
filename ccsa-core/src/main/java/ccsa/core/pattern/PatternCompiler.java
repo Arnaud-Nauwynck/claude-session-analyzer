@@ -271,7 +271,8 @@ public final class PatternCompiler {
     }
     return switch (tool) {
       case "Bash" -> "command";
-      case "Edit", "Write", "Read", "NotebookEdit" -> "file_path";
+      case "Edit", "MultiEdit", "Write", "Read" -> "file_path";
+      case "NotebookEdit", "NotebookRead" -> "notebook_path";
       case "Grep", "Glob" -> "pattern";
       case "WebFetch" -> URL_FIELD;
       case "Agent", "Task" -> "subagent_type";

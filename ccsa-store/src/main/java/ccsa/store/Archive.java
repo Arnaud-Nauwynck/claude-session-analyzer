@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Compressed copies of the indexed JSONL files, kept after Claude Code deletes its transcripts.
@@ -28,6 +29,13 @@ public final class Archive {
 
   private static final String SUFFIX = ".jsonl.zst";
   private static final String SUBAGENTS = "subagents";
+  private static final String PROJECT_FILE = "project";
+
+  /** Directory of the copies of a session's files from further project directories. */
+  static final String COPIES = "copies";
+
+  /** File name, without suffix, of a further main file. */
+  static final String COPY_MAIN = "main";
 
   private final Path root;
 
@@ -62,7 +70,42 @@ public final class Archive {
    * @return the archive path
    */
   public Path store(Path source, String sessionId, String agentId) throws IOException {
-    Path target = pathFor(sessionId, agentId);
+    return copy(source, pathFor(sessionId, agentId));
+  }
+
+  /**
+   * As {@link #store}, for a file of a session that is also in another project directory: {@code
+   * <root>/S/copies/<project>/main.jsonl.zst} or {@code .../subagents/A.jsonl.zst}.
+   */
+  public Path storeCopy(Path source, String sessionId, String agentId, String project)
+      throws IOException {
+    Path dir = root.resolve(sessionId).resolve(COPIES).resolve(project);
+    return copy(
+        source,
+        agentId == null
+            ? dir.resolve(COPY_MAIN + SUFFIX)
+            : dir.resolve(SUBAGENTS).resolve(agentId + SUFFIX));
+  }
+
+  /** Records the project directory of a session, which the archive file names do not tell. */
+  public void recordProject(String sessionId, String project) throws IOException {
+    Path file = root.resolve(sessionId).resolve(PROJECT_FILE);
+    if (projectOf(sessionId).filter(project::equals).isPresent()) {
+      return;
+    }
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, project);
+  }
+
+  /** The recorded project directory of an archived session. */
+  public Optional<String> projectOf(String sessionId) throws IOException {
+    Path file = root.resolve(sessionId).resolve(PROJECT_FILE);
+    return Files.isRegularFile(file)
+        ? Optional.of(Files.readString(file).strip()).filter(p -> !p.isEmpty())
+        : Optional.empty();
+  }
+
+  private static Path copy(Path source, Path target) throws IOException {
     Files.createDirectories(target.getParent());
     Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
     try (InputStream in = Files.newInputStream(source);

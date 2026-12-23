@@ -172,7 +172,7 @@ public final class ModifiedFilesExtractor implements Extractor<ModifiedFileRow> 
     if (raw == null || raw.isBlank()) {
       return null;
     }
-    return ctx.normalizePath(raw, s.cwd(), null, s.cwd());
+    return ctx.normalizePath(raw, c.cwdOr(s.cwd()), null, s.cwd());
   }
 
   /** The per-path state while folding the events of a session. */
@@ -234,7 +234,8 @@ public final class ModifiedFilesExtractor implements Extractor<ModifiedFileRow> 
         a.heuristicEvents++;
       }
       boolean writeLike = it.kind() == Kind.WRITTEN;
-      if (writeLike && !a.createdDecided) {
+      // A failed write changed nothing, so it says nothing about whether the file existed.
+      if (writeLike && !it.failed() && !a.createdDecided) {
         a.created = wouldCreate(it, touched);
         a.createdDecided = true;
       }

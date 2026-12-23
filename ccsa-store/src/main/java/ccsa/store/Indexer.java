@@ -45,8 +45,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
-import java.util.stream.Stream;
 
 /**
  * Incremental indexing of the local Claude Code sessions into the database.
@@ -81,12 +79,6 @@ public final class Indexer {
 
   /** Prefix of subagent file names, stripped to get the agent id. */
   static final String AGENT_PREFIX = "agent-";
-
-  /** Suffix of the archive copies (see {@link Archive}). */
-  private static final String ARCHIVE_SUFFIX = ".jsonl.zst";
-
-  /** Name of the subagent directory under a session directory. */
-  private static final String SUBAGENTS = "subagents";
 
   /** Project directory used for an archived session that no indexed row names. */
   static final String ARCHIVED_PROJECT = "archived";
@@ -243,7 +235,8 @@ public final class Indexer {
 
   /**
    * A session parsed and extracted, waiting for its chunk to be written. {@code write} is null when
-   * parsing failed, and then {@code error} says why.
+   * parsing failed, and then {@code error} says why. {@code dangling} are the parent uuids outside
+   * the session of one for which no parent was found yet.
    */
   private record Prepared(
       String sessionId,
@@ -252,7 +245,8 @@ public final class Indexer {
       long skippedLines,
       DriftReport drift,
       IngestWriter.PreparedSession write,
-      String error) {
+      String error,
+      List<String> dangling) {
 
     SessionOutcome outcome() {
       return new SessionOutcome(sessionId, files, entries, skippedLines, drift, error);
@@ -314,23 +308,35 @@ public final class Indexer {
       throws IOException {
     long started = System.nanoTime();
     Instant startedAt = Instant.now();
-    // Archived sessions can only be found on a rebuild: the rows that name their project are
-    // cleared with the other data, so they are read first.
-    boolean useArchive = rebuild && archive != null;
-    Map<String, String> projectOf = useArchive ? indexedProjects() : Map.of();
+    // A rebuild that did not finish left sessions out, some possibly only in the archive: this run
+    // completes it.
+    boolean pending = rebuildPending();
+    boolean allArchived = archive != null && (rebuild || pending);
+    Map<String, String> projectOf = indexedProjects();
     if (rebuild) {
+      setRebuildPending(true);
       clearData();
       progress.accept("rebuild: cleared the indexed data");
+    } else if (pending) {
+      progress.accept("completing an interrupted rebuild");
     }
     // Built-in patterns are idempotent to seed; ingest classifies against the stored patterns.
     PatternStore.seedBuiltins(db);
     // The stored file rules apply to every session, as after a re-match of each of them.
     ExtractContext runCtx = FileRuleStore.withStoredRules(db, ctx);
+    Set<String> outdated = outdatedSessions();
     List<SessionFiles> sessions = discover(configDir);
-    if (useArchive) {
-      sessions = withArchived(configDir, sessions, projectOf);
+    if (archive != null) {
+      // Archived subagents of the sessions on disk are always used; whole sessions only when they
+      // must be read again.
+      sessions =
+          SessionDiscovery.withArchived(
+              configDir, archive, sessions, projectOf, id -> allArchived || outdated.contains(id));
     }
     Map<String, StoredFile> stored = storedFiles();
+    Set<String> known = new HashSet<>();
+    sessions.forEach(s -> known.add(s.sessionId()));
+    stored.values().forEach(f -> known.add(f.sessionId()));
     Map<String, StoredFile> storedCaptures = storedCaptures();
     Map<String, FileState> captures = new HashMap<>();
 
@@ -344,7 +350,8 @@ public final class Indexer {
       FileState capture = null;
       try {
         for (Path p : s.allFiles()) {
-          states.add(stat(p, s.sessionId(), agentIdOf(p), s.archives().get(p)));
+          states.add(
+              stat(p, s.sessionId(), agentIdOf(p), s.archives().get(p), stored.get(p.toString())));
         }
         Path log = captureDir().resolve(CaptureReader.fileName(s.sessionId()));
         if (Files.isRegularFile(log)) {
@@ -359,6 +366,7 @@ public final class Indexer {
       }
       files += states.size();
       if (isDirty(s, states, stored)
+          || outdated.contains(s.sessionId())
           || captureChanged(capture, storedCaptures.get(s.sessionId()))) {
         dirty.add(s);
         statesOfDirty.put(s.sessionId(), states);
@@ -372,6 +380,8 @@ public final class Indexer {
 
     count.update(0, dirty.size());
     List<SessionOutcome> outcomes = new ArrayList<>();
+    // Sessions without a parent yet that point at entries they do not hold.
+    Map<String, List<String>> orphans = new LinkedHashMap<>();
     IngestWriter writer = new IngestWriter(db);
     Semaphore permits = new Semaphore(parallelism);
     // Chunks are written one at a time on this thread, while the next chunk is being parsed. The
@@ -388,7 +398,7 @@ public final class Indexer {
                   () -> {
                     permits.acquire();
                     try {
-                      return prepareSession(s, states, captures.get(s.sessionId()), runCtx);
+                      return prepareSession(s, states, captures.get(s.sessionId()), runCtx, known);
                     } finally {
                       permits.release();
                     }
@@ -396,7 +406,11 @@ public final class Indexer {
         }
         List<Prepared> prepared = new ArrayList<>(chunk.size());
         for (Future<Prepared> f : parsing) {
-          prepared.add(await(f));
+          Prepared p = await(f);
+          prepared.add(p);
+          if (!p.dangling().isEmpty()) {
+            orphans.put(p.sessionId(), p.dangling());
+          }
         }
         if (pendingWrite != null) {
           outcomes.addAll(await(pendingWrite));
@@ -410,8 +424,11 @@ public final class Indexer {
       }
     }
 
+    // A predecessor written after its successor was prepared is only known now.
+    resolveParents(orphans);
     // Once for the whole run; also repairs what a killed run left stale.
     writer.refreshDirtyDirStats();
+    setRebuildPending(false);
     // Here, not only on close, so that the duration of the run includes it.
     fullText.close();
 
@@ -529,7 +546,11 @@ public final class Indexer {
 
   /** Parses, assembles and extracts one session, without writing it. Failures are returned. */
   private Prepared prepareSession(
-      SessionFiles s, List<FileState> states, FileState capture, ExtractContext runCtx) {
+      SessionFiles s,
+      List<FileState> states,
+      FileState capture,
+      ExtractContext runCtx,
+      Set<String> known) {
     try {
       DriftReport drift = new DriftReport();
       List<SourceFile> sources = new ArrayList<>();
@@ -564,7 +585,11 @@ public final class Indexer {
           archived.put(st.path().toString(), st.archive().toString());
         } else if (archive != null) {
           // Before the ingest: a failed ingest then still leaves a copy, and the file is retried.
-          Path copy = archive.store(st.path(), st.sessionId(), st.agentId());
+          String project = SessionDiscovery.projectOfFile(st.path());
+          Path copy =
+              s.project().equals(project)
+                  ? archive.store(st.path(), st.sessionId(), st.agentId())
+                  : archive.storeCopy(st.path(), st.sessionId(), st.agentId(), project);
           archived.put(st.path().toString(), copy.toString());
         }
         entries += result.entries();
@@ -586,13 +611,125 @@ public final class Indexer {
                 read.completeOffset(),
                 capture.headHash());
       }
+      if (archive != null) {
+        archive.recordProject(s.sessionId(), s.project());
+      }
       IngestWriter.PreparedSession write =
           new IngestWriter(db)
-              .prepareStored(session, registry, sessionCtx, rows, archived, captureRow);
-      return new Prepared(s.sessionId(), states.size(), entries, skipped, drift, write, null);
-    } catch (IOException | RuntimeException e) {
-      return new Prepared(s.sessionId(), states.size(), 0, 0, new DriftReport(), null, describe(e));
+              .prepareStored(
+                  session,
+                  withoutCopies(session, known),
+                  registry,
+                  sessionCtx,
+                  rows,
+                  archived,
+                  captureRow);
+      return new Prepared(
+          s.sessionId(), states.size(), entries, skipped, drift, write, null, dangling(session));
+    } catch (IOException | RuntimeException | Error e) {
+      // An Error such as StackOverflowError on one deeply nested session must not end the run.
+      return new Prepared(
+          s.sessionId(), states.size(), 0, 0, new DriftReport(), null, describe(e), List.of());
     }
+  }
+
+  /**
+   * The session without the entries a resumed session copied from another known one, so that calls
+   * and tokens are counted once, for the session that first wrote them.
+   */
+  private static Session withoutCopies(Session session, Set<String> known) {
+    return session.keeping(
+        se -> {
+          String owner = se.entry().sessionId();
+          return owner == null || owner.equals(session.id()) || !known.contains(owner);
+        });
+  }
+
+  /** The parent uuids that lead out of a session whose parent is not known. */
+  private static List<String> dangling(Session session) {
+    if (session.parentSessionId() != null) {
+      return List.of();
+    }
+    Set<String> present = new HashSet<>();
+    session.entries().forEach(se -> present.add(se.entry().uuid()));
+    return session.entries().stream()
+        .map(se -> se.entry().parentUuid())
+        .filter(p -> p != null && !present.contains(p))
+        .toList();
+  }
+
+  private void resolveParents(Map<String, List<String>> orphans) {
+    orphans.forEach(
+        (sessionId, parents) -> {
+          PredecessorResolver resolver = dbResolver(sessionId);
+          String owner =
+              parents.stream()
+                  .map(resolver::sessionIdOf)
+                  .filter(Objects::nonNull)
+                  .findFirst()
+                  .orElse(null);
+          if (owner == null) {
+            return;
+          }
+          db.inTransaction(
+              c -> {
+                try (PreparedStatement ps =
+                    c.prepareStatement(
+                        "UPDATE session SET is_resumed = TRUE, parent_session_id = ?"
+                            + " WHERE session_id = ?")) {
+                  ps.setString(1, owner);
+                  ps.setString(2, sessionId);
+                  return ps.executeUpdate();
+                }
+              });
+        });
+  }
+
+  /** The sessions written by older extractors. */
+  private Set<String> outdatedSessions() {
+    Set<String> out = new HashSet<>();
+    try (Connection c = db.dataSource().getConnection();
+        PreparedStatement ps =
+            c.prepareStatement("SELECT session_id FROM session WHERE extractor_version < ?")) {
+      ps.setInt(1, IngestWriter.EXTRACTOR_VERSION);
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          out.add(rs.getString(1));
+        }
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException("cannot read session versions", e);
+    }
+    return out;
+  }
+
+  /** The {@code app_setting} that marks a rebuild in progress. */
+  private static final String REBUILD_PENDING = "rebuild_pending";
+
+  private boolean rebuildPending() {
+    try (Connection c = db.dataSource().getConnection();
+        PreparedStatement ps = c.prepareStatement("SELECT 1 FROM app_setting WHERE name = ?")) {
+      ps.setString(1, REBUILD_PENDING);
+      try (ResultSet rs = ps.executeQuery()) {
+        return rs.next();
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException("cannot read app_setting", e);
+    }
+  }
+
+  private void setRebuildPending(boolean pending) {
+    db.inTransaction(
+        c -> {
+          String sql =
+              pending
+                  ? "MERGE INTO app_setting (name, setting) KEY (name) VALUES (?, 'true')"
+                  : "DELETE FROM app_setting WHERE name = ?";
+          try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, REBUILD_PENDING);
+            return ps.executeUpdate();
+          }
+        });
   }
 
   /** The exception and its causes: the outer message alone often does not say what went wrong. */
@@ -683,94 +820,21 @@ public final class Indexer {
     return a.truncatedTo(ChronoUnit.MILLIS).equals(b.truncatedTo(ChronoUnit.MILLIS));
   }
 
-  /** Lists the main files and their subagent files under {@code configDir/projects}. */
+  /** See {@link SessionDiscovery#discover}. */
   static List<SessionFiles> discover(Path configDir) throws IOException {
-    Path projects = configDir.resolve("projects");
-    if (!Files.isDirectory(projects)) {
-      return List.of();
-    }
-    List<SessionFiles> out = new ArrayList<>();
-    for (Path projectDir : listSorted(projects, Files::isDirectory)) {
-      String project = projectDir.getFileName().toString();
-      for (Path main : listSorted(projectDir, Indexer::isJsonlFile)) {
-        String sessionId = stripJsonl(main.getFileName().toString());
-        Path subDir = projectDir.resolve(sessionId).resolve("subagents");
-        List<Path> subs =
-            Files.isDirectory(subDir) ? listSorted(subDir, Indexer::isJsonlFile) : List.of();
-        out.add(new SessionFiles(sessionId, project, main, subs, Map.of()));
-      }
-    }
-    return out;
+    return SessionDiscovery.discover(configDir);
   }
 
-  /**
-   * Adds the archived sessions that are missing from {@code live}: a main file or subagent file
-   * found only under {@code archive.root()} is read from its archive copy. A session on disk keeps
-   * its live files, and only the archived files it lacks are added. A session is archived-only when
-   * its main archive exists and it is not on disk; subagent archives without a main are ignored.
-   *
-   * @param projectOf the project directory name of each indexed session id, from before the rebuild
-   */
-  List<SessionFiles> withArchived(
-      Path configDir, List<SessionFiles> live, Map<String, String> projectOf) throws IOException {
-    Map<String, SessionFiles> bySession = new LinkedHashMap<>();
-    for (SessionFiles s : live) {
-      bySession.put(s.sessionId(), s);
-    }
-    Path root = archive.root();
-    if (Files.isDirectory(root)) {
-      for (Path archivedMain : listSorted(root, Indexer::isArchiveFile)) {
-        String sessionId = stripSuffix(archivedMain.getFileName().toString(), ARCHIVE_SUFFIX);
-        SessionFiles known = bySession.get(sessionId);
-        String project =
-            known != null ? known.project() : projectOf.getOrDefault(sessionId, ARCHIVED_PROJECT);
-        Path projectDir = configDir.resolve("projects").resolve(project);
-        Path liveMain = projectDir.resolve(sessionId + ".jsonl");
-        Path main = known != null ? known.main() : liveMain;
-        List<Path> subs = known != null ? new ArrayList<>(known.subagents()) : new ArrayList<>();
-        Map<Path, Path> archives =
-            known != null ? new HashMap<>(known.archives()) : new HashMap<>();
-        if (known == null) {
-          archives.put(liveMain, archivedMain);
-        }
-        Path archivedSubDir = root.resolve(sessionId).resolve(SUBAGENTS);
-        if (Files.isDirectory(archivedSubDir)) {
-          for (Path archivedSub : listSorted(archivedSubDir, Indexer::isArchiveFile)) {
-            String agentId = stripSuffix(archivedSub.getFileName().toString(), ARCHIVE_SUFFIX);
-            Path liveSub =
-                projectDir
-                    .resolve(sessionId)
-                    .resolve("subagents")
-                    .resolve(AGENT_PREFIX + agentId + ".jsonl");
-            if (!subs.contains(liveSub)) {
-              subs.add(liveSub);
-              archives.put(liveSub, archivedSub);
-            }
-          }
-        }
-        subs.sort(null);
-        bySession.put(
-            sessionId, new SessionFiles(sessionId, project, main, List.copyOf(subs), archives));
-      }
-    }
-    return new ArrayList<>(bySession.values());
-  }
-
-  /** The project directory name of each session id in {@code session_file} (first row wins). */
+  /** The project directory name of each session id in {@code session_file} (first path wins). */
   Map<String, String> indexedProjects() {
     Map<String, String> m = new HashMap<>();
     try (Connection c = db.dataSource().getConnection();
         Statement st = c.createStatement();
-        ResultSet rs = st.executeQuery("SELECT path, session_id FROM session_file")) {
+        ResultSet rs = st.executeQuery("SELECT path, session_id FROM session_file ORDER BY path")) {
       while (rs.next()) {
-        // Main file: projects/<project>/<sessionId>.jsonl; subagent file:
-        // projects/<project>/<sessionId>/subagents/<file>.
-        Path dir = Path.of(rs.getString(1)).getParent();
-        if (dir != null && SUBAGENTS.equals(String.valueOf(dir.getFileName()))) {
-          dir = dir.getParent() == null ? null : dir.getParent().getParent();
-        }
-        if (dir != null && dir.getFileName() != null) {
-          m.putIfAbsent(rs.getString(2), dir.getFileName().toString());
+        String project = SessionDiscovery.projectOfFile(Path.of(rs.getString(1)));
+        if (project != null) {
+          m.putIfAbsent(rs.getString(2), project);
         }
       }
     } catch (SQLException e) {
@@ -779,31 +843,10 @@ public final class Indexer {
     return m;
   }
 
-  private static boolean isArchiveFile(Path p) {
-    return Files.isRegularFile(p) && p.getFileName().toString().endsWith(ARCHIVE_SUFFIX);
-  }
-
-  private static String stripSuffix(String name, String suffix) {
-    return name.substring(0, name.length() - suffix.length());
-  }
-
-  private static List<Path> listSorted(Path dir, Predicate<Path> keep) throws IOException {
-    try (Stream<Path> s = Files.list(dir)) {
-      return s.filter(keep).sorted().toList();
-    }
-  }
-
-  private static boolean isJsonlFile(Path p) {
-    return Files.isRegularFile(p) && p.getFileName().toString().endsWith(".jsonl");
-  }
-
-  private static String stripJsonl(String name) {
-    return name.substring(0, name.length() - ".jsonl".length());
-  }
-
   /** The agent id of a subagent file ({@code agent-<id>.jsonl}); null for a main file. */
   static String agentIdOf(Path file) {
-    String name = stripJsonl(file.getFileName().toString());
+    String fileName = file.getFileName().toString();
+    String name = fileName.substring(0, fileName.length() - ".jsonl".length());
     String parent = file.getParent() == null ? "" : file.getParent().getFileName().toString();
     if (!parent.equals("subagents")) {
       return null;
@@ -818,7 +861,18 @@ public final class Indexer {
    */
   static FileState stat(Path file, String sessionId, String agentId, Path archive)
       throws IOException {
+    return stat(file, sessionId, agentId, archive, null);
+  }
+
+  /** As {@link #stat}; an archive unchanged since its row was written is not decompressed. */
+  private static FileState stat(
+      Path file, String sessionId, String agentId, Path archive, StoredFile row)
+      throws IOException {
     if (archive != null && !Files.isRegularFile(file)) {
+      if (row != null && sameMillis(row.mtime(), Files.getLastModifiedTime(archive).toInstant())) {
+        return new FileState(
+            file, sessionId, agentId, row.size(), row.mtime(), row.headHash(), archive);
+      }
       long size;
       try (InputStream in = Archive.open(archive)) {
         size = in.transferTo(OutputStream.nullOutputStream());
@@ -891,21 +945,11 @@ public final class Indexer {
 
   /** Deletes the indexed data (not the ingest_run history) in one transaction on the writer. */
   private void clearData() {
-    db.write(
-        () -> {
-          try (Connection c = db.dataSource().getConnection()) {
-            boolean auto = c.getAutoCommit();
-            c.setAutoCommit(false);
-            try (Statement st = c.createStatement()) {
-              for (String table : REBUILD_DELETE_ORDER) {
-                st.executeUpdate("DELETE FROM " + table);
-              }
-              c.commit();
-            } catch (SQLException | RuntimeException e) {
-              c.rollback();
-              throw e;
-            } finally {
-              c.setAutoCommit(auto);
+    db.inTransaction(
+        c -> {
+          try (Statement st = c.createStatement()) {
+            for (String table : REBUILD_DELETE_ORDER) {
+              st.executeUpdate("DELETE FROM " + table);
             }
           }
           return null;

@@ -51,7 +51,8 @@ public final class BashExtractor implements Extractor<BashCallRow> {
     ToolResultBlock r = c.result();
     String resultText = r == null ? "" : ToolCallExtractor.payloadText(r.content());
 
-    ParsedCommand parsed = command == null ? null : ShellCommandParser.parse(command, s.cwd());
+    String cwd = c.cwdOr(s.cwd());
+    ParsedCommand parsed = command == null ? null : ShellCommandParser.parse(command, cwd);
     List<WriteTarget> targets = parsed == null ? List.of() : writeTargets(parsed);
 
     Set<String> absolute = new LinkedHashSet<>();
@@ -60,7 +61,7 @@ public final class BashExtractor implements Extractor<BashCallRow> {
       if (s.cwd() == null) {
         continue;
       }
-      NormalizedPath np = ctx.normalizePath(t.raw(), s.cwd(), t.cdBase(), s.cwd());
+      NormalizedPath np = ctx.normalizePath(t.raw(), cwd, t.cdBase(), s.cwd());
       absolute.add(np.absolute());
       if (np.repoRelative() != null) {
         repoRelative.add(np.repoRelative());

@@ -30,6 +30,7 @@ import java.time.Instant;
  * @param usePos the source position of the {@code tool_use} entry, or null
  * @param resultPos the source position of the result entry, or null
  * @param toolUseResult the top-level {@code toolUseResult} of the result entry, or null
+ * @param cwd the working directory the call started in, or null
  */
 public record ToolCall(
     String toolUseId,
@@ -46,7 +47,49 @@ public record ToolCall(
     Instant resultTimestamp,
     SourcePos usePos,
     SourcePos resultPos,
-    JsonNode toolUseResult) {
+    JsonNode toolUseResult,
+    String cwd) {
+
+  /** A call whose own working directory is not known. */
+  public ToolCall(
+      String toolUseId,
+      String name,
+      JsonNode input,
+      ToolResultBlock result,
+      Status status,
+      Duration latency,
+      String agentId,
+      String entryUuid,
+      String resultEntryUuid,
+      String assistantMessageId,
+      Instant timestamp,
+      Instant resultTimestamp,
+      SourcePos usePos,
+      SourcePos resultPos,
+      JsonNode toolUseResult) {
+    this(
+        toolUseId,
+        name,
+        input,
+        result,
+        status,
+        latency,
+        agentId,
+        entryUuid,
+        resultEntryUuid,
+        assistantMessageId,
+        timestamp,
+        resultTimestamp,
+        usePos,
+        resultPos,
+        toolUseResult,
+        null);
+  }
+
+  /** The directory the relative paths of this call start from: its own, else {@code fallback}. */
+  public String cwdOr(String fallback) {
+    return cwd == null || cwd.isBlank() ? fallback : cwd;
+  }
 
   /** The outcome of a tool call. */
   public enum Status {
@@ -77,6 +120,7 @@ public record ToolCall(
         resultTimestamp,
         usePos,
         resultPos,
-        toolUseResult);
+        toolUseResult,
+        cwd);
   }
 }

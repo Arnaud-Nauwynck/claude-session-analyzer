@@ -187,10 +187,7 @@ public final class SessionSummaryExtractor implements Extractor<SessionSummaryRo
 
   /** At most {@value #TITLE_MAX} code points of {@code text}. */
   static String truncate(String text) {
-    if (text.codePointCount(0, text.length()) <= TITLE_MAX) {
-      return text;
-    }
-    return text.substring(0, text.offsetByCodePoints(0, TITLE_MAX));
+    return ccsa.core.text.Texts.head(text, TITLE_MAX);
   }
 
   private static TokenUsage sum(Iterable<TokenUsage> usages) {

@@ -61,6 +61,16 @@ final class IndexCommand implements Callable<Integer> {
   Path home;
 
   @Option(
+      names = "--patterns",
+      paramLabel = "FILE",
+      description =
+          "Pattern file whose patterns, match mode and file rules are applied to the indexed calls"
+              + " (default: the nearest .ccsa/patterns.yaml above the current directory, as the"
+              + " server does). Unchanged sessions keep their matches: add --rebuild after changing"
+              + " the file.")
+  Path patternsFile;
+
+  @Option(
       names = "--rebuild",
       description = "Clear the indexed data first and read every session from its JSONL file")
   boolean rebuild;
@@ -94,6 +104,11 @@ final class IndexCommand implements Callable<Integer> {
     }
     Path cfg = (configDir != null ? configDir : DriftCommand.defaultConfigDir()).toAbsolutePath();
     Path dir = home != null ? home : Database.defaultHome();
+    // Loaded before the database is touched, so that an invalid file changes nothing.
+    RunPatterns.Loaded patterns = RunPatterns.load("index", patternsFile, null);
+    if (!patterns.ok()) {
+      return patterns.exitCode();
+    }
     // A bulk write (the first index, or --rebuild) leaves most of the file as free space that H2
     // does not return on its own; it is compacted once the database is closed.
     boolean bulkWrite = rebuild || !Files.exists(Database.dbFile(dir));
@@ -104,7 +119,9 @@ final class IndexCommand implements Callable<Integer> {
           new Indexer(
               db,
               ExtractorRegistry.load(),
-              CliContext.forConfigDir(cfg),
+              CliContext.forConfigDir(cfg)
+                  .withPatterns(patterns.patterns())
+                  .withFileRules(patterns.fileRules()),
               Runtime.getRuntime().availableProcessors(),
               archive);
       if (watch) {

@@ -13,8 +13,9 @@ import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -37,6 +38,9 @@ public abstract class RowWriter implements Closeable {
   /** Excel's limit on the length of one text cell. */
   static final int XLSX_MAX_TEXT = 32_767;
 
+  /** Excel's limit on the rows of one sheet, header included. */
+  static final int XLSX_MAX_ROWS = 1_048_576;
+
   /** Rows of the XLSX sheet kept in memory; older rows are spooled to disk. */
   static final int XLSX_WINDOW = 100;
 
@@ -53,6 +57,9 @@ public abstract class RowWriter implements Closeable {
   @Override
   public abstract void close() throws IOException;
 
+  /** Releases the resources of an export that failed; the document is left unfinished. */
+  public void abort() throws IOException {}
+
   /** RFC 4180 CSV with a header line of snake_case column names. */
   public static RowWriter csv(OutputStream out, List<ColumnDef> columns) throws IOException {
     return new Csv(out, columns);
@@ -64,9 +71,12 @@ public abstract class RowWriter implements Closeable {
     return new Json(out, mapper, columns);
   }
 
-  /** An XLSX sheet: bold header, frozen header row, typed cells, bounded memory. */
+  /**
+   * An XLSX sheet: bold header, frozen header row, typed cells, UTC times, bounded memory. Rows
+   * past the sheet limit continue on further sheets.
+   */
   public static RowWriter xlsx(OutputStream out, String sheetName, List<ColumnDef> columns) {
-    return new Xlsx(out, sheetName, columns);
+    return new Xlsx(out, sheetName, columns, XLSX_MAX_ROWS);
   }
 
   /** The text of a value as CSV and XLSX text cells show it: lists joined with {@code ;}. */
@@ -109,7 +119,9 @@ public abstract class RowWriter implements Closeable {
       super(columns);
       this.w = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8));
       w.write(
-          columns.stream().map(c -> quote(c.sqlName())).collect(Collectors.joining(",", "", "\n")));
+          columns.stream()
+              .map(c -> ccsa.core.text.Csv.cell(c.sqlName()))
+              .collect(Collectors.joining(",", "", "\n")));
     }
 
     @Override
@@ -119,7 +131,7 @@ public abstract class RowWriter implements Closeable {
         if (i > 0) {
           sb.append(',');
         }
-        sb.append(quote(text(row.get(columns.get(i).name()))));
+        sb.append(ccsa.core.text.Csv.cell(text(row.get(columns.get(i).name()))));
       }
       w.write(sb.append('\n').toString());
     }
@@ -127,14 +139,6 @@ public abstract class RowWriter implements Closeable {
     @Override
     public void close() throws IOException {
       w.flush();
-    }
-
-    /** Same quoting as {@code ccsa.core.schema.RowCsv}. */
-    static String quote(String s) {
-      if (s.indexOf(',') < 0 && s.indexOf('"') < 0 && s.indexOf('\n') < 0 && s.indexOf('\r') < 0) {
-        return s;
-      }
-      return "\"" + s.replace("\"", "\"\"") + "\"";
     }
   }
 
@@ -161,26 +165,36 @@ public abstract class RowWriter implements Closeable {
     }
   }
 
-  private static final class Xlsx extends RowWriter {
+  static final class Xlsx extends RowWriter {
     private final OutputStream out;
     private final SXSSFWorkbook wb;
-    private final Sheet sheet;
+    private final String sheetName;
+    private final int maxRows;
+    private final CellStyle headerStyle;
     private final CellStyle dateStyle;
-    private int nextRow = 1;
+    private Sheet sheet;
+    private int nextRow;
 
-    Xlsx(OutputStream out, String sheetName, List<ColumnDef> columns) {
+    Xlsx(OutputStream out, String sheetName, List<ColumnDef> columns, int maxRows) {
       super(columns);
       this.out = out;
+      this.sheetName = sheetName;
+      this.maxRows = maxRows;
       this.wb = new SXSSFWorkbook(XLSX_WINDOW);
-      this.sheet = wb.createSheet(sheetName);
       Font bold = wb.createFont();
       bold.setBold(true);
-      CellStyle headerStyle = wb.createCellStyle();
+      this.headerStyle = wb.createCellStyle();
       headerStyle.setFont(bold);
       this.dateStyle = wb.createCellStyle();
       dateStyle.setDataFormat(
-          wb.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd hh:mm:ss"));
+          wb.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd hh:mm:ss \"UTC\""));
+      newSheet();
+    }
 
+    private void newSheet() {
+      int n = wb.getNumberOfSheets();
+      sheet = wb.createSheet(n == 0 ? sheetName : sheetName + " " + (n + 1));
+      nextRow = 1;
       Row header = sheet.createRow(0);
       for (int i = 0; i < columns.size(); i++) {
         Cell cell = header.createCell(i);
@@ -192,6 +206,9 @@ public abstract class RowWriter implements Closeable {
 
     @Override
     public void write(Map<String, Object> row) {
+      if (nextRow >= maxRows) {
+        newSheet();
+      }
       Row r = sheet.createRow(nextRow++);
       for (int i = 0; i < columns.size(); i++) {
         ColumnDef c = columns.get(i);
@@ -208,7 +225,8 @@ public abstract class RowWriter implements Closeable {
       } else if (v instanceof Number n && c.kind() != ColumnKind.STRING) {
         cell.setCellValue(n.doubleValue());
       } else if (v instanceof Instant t) {
-        cell.setCellValue(Date.from(t));
+        // A LocalDateTime is stored as written: a Date would be shifted to the JVM zone.
+        cell.setCellValue(LocalDateTime.ofInstant(t, ZoneOffset.UTC));
         cell.setCellStyle(dateStyle);
       } else {
         String s = xmlSafe(text(v));
@@ -221,8 +239,15 @@ public abstract class RowWriter implements Closeable {
       try {
         wb.write(out);
       } finally {
-        wb.close();
+        abort();
       }
+    }
+
+    /** Closes the workbook and deletes its temporary files. */
+    @Override
+    public void abort() throws IOException {
+      wb.dispose();
+      wb.close();
     }
   }
 }

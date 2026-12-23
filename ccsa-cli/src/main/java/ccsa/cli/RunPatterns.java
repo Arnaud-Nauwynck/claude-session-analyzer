@@ -41,7 +41,8 @@ final class RunPatterns {
   /**
    * Loads and compiles the pattern file for a run over {@code session}. With no file given and none
    * discovered, the result is {@link PatternSet#EMPTY}. The MCP server patterns are generated from
-   * the tool names the session actually uses.
+   * the tool names the session actually uses; a run over many sessions passes a null session and
+   * gets none, like the server.
    */
   static Loaded load(String command, Path explicitFile, Session session) {
     Path source =
@@ -73,7 +74,7 @@ final class RunPatterns {
       return new Loaded(null, List.of(), 2);
     }
     List<String> toolNames = new ArrayList<>();
-    for (ToolCall call : ToolCalls.pair(session)) {
+    for (ToolCall call : session == null ? List.<ToolCall>of() : ToolCalls.pair(session)) {
       if (call.name() != null) {
         toolNames.add(call.name());
       }

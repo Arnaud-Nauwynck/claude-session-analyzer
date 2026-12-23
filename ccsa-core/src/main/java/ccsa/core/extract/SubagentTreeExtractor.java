@@ -237,13 +237,7 @@ public final class SubagentTreeExtractor implements Extractor<SubagentRow> {
 
   /** The first {@value #PROMPT_HEAD_MAX} characters of a prompt, or null. */
   static String head(String prompt) {
-    if (prompt == null) {
-      return null;
-    }
-    if (prompt.length() <= PROMPT_HEAD_MAX) {
-      return prompt;
-    }
-    return prompt.substring(0, prompt.offsetByCodePoints(0, PROMPT_HEAD_MAX));
+    return ccsa.core.text.Texts.head(prompt, PROMPT_HEAD_MAX);
   }
 
   private static TokenUsage add(TokenUsage a, TokenUsage b) {

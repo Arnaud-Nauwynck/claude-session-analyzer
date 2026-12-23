@@ -57,9 +57,6 @@ public final class RowCsv {
   }
 
   static String quote(String s) {
-    if (s.indexOf(',') < 0 && s.indexOf('"') < 0 && s.indexOf('\n') < 0 && s.indexOf('\r') < 0) {
-      return s;
-    }
-    return "\"" + s.replace("\"", "\"\"") + "\"";
+    return ccsa.core.text.Csv.cell(s);
   }
 }
