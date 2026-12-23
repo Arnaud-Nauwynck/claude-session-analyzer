@@ -101,9 +101,11 @@ export function inputOf(d: Draft): PatternInput {
 const DEFAULT_FIELDS: Record<string, string> = {
   Bash: 'command',
   Edit: 'file_path',
+  MultiEdit: 'file_path',
   Write: 'file_path',
   Read: 'file_path',
-  NotebookEdit: 'file_path',
+  NotebookEdit: 'notebook_path',
+  NotebookRead: 'notebook_path',
   Grep: 'pattern',
   Glob: 'pattern',
   WebFetch: 'url',

@@ -32,6 +32,7 @@ import { agGridTheme } from '../theme/ag-theme';
 import { ThemeService } from '../theme/theme.service';
 import { arrangeColumns, buildColDefs } from './col-defs';
 import { applyState, resetState, restoreState, saveState } from './column-state';
+import { csvSafe } from './csv-safe';
 import { GridViews, SavedState } from './grid-views';
 import { MultiSelectFilter } from './multi-select-filter';
 import './register-modules';
@@ -415,6 +416,7 @@ export class ExtractGrid {
       this.grid()?.exportDataAsCsv({
         fileName: `${this.gridId()}.csv`,
         shouldRowBeSkipped: (p) => !p.node.data,
+        processCellCallback: (p) => csvSafe(p.value),
       });
     }
   }
