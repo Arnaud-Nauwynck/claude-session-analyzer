@@ -1,9 +1,13 @@
 package ccsa.server.api;
 
+import ccsa.core.secondary.MemoryReader;
+import ccsa.core.secondary.MemoryReader.MemoryFile;
+import ccsa.server.config.CcsaProperties;
 import ccsa.server.redact.RedactionService;
 import ccsa.store.Database;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -12,10 +16,13 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Projects: the Claude Code project directories with their sessions and token totals. */
 @RestController
@@ -49,12 +56,40 @@ public class ProjectController {
       long cacheReadTokens,
       long cacheCreationTokens) {}
 
+  /** The auto memory of a project: the {@code MEMORY.md} index first, then the topic files. */
+  public record ProjectMemory(String encodedDir, List<MemoryFile> files) {}
+
   private final Database db;
   private final RedactionService redaction;
+  private final CcsaProperties props;
 
-  public ProjectController(Database db, RedactionService redaction) {
+  public ProjectController(Database db, RedactionService redaction, CcsaProperties props) {
     this.db = db;
     this.redaction = redaction;
+    this.props = props;
+  }
+
+  @GetMapping("/{encodedDir}/memory")
+  @Operation(
+      operationId = "getProjectMemory",
+      summary = "The memory files of a project, read on demand, secrets masked")
+  public ResponseEntity<ProjectMemory> memory(@PathVariable("encodedDir") String encodedDir) {
+    List<MemoryFile> files;
+    try {
+      files = MemoryReader.read(props.claudeConfigDir(), encodedDir);
+    } catch (IOException e) {
+      throw new IllegalStateException("cannot read the memory of " + encodedDir, e);
+    }
+    if (files.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no memory for " + encodedDir);
+    }
+    List<MemoryFile> masked =
+        files.stream()
+            .map(f -> new MemoryFile(redaction.apply(f.name()), redaction.apply(f.content())))
+            .toList();
+    return ResponseEntity.ok()
+        .header(SessionController.REDACTION_HEADER, redaction.enabled() ? "enabled" : "disabled")
+        .body(new ProjectMemory(encodedDir, masked));
   }
 
   @GetMapping

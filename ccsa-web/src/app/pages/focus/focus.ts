@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,9 +24,8 @@ import type {
   IGetRowsParams,
   RowClickedEvent,
 } from 'ag-grid-community';
-import { Subscription } from 'rxjs';
-import type { Summary } from '../../api/model/summary';
-import { BASE_PATH } from '../../api/variables';
+import { Observable, Subscription } from 'rxjs';
+import { FilesService, type QueryFileMessagesRequestParams } from '../../api/api/files.service';
 import { StatusCell } from '../../grid/cell-renderers';
 import { counterColumn, formatCount, formatInstant } from '../../grid/col-defs';
 import { restoreState, saveState } from '../../grid/column-state';
@@ -37,6 +36,7 @@ import {
   Row,
   RowsPage,
   lastRowOf,
+  toApiRequest,
   toServerFilterModel,
 } from '../../grid/grid-model';
 import '../../grid/register-modules';
@@ -86,6 +86,12 @@ const COUNTER_COLUMNS: readonly ColDef[] = [
   counterColumn('linesRemoved', 'Lines −'),
 ];
 
+/** The page's filters, which are query parameters of every file endpoint. */
+type FileFilters = Omit<
+  QueryFileMessagesRequestParams,
+  'pathId' | 'scope' | 'kind' | 'gridRequest'
+>;
+
 /**
  * One file or directory of a project (E18): counters, activity, the calls that targeted it, its
  * children, hot files and sessions. The filters of the tree view come in through the query string.
@@ -112,11 +118,10 @@ export class FocusPage {
   readonly source = input<string>();
   readonly includeSubagents = input<string>();
 
-  private readonly http = inject(HttpClient);
+  private readonly filesApi = inject(FilesService);
   private readonly router = inject(Router);
   private readonly theme = inject(ThemeService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly api = `${inject(BASE_PATH) as string}/api/v1`;
 
   protected readonly tabs = KIND_TABS;
   protected readonly gridTheme = computed(() => agGridTheme(this.theme.mode()));
@@ -145,14 +150,14 @@ export class FocusPage {
   );
 
   private readonly scoped = computed(() => ({
-    url: `${this.api}/files/${encodeURIComponent(this.pathId())}`,
-    params: { ...this.filters(), scope: this.activeScope() },
+    ...(this.filters() as FileFilters),
+    pathId: Number(this.pathId()),
+    scope: this.activeScope(),
   }));
 
   protected readonly summary = rxResource({
     params: () => this.scoped(),
-    stream: ({ params }) =>
-      this.http.get<Summary>(`${params.url}/summary`, { params: params.params }),
+    stream: ({ params }) => this.filesApi.getFileSummary(params),
   });
   protected readonly info = computed(() =>
     this.summary.hasValue() ? this.summary.value()! : null,
@@ -179,10 +184,7 @@ export class FocusPage {
 
   private readonly series = rxResource({
     params: () => this.scoped(),
-    stream: ({ params }) =>
-      this.http.get<Row[]>(`${params.url}/series`, {
-        params: { ...params.params, bucket: 'day' },
-      }),
+    stream: ({ params }) => this.filesApi.getFileSeries({ ...params, bucket: 'day' }),
   });
   protected readonly days = computed(() => (this.series.hasValue() ? this.series.value()! : null));
   protected readonly seriesFailed = computed(() => !!this.series.error());
@@ -190,8 +192,10 @@ export class FocusPage {
   private readonly childRows = rxResource({
     params: () => (this.isDir() ? { parentId: this.pathId(), filters: this.filters() } : undefined),
     stream: ({ params }) =>
-      this.http.post<Row[]>(`${this.api}/files/tree`, null, {
-        params: { ...params.filters, parentId: params.parentId, depth: 1 },
+      this.filesApi.getFileTree({
+        ...(params.filters as FileFilters),
+        parentId: Number(params.parentId),
+        depth: 1,
       }),
   });
   protected readonly children = computed(() =>
@@ -217,9 +221,12 @@ export class FocusPage {
           [params.column]: { filterType: 'number', type: 'greaterThan', filter: 0 },
         },
       };
-      return this.http.post<RowsPage>(`${this.api}/files/query`, request, {
-        params: { ...params.filters, type: 'file', under: params.under },
-      });
+      return this.filesApi.queryFiles({
+        ...(params.filters as FileFilters),
+        type: 'file',
+        under: Number(params.under),
+        gridRequest: toApiRequest(request),
+      }) as unknown as Observable<RowsPage>;
     },
   });
   protected readonly hotFiles = computed(() => {
@@ -238,8 +245,7 @@ export class FocusPage {
 
   private readonly sessionList = rxResource({
     params: () => this.scoped(),
-    stream: ({ params }) =>
-      this.http.get<Row[]>(`${params.url}/sessions`, { params: params.params }),
+    stream: ({ params }) => this.filesApi.getFileSessions(params),
   });
   protected readonly sessions = computed(() =>
     this.sessionList.hasValue() ? this.sessionList.value()! : undefined,
@@ -308,7 +314,7 @@ export class FocusPage {
     // A new datasource drops the cached blocks and the requests still under way.
     effect(() => {
       const grid = this.messageGrid();
-      const { url, params } = this.scoped();
+      const scoped = this.scoped();
       const kind = this.activeKind();
       if (!grid) {
         return;
@@ -317,15 +323,12 @@ export class FocusPage {
         this.pending.forEach((s) => s.unsubscribe());
         this.pending.clear();
         this.loadError.set('');
-        grid.setGridOption(
-          'datasource',
-          this.datasource(`${url}/messages/query`, { ...params, kind }),
-        );
+        grid.setGridOption('datasource', this.datasource({ ...scoped, kind }));
       });
     });
   }
 
-  private datasource(url: string, query: Record<string, string>): IDatasource {
+  private datasource(query: QueryFileMessagesRequestParams): IDatasource {
     return {
       getRows: (params: IGetRowsParams) => {
         const request: GridRequest = {
@@ -334,11 +337,12 @@ export class FocusPage {
           sortModel: params.sortModel.map(({ colId, sort }) => ({ colId, sort })),
           filterModel: toServerFilterModel(params.filterModel),
         };
-        const subscription = this.http
-          .post<RowsPage>(url, request, { params: query })
+        const subscription = this.filesApi
+          .queryFileMessages({ ...query, gridRequest: toApiRequest(request) })
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe({
-            next: (page) => {
+            next: (found) => {
+              const page = found as unknown as RowsPage;
               this.loadError.set('');
               params.successCallback(page.rows, lastRowOf(page, params.startRow, params.endRow));
             },

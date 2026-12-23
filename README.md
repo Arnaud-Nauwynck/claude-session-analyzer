@@ -52,7 +52,8 @@ the server. Anything else is a command line call. There is no separate CLI jar.
 
 The server binds to 127.0.0.1. On any other address (`--server.address=0.0.0.0`) the API requires
 `Authorization: Bearer <token>`: set the token with `CCSA_TOKEN`, or read the generated one from the
-startup log. The web UI cannot send a token yet.
+startup log. The web UI asks for the token when the server refuses a request, and keeps it in the
+browser's local storage until you choose "Forget token".
 
 The sessions are read from `$CLAUDE_CONFIG_DIR`, else `~/.claude`, and never written. The database
 is kept in `$CCSA_HOME`, else `~/.ccsa`.

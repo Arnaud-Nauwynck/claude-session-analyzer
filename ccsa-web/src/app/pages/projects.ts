@@ -1,7 +1,15 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { NgbNavModule } from '@ng-bootstrap/ng-bootstrap/nav';
 import { AgGridAngular, ICellRendererAngularComp } from 'ag-grid-angular';
 import type {
   CellKeyDownEvent,
@@ -11,9 +19,10 @@ import type {
   ICellRendererParams,
   RowClickedEvent,
 } from 'ag-grid-community';
-import { catchError, of, throwError } from 'rxjs';
+import { Observable, catchError, of, throwError } from 'rxjs';
 import type { ProjectItem } from '../api/model/project-item';
-import { BASE_PATH } from '../api/variables';
+import { PatternStatsService } from '../api/api/pattern-stats.service';
+import { ProjectsService } from '../api/api/projects.service';
 import { compareDay, formatCount, formatInstant } from '../grid/col-defs';
 import { resetState, restoreState, saveState } from '../grid/column-state';
 import '../grid/register-modules';
@@ -23,6 +32,11 @@ import { LazyMessageViewer } from '../viewer/lazy-message-viewer';
 import { PatternCalls, ProjectRow, projectRows, topPatterns } from './projects-data';
 
 const STATE_KEY = 'projects';
+
+/** The body of `GET /projects/{id}/memory`: the `MEMORY.md` index first, then the topic files. */
+interface ProjectMemory {
+  readonly files: readonly { readonly name: string; readonly content: string }[];
+}
 
 interface ActionsParams extends ICellRendererParams<ProjectRow> {
   showMemory: (project: ProjectRow) => void;
@@ -76,7 +90,7 @@ export class ProjectActionsCell implements ICellRendererAngularComp {
 /** Projects with sessions, last activity, tokens and top patterns (client-side grid). */
 @Component({
   selector: 'app-projects',
-  imports: [AgGridAngular, LazyMessageViewer],
+  imports: [AgGridAngular, LazyMessageViewer, NgbNavModule],
   template: `
     <div class="d-flex align-items-center justify-content-between mb-2">
       <h1 class="mb-0">Projects</h1>
@@ -123,8 +137,22 @@ export class ProjectActionsCell implements ICellRendererAngularComp {
             <p class="mb-0" role="alert">The memory could not be loaded.</p>
           } @else if (memory.isLoading()) {
             <p class="mb-0" role="status">Loading…</p>
-          } @else if (memory.value(); as text) {
-            <app-lazy-message-viewer [content]="text" kind="memory" filePath="MEMORY.md" />
+          } @else if (files().length) {
+            <ul
+              ngbNav
+              class="nav-pills mb-2"
+              [activeId]="file()?.name"
+              (activeIdChange)="chosen.set($event)"
+            >
+              @for (f of files(); track f.name) {
+                <li [ngbNavItem]="f.name">
+                  <button type="button" ngbNavLink>{{ f.name }}</button>
+                </li>
+              }
+            </ul>
+            @if (file(); as f) {
+              <app-lazy-message-viewer [content]="f.content" kind="memory" [filePath]="f.name" />
+            }
           } @else {
             <p class="mb-0 muted">No memory is available for this project.</p>
           }
@@ -135,18 +163,18 @@ export class ProjectActionsCell implements ICellRendererAngularComp {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectsPage {
-  private readonly http = inject(HttpClient);
+  private readonly projectsApi = inject(ProjectsService);
+  private readonly statsApi = inject(PatternStatsService);
   private readonly router = inject(Router);
   private readonly theme = inject(ThemeService);
-  private readonly api = `${inject(BASE_PATH) as string}/api/v1`;
 
   protected readonly gridTheme = computed(() => agGridTheme(this.theme.mode()));
 
   protected readonly projects = rxResource({
-    stream: () => this.http.get<ProjectItem[]>(`${this.api}/projects`),
+    stream: () => this.projectsApi.listProjects(),
   });
   protected readonly patterns = rxResource({
-    stream: () => topPatterns(this.http, this.api),
+    stream: () => topPatterns(this.statsApi),
   });
   protected readonly rows = computed(() => {
     if (this.projects.error()) {
@@ -162,19 +190,27 @@ export class ProjectsPage {
   });
 
   protected readonly selected = signal<ProjectRow | null>(null);
-  /**
-   * The project's `MEMORY.md`, or '' when the server has none. The endpoint is a secondary source
-   * that may not exist yet: its 404 also means "none".
-   */
+  /** The memory files of the selected project; a 404 means that it has none. */
   protected readonly memory = rxResource({
     params: () => this.selected()?.encodedDir,
     stream: ({ params }) =>
-      this.http
-        .get(`${this.api}/projects/${encodeURIComponent(params)}/memory`, { responseType: 'text' })
-        .pipe(
-          catchError((e: HttpErrorResponse) => (e.status === 404 ? of('') : throwError(() => e))),
+      (this.projectsApi.getProjectMemory({ encodedDir: params }) as Observable<ProjectMemory>).pipe(
+        catchError((e: HttpErrorResponse) =>
+          e.status === 404 ? of<ProjectMemory>({ files: [] }) : throwError(() => e),
         ),
+      ),
   });
+  protected readonly files = computed(() =>
+    this.memory.hasValue() ? this.memory.value()!.files : [],
+  );
+  /** The name of the file the user chose; until then the first one, the index, is shown. */
+  protected readonly chosen = linkedSignal<unknown, string | null>({
+    source: this.selected,
+    computation: () => null,
+  });
+  protected readonly file = computed(
+    () => this.files().find((f) => f.name === this.chosen()) ?? this.files().at(0),
+  );
 
   private grid: GridApi | null = null;
 

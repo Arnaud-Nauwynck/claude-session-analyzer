@@ -61,8 +61,9 @@ localStorage (`ccsa.theme`). `ag-theme.ts` builds the AG Grid Quartz theme from 
 `openapi/openapi.json`. Regenerate after API changes:
 
 ```bash
-# 1. export the snapshot from a running server (or from a build of ccsa-server)
-curl -s http://127.0.0.1:7878/v3/api-docs > openapi/openapi.json
+# 1. export the snapshot (from the repository root; needs no running server)
+(cd .. && ./mvnw -pl ccsa-server -am test -Dtest=OpenApiExportTest \
+  -Dsurefire.failIfNoSpecifiedTests=false -Dccsa.openapi.out="$PWD/ccsa-web/openapi/openapi.json")
 # 2. regenerate the client (needs Java on PATH)
 npm run gen:api
 ```

@@ -67,7 +67,7 @@ class SessionDetailCorpusTest {
   void headerAndEveryGridTabHaveData() throws IOException {
     JsonNode detail = get("");
     assertThat(detail.get("session").get("sessionId").asText()).isEqualTo(SESSION);
-    for (String extract : List.of("E02", "E03", "E06", "E07", "E09", "E18")) {
+    for (String extract : List.of("E02", "E03", "E06", "E07", "E09", "E10", "E11", "E18")) {
       assertThat(detail.get("rowCounts").has(extract)).as(extract).isTrue();
       assertThat(get("/extracts/" + extract).get("rows").size())
           .as(extract)

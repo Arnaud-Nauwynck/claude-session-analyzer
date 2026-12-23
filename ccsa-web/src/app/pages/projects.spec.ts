@@ -120,6 +120,31 @@ describe('ProjectsPage', () => {
     expect(TestBed.inject(Location).path()).toBe('/projects');
   });
 
+  it('shows the memory index, then a chosen topic file', async () => {
+    await open();
+    await vi.waitFor(() => expect(cell(0, 'actions').querySelector('.memory')).not.toBeNull());
+    cell(0, 'actions').querySelector<HTMLButtonElement>('.memory')!.click();
+    (await take(`${PROJECTS}/-a/memory`)).flush({
+      files: [
+        { name: 'MEMORY.md', content: 'the index' },
+        { name: 'about.md', content: 'the topic' },
+      ],
+    });
+    const card = () => element().querySelector('[data-testid="project-memory"]')!;
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(card().querySelector('app-message-viewer')?.textContent).toContain('the index');
+    });
+
+    [...card().querySelectorAll<HTMLButtonElement>('.nav-pills button')]
+      .find((b) => b.textContent?.trim() === 'about.md')!
+      .click();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(card().querySelector('app-message-viewer')?.textContent).toContain('the topic');
+    });
+  });
+
   it('stores the filters and restores them', async () => {
     await open();
     grid().setFilterModel({ name: { filterType: 'text', type: 'contains', filter: 'bet' } });

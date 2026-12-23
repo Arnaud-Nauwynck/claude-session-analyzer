@@ -111,6 +111,33 @@ describe('SessionDetailPage', () => {
     (await take('/sessions/s1/entries/abcdef12-1')).flush('{}');
   });
 
+  it('pages up to the target entry of a subagent and highlights it', async () => {
+    await open('/sessions/s1/timeline?entry=u2&tool=t2&agent=a1');
+    const first = await take('/sessions/s1/timeline');
+    expect(first.request.params.get('agentId')).toBe('a1');
+    first.flush({ items: [{ kind: 'prompt', text: 'go', entryUuid: 'u1' }], nextCursor: 'c1' });
+    const second = await take('/sessions/s1/timeline');
+    expect(second.request.params.get('cursor')).toBe('c1');
+    second.flush({
+      items: [
+        { kind: 'tool_call', tool: 'Bash', input: '{}', entryUuid: 'u2', toolUseId: 't1' },
+        { kind: 'tool_call', tool: 'Bash', input: '{}', entryUuid: 'u2', toolUseId: 't2' },
+      ],
+    });
+    await shows('.timeline-row.target.expanded', 'Bash');
+    const rows = [...element().querySelectorAll('.timeline-row')];
+    expect(rows.findIndex((r) => r.classList.contains('target'))).toBe(2);
+    await shows('.agent-filter', 'a1');
+  });
+
+  it('says when the target entry is not in the timeline', async () => {
+    await open('/sessions/s1/timeline?entry=gone');
+    (await take('/sessions/s1/timeline')).flush({
+      items: [{ kind: 'prompt', text: 'go', entryUuid: 'u1' }],
+    });
+    await shows('.target-missing', 'gone');
+  });
+
   it('puts the tab in the address, keeps the page and shows empty states', async () => {
     await open('/sessions/s1/subagents');
     await shows('.empty-state', 'E10');
@@ -142,6 +169,78 @@ describe('SessionDetailPage', () => {
       });
     });
   }
+
+  it('shows the subagents as an indented tree', async () => {
+    harness = await RouterTestingHarness.create('/sessions/s1/subagents');
+    (await take('/sessions/s1')).flush({ ...DETAIL, rowCounts: { E10: 2 } });
+    (await take('/settings')).flush({ redaction: { enabled: true } });
+    const column = { kind: 'STRING', filterType: 'TEXT', sortable: true, hidden: false };
+    (await take('/extracts/E10/schema')).flush(
+      ['agentId', 'type', 'description'].map((name) => ({ ...column, name })),
+    );
+    (await take('/sessions/s1/extracts/E10')).flush({
+      rows: [
+        { agentId: 'a', type: 'Explore', description: 'look around', depth: 1, path: 'a' },
+        { agentId: 'b', type: 'Plan', description: null, depth: 2, path: 'a/b' },
+      ],
+      truncated: false,
+    });
+    const names = () => [...element().querySelectorAll('.ag-row .name')].map((n) => n.textContent);
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(names()).toEqual(['look around', 'Plan']);
+    });
+    // The agent filter would leave no row, so it is not offered.
+    expect(element().querySelector('input.subagents')).toBeNull();
+
+    click('.ag-row button[aria-expanded="true"]');
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(names()).toEqual(['look around']);
+    });
+  });
+
+  it('shows each plan as Markdown, in time order', async () => {
+    harness = await RouterTestingHarness.create('/sessions/s1/plans');
+    (await take('/sessions/s1')).flush({ ...DETAIL, rowCounts: { E11: 2 } });
+    (await take('/settings')).flush({ redaction: { enabled: true } });
+    (await take('/extracts/E11/schema')).flush(E03_SCHEMA);
+    // One request for the plans, one for the grid.
+    const requests: TestRequest[] = [];
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      requests.push(...http.match((r) => r.url === `${API}/sessions/s1/extracts/E11`));
+      expect(requests.length).toBe(2);
+    });
+    for (const request of requests) {
+      request.flush({
+        rows: [
+          { toolUseId: 't2', ts: '2026-01-01T11:00:00Z', planText: null, accepted: false },
+          {
+            toolUseId: 't1',
+            ts: '2026-01-01T10:00:00Z',
+            planText: '# First plan',
+            accepted: true,
+          },
+          {
+            toolUseId: 't3',
+            ts: '2026-01-01T12:00:00Z',
+            planText: null,
+            planFileContent: '# Archived plan',
+            accepted: true,
+          },
+        ],
+        truncated: false,
+      });
+    }
+    await shows('.plan app-message-viewer h1', 'First plan');
+    await shows('.plan:nth-of-type(3) app-message-viewer h1', 'Archived plan');
+    const plans = element().querySelectorAll('.plan');
+    expect(plans.length).toBe(3);
+    expect(plans[0].querySelector('.badge')?.textContent).toContain('Accepted');
+    expect(plans[1].querySelector('.badge')?.textContent).toContain('Not accepted');
+    expect(plans[1].textContent).toContain('no plan text');
+  });
 
   it('charts the turns of the main agent in order', async () => {
     await open('/sessions/s1/tokens');
@@ -190,7 +289,7 @@ describe('SessionDetailPage', () => {
     click('button.json');
     const json = await take('/sessions/s1/digest');
     expect(json.request.params.get('format')).toBe('json');
-    json.flush(new Blob(['{}']));
+    json.flush('{}');
     expect(downloaded).toEqual(['digest-s1.json']);
     vi.restoreAllMocks();
   });

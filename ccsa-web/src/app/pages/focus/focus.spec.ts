@@ -143,6 +143,20 @@ describe('FocusPage', { timeout: 30_000 }, () => {
       input: '{"file_path":"/a.ts","old_string":"a","new_string":"b"}',
       resultHead: 'done',
     });
+    const history = await take('/files/1/history');
+    expect(history.request.params.get('session')).toBe('s1');
+    history.flush({
+      versions: [
+        { version: 1, backupTime: '2026-01-02T03:04:06Z', existed: true, content: 'before edit' },
+      ],
+      current: 'after edit',
+    });
+    await settle(() => {
+      const diff = element().querySelector('[data-testid="file-history"]');
+      expect(diff?.textContent).toContain('From backup v1 to the current file');
+      expect(diff?.querySelector('[data-tab="diff"][aria-selected="true"]')).not.toBeNull();
+      expect(diff?.querySelector('.mv-editor')?.textContent).toContain('after edit');
+    });
     await settle(() => {
       const panel = element().querySelector('app-context-panel');
       expect(panel?.textContent).toContain('please fix it');

@@ -1,0 +1,211 @@
+<form class="card" data-testid="pattern-editor" (submit)="save($event)">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <h2 class="h6 mb-0">{{ draft().id === null ? 'New pattern' : 'Edit pattern' }}</h2>
+    @if (draft().id !== null) {
+      <button type="button" class="btn btn-sm btn-outline-danger delete" (click)="remove()">
+        {{ confirmDelete() ? 'Confirm delete' : 'Delete' }}
+      </button>
+    }
+  </div>
+  <div class="card-body">
+    <div class="row g-2">
+      <div class="col-md-6">
+        <label class="form-label small mb-0" for="pattern-name">Name</label>
+        <input
+          #name
+          id="pattern-name"
+          type="text"
+          class="form-control form-control-sm"
+          [value]="draft().name"
+          (input)="set({ name: name.value })"
+        />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small mb-0" for="pattern-group">Group</label>
+        <input
+          #group
+          id="pattern-group"
+          type="text"
+          class="form-control form-control-sm"
+          list="pattern-groups"
+          placeholder="none (a/b nests)"
+          [value]="draft().group"
+          (input)="set({ group: group.value })"
+        />
+        <datalist id="pattern-groups">
+          @for (g of groups(); track g) {
+            <option [value]="g"></option>
+          }
+        </datalist>
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label small mb-0" for="pattern-tool">Tool</label>
+        <div class="input-group input-group-sm" ngbDropdown placement="bottom-end">
+          <input
+            #tool
+            id="pattern-tool"
+            type="text"
+            class="form-control"
+            placeholder="any tool, or a glob"
+            [value]="draft().tool"
+            (change)="setTool(tool.value)"
+          />
+          <button type="button" class="btn btn-outline-secondary tools" ngbDropdownToggle>
+            Seen
+          </button>
+          <div ngbDropdownMenu class="ccsa-scroll-menu">
+            @for (t of tools(); track t.tool) {
+              <button
+                type="button"
+                ngbDropdownItem
+                class="d-flex justify-content-between gap-3"
+                (click)="setTool(t.tool!)"
+              >
+                <span>{{ t.tool }}</span>
+                <span class="badge text-bg-secondary">{{ t.calls | number }}</span>
+              </button>
+            } @empty {
+              <span class="dropdown-item-text small">No tool call indexed yet.</span>
+            }
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0" for="pattern-syntax">Syntax</label>
+        <select
+          #syntax
+          id="pattern-syntax"
+          class="form-select form-select-sm"
+          (change)="setSyntax(syntax.value)"
+        >
+          @for (s of syntaxes; track s.value) {
+            <option [value]="s.value" [selected]="s.value === draft().syntax">{{ s.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0" for="pattern-field">Field</label>
+        <input
+          #field
+          id="pattern-field"
+          type="text"
+          class="form-control form-control-sm"
+          [placeholder]="fieldHint()"
+          [disabled]="draft().syntax === 'JSONPATH'"
+          [value]="draft().field"
+          (input)="set({ field: field.value })"
+        />
+      </div>
+
+      <div class="col-12">
+        <label class="form-label small mb-0" for="pattern-expression">Expression</label>
+        <input
+          #expression
+          id="pattern-expression"
+          type="text"
+          class="form-control form-control-sm font-monospace"
+          spellcheck="false"
+          autocomplete="off"
+          aria-describedby="pattern-expression-errors"
+          [class.is-invalid]="previewErrors().length"
+          [placeholder]="example()"
+          [value]="draft().expression"
+          (input)="setExpression(expression.value)"
+        />
+        <div id="pattern-expression-errors" class="invalid-feedback" role="alert">
+          @for (message of previewErrors(); track $index) {
+            <div>{{ message }}</div>
+          }
+        </div>
+        @if (draft().syntax === 'RULE') {
+          <div class="form-text">A rule names its tool: Tool(specifier).</div>
+        }
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label small mb-0" for="pattern-result">Result</label>
+        <select
+          #resultFilter
+          id="pattern-result"
+          class="form-select form-select-sm"
+          (change)="setResultFilter(resultFilter.value)"
+        >
+          <option value="ANY" [selected]="draft().resultFilter === 'ANY'">any</option>
+          <option value="OK" [selected]="draft().resultFilter === 'OK'">ok</option>
+          <option value="ERROR" [selected]="draft().resultFilter === 'ERROR'">error</option>
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small mb-0" for="pattern-priority">Priority</label>
+        <input
+          #priority
+          id="pattern-priority"
+          type="number"
+          class="form-control form-control-sm"
+          [value]="draft().priority"
+          (input)="setPriority(priority.value)"
+        />
+      </div>
+      <div class="col-md-4 d-flex align-items-end">
+        <div class="form-check form-switch">
+          <input
+            #enabled
+            id="pattern-enabled"
+            type="checkbox"
+            role="switch"
+            class="form-check-input"
+            [checked]="draft().enabled"
+            (change)="set({ enabled: enabled.checked })"
+          />
+          <label class="form-check-label small" for="pattern-enabled">Enabled</label>
+        </div>
+      </div>
+    </div>
+
+    @if (saveErrors().length) {
+      <div class="alert alert-danger py-2 mt-2 mb-0 save-errors" role="alert">
+        @for (message of saveErrors(); track $index) {
+          <div>{{ message }}</div>
+        }
+      </div>
+    }
+
+    <button
+      type="submit"
+      class="btn btn-sm btn-primary mt-2 save"
+      [disabled]="saving() || !draft().name.trim() || !draft().expression.trim()"
+    >
+      {{ saving() ? 'Saving…' : 'Save' }}
+    </button>
+
+    <hr />
+
+    <div class="d-flex align-items-center gap-2 mb-1" data-testid="preview-summary" role="status">
+      @if (preview(); as p) {
+        <span>
+          <strong class="preview-matches">{{ p.matches | number }}</strong> matches ·
+          {{ p.share | percent: '1.0-1' }} of {{ p.toolCalls | number }} calls of the tool
+          <span class="text-body-secondary small">(last {{ p.scanned | number }} calls)</span>
+        </span>
+      } @else if (!draft().expression.trim()) {
+        <span class="text-body-secondary small">Type an expression to see what it matches.</span>
+      }
+      @if (stale() && draft().expression.trim()) {
+        <span class="spinner-border spinner-border-sm" aria-label="Updating the preview"></span>
+      }
+    </div>
+
+    @if (samples().length) {
+      <ag-grid-angular
+        class="d-block w-100"
+        data-testid="grid-preview"
+        [style.height]="'20rem'"
+        [theme]="gridTheme()"
+        [columnDefs]="sampleColumns"
+        [defaultColDef]="defaultColDef"
+        [rowData]="samples()"
+      />
+    }
+  </div>
+</form>

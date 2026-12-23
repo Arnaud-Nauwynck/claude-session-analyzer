@@ -1,4 +1,3 @@
-import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,9 +24,9 @@ import type {
   SuppressKeyboardEventParams,
 } from 'ag-grid-community';
 import { Observable, Subject, forkJoin, map, of, switchMap, takeUntil } from 'rxjs';
-import type { Pattern } from '../api/model/pattern';
-import type { ProjectItem } from '../api/model/project-item';
-import { BASE_PATH } from '../api/variables';
+import { FilesService, type GetFileTreeRequestParams } from '../api/api/files.service';
+import { PatternsService } from '../api/api/patterns.service';
+import { ProjectsService } from '../api/api/projects.service';
 import { counterColumn as counter, formatInstant } from '../grid/col-defs';
 import { resetState, restoreState, saveState } from '../grid/column-state';
 import type { Row } from '../grid/grid-model';
@@ -101,11 +100,12 @@ export class FilesPage {
   readonly source = input<string>();
   readonly includeSubagents = input<string>();
 
-  private readonly http = inject(HttpClient);
+  private readonly projectsApi = inject(ProjectsService);
+  private readonly patternsApi = inject(PatternsService);
+  private readonly filesApi = inject(FilesService);
   private readonly router = inject(Router);
   private readonly theme = inject(ThemeService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly api = `${inject(BASE_PATH) as string}/api/v1`;
 
   protected readonly gridTheme = computed(() => agGridTheme(this.theme.mode()));
 
@@ -126,10 +126,10 @@ export class FilesPage {
   });
 
   protected readonly projects = rxResource({
-    stream: () => this.http.get<ProjectItem[]>(`${this.api}/projects`),
+    stream: () => this.projectsApi.listProjects(),
   });
   protected readonly patterns = rxResource({
-    stream: () => this.http.get<Pattern[]>(`${this.api}/patterns`),
+    stream: () => this.patternsApi.listPatterns(),
   });
   protected readonly projectOptions = computed(() => {
     const projects = this.projects.hasValue() ? this.projects.value()! : [];
@@ -272,7 +272,8 @@ export class FilesPage {
       params['parentId'] = parentId;
       this.loaded.add(parentId);
     }
-    return this.http.post<Row[]>(`${this.api}/files/tree`, null, { params }).pipe(
+    const tree = this.filesApi.getFileTree(params as GetFileTreeRequestParams);
+    return (tree as Observable<Row[]>).pipe(
       switchMap((found) => {
         const rows = found.map((row): TreeRow => {
           const id = row['id'] as number;

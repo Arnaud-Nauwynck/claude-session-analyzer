@@ -1,14 +1,14 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { NgbNavChangeEvent, NgbNavModule } from '@ng-bootstrap/ng-bootstrap/nav';
-import type { SessionDetail } from '../../api/model/session-detail';
-import { BASE_PATH } from '../../api/variables';
+import { SessionsService } from '../../api/api/sessions.service';
 import { formatCount, formatDuration, formatInstant } from '../../grid/col-defs';
-import { ExtractGrid } from '../../grid/extract-grid';
+import { ExtractGrid, TreeColumn } from '../../grid/extract-grid';
 import type { FilterModel, Row } from '../../grid/grid-model';
 import { DigestTab } from './digest-tab';
+import { PlansTab } from './plans-tab';
 import { TimelineTab } from './timeline-tab';
 import { TokensTab } from './tokens-tab';
 
@@ -17,7 +17,31 @@ export interface SessionTab {
   readonly title: string;
   /** The extract shown as a grid; absent for the tabs with their own view. */
   readonly extract?: string;
+  /** Set when the rows of the grid are a tree. */
+  readonly tree?: TreeColumn;
+  /** The columns the grid shows by default; absent: the schema's. */
+  readonly columns?: readonly string[];
 }
+
+const SUBAGENT_TREE: TreeColumn = {
+  headerName: 'Subagent',
+  label: (row) => String(row['description'] || row['type'] || row['agentId'] || ''),
+};
+
+/** The tree column has the description; ids, `path` and `depth` only shape the tree. */
+const SUBAGENT_COLUMNS = [
+  'type',
+  'promptHead',
+  'toolCount',
+  'errorCount',
+  'inputTokens',
+  'outputTokens',
+  'cacheReadTokens',
+  'cacheCreationTokens',
+  'start',
+  'end',
+  'entryUuid',
+];
 
 export const SESSION_TABS: readonly SessionTab[] = [
   { id: 'timeline', title: 'Timeline' },
@@ -26,7 +50,13 @@ export const SESSION_TABS: readonly SessionTab[] = [
   { id: 'tool-calls', title: 'Tool calls', extract: 'E03' },
   { id: 'errors', title: 'Errors', extract: 'E07' },
   { id: 'tasks', title: 'Tasks', extract: 'E09' },
-  { id: 'subagents', title: 'Subagents', extract: 'E10' },
+  {
+    id: 'subagents',
+    title: 'Subagents',
+    extract: 'E10',
+    tree: SUBAGENT_TREE,
+    columns: SUBAGENT_COLUMNS,
+  },
   { id: 'plans', title: 'Plans', extract: 'E11' },
   { id: 'tokens', title: 'Tokens' },
   { id: 'digest', title: 'Digest' },
@@ -35,7 +65,7 @@ export const SESSION_TABS: readonly SessionTab[] = [
 /** Header (E01) and tabs of one session. The tab is in the address and only it is rendered. */
 @Component({
   selector: 'app-session-detail',
-  imports: [NgbNavModule, RouterLink, ExtractGrid, TimelineTab, TokensTab, DigestTab],
+  imports: [NgbNavModule, RouterLink, ExtractGrid, TimelineTab, PlansTab, TokensTab, DigestTab],
   templateUrl: './session-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -47,10 +77,15 @@ export class SessionDetailPage {
    * repo itself.
    */
   readonly path = input<string>();
+  /** The entry the Timeline tab jumps to. */
+  readonly entry = input<string>();
+  /** The tool call of that entry, when it is one. */
+  readonly tool = input<string>();
+  /** The subagent whose timeline is shown; absent: the main agent. */
+  readonly agent = input<string>();
 
-  private readonly http = inject(HttpClient);
+  private readonly sessionsApi = inject(SessionsService);
   private readonly router = inject(Router);
-  private readonly api = `${inject(BASE_PATH) as string}/api/v1`;
 
   protected readonly tabs = SESSION_TABS;
   protected readonly activeTab = computed(() => {
@@ -83,8 +118,8 @@ export class SessionDetailPage {
   });
 
   protected readonly detail = rxResource({
-    params: () => this.sessionUrl(),
-    stream: ({ params }) => this.http.get<SessionDetail>(this.api + params),
+    params: () => this.id(),
+    stream: ({ params }) => this.sessionsApi.getSession({ id: params }),
   });
   protected readonly notFound = computed(
     () => (this.detail.error() as HttpErrorResponse | undefined)?.status === 404,
@@ -127,6 +162,10 @@ export class SessionDetailPage {
 
   protected clearPath(): void {
     void this.router.navigate(['/sessions', this.id(), this.activeTab()]);
+  }
+
+  protected showMainAgent(): void {
+    void this.router.navigate(['/sessions', this.id(), 'timeline']);
   }
 
   protected select(event: NgbNavChangeEvent<string>): void {

@@ -8,6 +8,9 @@ import ccsa.store.grid.GridRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -46,10 +49,28 @@ public class ExtractController {
     this.mapper = mapper;
   }
 
+  /**
+   * One extract the server serves.
+   *
+   * @param id the extract id, such as {@code E03}
+   * @param title a short human-readable name
+   */
+  public record ExtractInfo(String id, String title) {}
+
+  @GetMapping
+  @Operation(operationId = "listExtracts", summary = "The extracts that have a grid")
+  public List<ExtractInfo> list() {
+    return ExtractCatalog.all().stream().map(e -> new ExtractInfo(e.id(), e.title())).toList();
+  }
+
   @PostMapping("/{extractId}/query")
   @Operation(
       operationId = "queryExtract",
-      summary = "Rows of one extract across sessions, in the AG Grid request format")
+      summary = "Rows of one extract across sessions, in the AG Grid request format",
+      description =
+          "For E03, filterModel may also hold stats.<dimension> filters (pattern, group, tool,"
+              + " project, session, model, agent, day, week), keeping the matched calls counted in"
+              + " the pattern statistics rows with those values. The exports take them too.")
   public ResponseEntity<RowsPage> query(
       @PathVariable("extractId") String extractId,
       @RequestParam(name = "includeSubagents", defaultValue = "true") boolean includeSubagents,
@@ -87,6 +108,13 @@ public class ExtractController {
       summary =
           "Streamed full-result export of an extract (csv, xlsx or json), honouring the grid filter"
               + " and sort model passed as JSON in the request parameter")
+  @ApiResponse(
+      responseCode = "200",
+      description = "OK",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+              schema = @Schema(type = "string", format = "binary")))
   public ResponseEntity<StreamingResponseBody> exportGet(
       @PathVariable("extractId") String extractId,
       @RequestParam(name = "format", defaultValue = "csv") String format,
@@ -99,6 +127,13 @@ public class ExtractController {
   @Operation(
       operationId = "exportExtractPost",
       summary = "Streamed full-result export of an extract, grid request in the body")
+  @ApiResponse(
+      responseCode = "200",
+      description = "OK",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+              schema = @Schema(type = "string", format = "binary")))
   public ResponseEntity<StreamingResponseBody> exportPost(
       @PathVariable("extractId") String extractId,
       @RequestParam(name = "format", defaultValue = "csv") String format,

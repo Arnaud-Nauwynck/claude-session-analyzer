@@ -3,6 +3,8 @@ package ccsa.cli;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.FileSystemRepoRootResolver;
 import ccsa.core.context.RepoRootResolver;
+import ccsa.core.extract.PlanFile;
+import ccsa.core.extract.PlanFileReader;
 import ccsa.core.extract.RepoFileIndex;
 import ccsa.core.extract.TodoFile;
 import ccsa.core.extract.TodoFileReader;
@@ -46,7 +48,21 @@ final class CliContext {
             repoRoots,
             Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
         .withTodoFiles(todoFiles(configDir))
+        .withPlanFiles(planFiles(configDir))
         .withRepoFiles(repoFiles);
+  }
+
+  /**
+   * The {@code plans/} files of the config dir for E11. An unreadable directory only leaves the
+   * plans unmatched, so it is reported on stderr and yields no files.
+   */
+  static List<PlanFile> planFiles(Path configDir) {
+    try {
+      return PlanFileReader.read(configDir);
+    } catch (IOException e) {
+      System.err.println("ccsa: cannot read plans/ of " + configDir + ": " + e.getMessage());
+      return List.of();
+    }
   }
 
   /**

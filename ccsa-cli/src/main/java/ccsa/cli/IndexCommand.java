@@ -92,7 +92,7 @@ final class IndexCommand implements Callable<Integer> {
       System.err.println("ccsa index: --poll needs --watch");
       return EXIT_USAGE;
     }
-    Path cfg = configDir != null ? configDir : DriftCommand.defaultConfigDir();
+    Path cfg = (configDir != null ? configDir : DriftCommand.defaultConfigDir()).toAbsolutePath();
     Path dir = home != null ? home : Database.defaultHome();
     // A bulk write (the first index, or --rebuild) leaves most of the file as free space that H2
     // does not return on its own; it is compacted once the database is closed.

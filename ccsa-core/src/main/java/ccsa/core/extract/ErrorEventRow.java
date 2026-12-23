@@ -17,6 +17,18 @@ import java.time.Instant;
  * @param kind the kind of event
  * @param tool the tool name when known, else null
  * @param messageHead the text of the event, single-lined and cut to 512 characters, or null
+ * @param apiError the {@code apiError} code of an API error entry, such as {@code
+ *     usage_limit_reached}, or null
+ * @param apiErrorType the {@code apiErrorType} of the entry, or null
+ * @param apiErrorStatus the HTTP status ({@code apiErrorStatus}), or null
+ * @param limitKind {@code apiErrorParams.limit_kind}, such as {@code session}, or null
+ * @param quotaType {@code quotaLimits.rateLimitType}, such as {@code five_hour}, or null
+ * @param quotaResetsAt when the quota resets ({@code quotaLimits.resetsAt}), or null
+ * @param failedResponseHadNoToolCall the flag of the same name, or null when absent
+ * @param denialAskedLater {@code toolDenialAskedLater} of a denied tool result (the user is asked
+ *     about the call when the turn ends), or null when absent
+ * @param refusalReason why a tool call was refused: the result text without the fixed {@code
+ *     toolRefusal.lead} and {@code toolRefusal.advice} around it, single-lined and cut, or null
  */
 public record ErrorEventRow(
     String sessionId,
@@ -26,7 +38,68 @@ public record ErrorEventRow(
     Instant ts,
     Kind kind,
     String tool,
-    String messageHead) {
+    String messageHead,
+    String apiError,
+    String apiErrorType,
+    Integer apiErrorStatus,
+    String limitKind,
+    String quotaType,
+    Instant quotaResetsAt,
+    Boolean failedResponseHadNoToolCall,
+    Boolean denialAskedLater,
+    String refusalReason) {
+
+  /** This event with the refusal details of its tool result. */
+  ErrorEventRow withRefusal(Boolean askedLater, String reason) {
+    return new ErrorEventRow(
+        sessionId,
+        agentId,
+        entryUuid,
+        toolUseId,
+        ts,
+        kind,
+        tool,
+        messageHead,
+        apiError,
+        apiErrorType,
+        apiErrorStatus,
+        limitKind,
+        quotaType,
+        quotaResetsAt,
+        failedResponseHadNoToolCall,
+        askedLater,
+        reason);
+  }
+
+  /** An event without API error or refusal details. */
+  static ErrorEventRow of(
+      String sessionId,
+      String agentId,
+      String entryUuid,
+      String toolUseId,
+      Instant ts,
+      Kind kind,
+      String tool,
+      String messageHead) {
+    return new ErrorEventRow(
+        sessionId,
+        agentId,
+        entryUuid,
+        toolUseId,
+        ts,
+        kind,
+        tool,
+        messageHead,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null);
+  }
 
   /** The kinds of error events. */
   public enum Kind {

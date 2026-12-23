@@ -4,6 +4,7 @@ import ccsa.core.schema.ColumnDef;
 import ccsa.core.schema.RowSchema;
 import ccsa.server.redact.RedactionService;
 import ccsa.store.Database;
+import ccsa.store.PatternStatsQuery;
 import ccsa.store.grid.GridColumn;
 import ccsa.store.grid.GridQueryTranslator;
 import ccsa.store.grid.GridRequest;
@@ -20,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import org.jooq.Condition;
 import org.jooq.Cursor;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -46,6 +48,9 @@ public class ExtractService {
 
   /** JDBC fetch size of a streaming export: rows held in memory at a time. */
   static final int EXPORT_FETCH_SIZE = 500;
+
+  /** Starts the filter ids that select E03 rows by pattern statistics dimensions. */
+  static final String STATS_PREFIX = "stats.";
 
   private final Database db;
   private final RedactionService redaction;
@@ -90,7 +95,9 @@ public class ExtractService {
 
   /** Runs a grid request against one extract. */
   public RowsPage query(ExtractCatalog.Entry e, GridRequest request) {
-    GridQueryTranslator.Translated tr = translator(e).translate(request);
+    Scoped scoped = statsScope(e, request);
+    GridQueryTranslator.Translated tr =
+        translator(e).translate(scoped.request(), scoped.condition());
     Map<String, String> names = namesBySql(e);
     List<Map<String, Object>> rows = new ArrayList<>();
     for (org.jooq.Record r : tr.rows().fetch()) {
@@ -111,7 +118,8 @@ public class ExtractService {
    * @return a source that feeds each row, as a map keyed like {@link #query}, to a sink
    */
   public RowSource export(ExtractCatalog.Entry e, GridRequest request) {
-    ResultQuery<?> query = translator(e).allRows(request);
+    Scoped scoped = statsScope(e, request);
+    ResultQuery<?> query = translator(e).allRows(scoped.request(), scoped.condition());
     Map<String, String> names = namesBySql(e);
     return sink -> {
       try (Cursor<?> cursor = query.fetchSize(EXPORT_FETCH_SIZE).fetchLazy()) {
@@ -120,6 +128,39 @@ public class ExtractService {
         }
       }
     };
+  }
+
+  /** A request without its statistics filters, and the condition those make. */
+  private record Scoped(GridRequest request, Condition condition) {}
+
+  /**
+   * Takes the {@value #STATS_PREFIX} filters out of an E03 request. They name the dimensions of the
+   * pattern statistics, several of which are not columns of the tool calls, and restrict the calls
+   * to those counted in the statistics rows with these values. Other extracts have no such filters:
+   * there they stay in the request, which rejects them as unknown columns.
+   */
+  private Scoped statsScope(ExtractCatalog.Entry e, GridRequest request) {
+    GridRequest r = request == null ? GridRequest.EMPTY : request;
+    Map<String, Filter> columns = new LinkedHashMap<>();
+    Map<String, Filter> stats = new LinkedHashMap<>();
+    if (r.filterModel() != null) {
+      r.filterModel()
+          .forEach(
+              (id, f) -> {
+                if (e.id().equals("E03") && id.startsWith(STATS_PREFIX)) {
+                  stats.put(id.substring(STATS_PREFIX.length()), f);
+                } else {
+                  columns.put(id, f);
+                }
+              });
+    }
+    if (stats.isEmpty()) {
+      return new Scoped(r, DSL.noCondition());
+    }
+    return new Scoped(
+        new GridRequest(r.startRow(), r.endRow(), r.sortModel(), columns, r.groupBy()),
+        PatternStatsQuery.matchedCalls(
+            dsl(), DSL.field(DSL.name("TOOL_CALL", "ID"), Object.class), stats));
   }
 
   /** Feeds every row of an export, one at a time, to a sink. */

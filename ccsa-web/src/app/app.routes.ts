@@ -42,33 +42,32 @@ export const routes: Routes = [
     title: 'File focus',
     loadComponent: () => import('./pages/focus/focus').then((m) => m.FocusPage),
   },
+  { path: 'extracts', pathMatch: 'full', redirectTo: 'extracts/E03' },
   {
     path: 'extracts/:extractId',
-    component: Screen,
-    data: { title: 'Extract explorer', description: 'Any extract across sessions.' },
+    title: 'Extract explorer',
+    loadComponent: () => import('./pages/extracts').then((m) => m.ExtractsPage),
   },
   {
     path: 'patterns',
-    component: Screen,
-    data: { title: 'Tool patterns', description: 'Pattern list, editor and live preview.' },
+    title: 'Tool patterns',
+    loadComponent: () => import('./pages/patterns/patterns').then((m) => m.PatternsPage),
   },
   {
     path: 'stats/patterns',
-    component: Screen,
-    data: { title: 'Pattern stats', description: 'Statistics per pattern (E17).' },
+    title: 'Pattern stats',
+    loadComponent: () =>
+      import('./pages/pattern-stats/pattern-stats').then((m) => m.PatternStatsPage),
   },
   {
     path: 'search',
-    component: Screen,
-    data: { title: 'Search', description: 'Full-text hits (E16).' },
+    title: 'Search',
+    loadComponent: () => import('./pages/search/search').then((m) => m.SearchPage),
   },
   {
     path: 'index',
-    component: Screen,
-    data: {
-      title: 'Index status',
-      description: 'Last runs, skipped lines, drift report and running jobs.',
-    },
+    title: 'Index status',
+    loadComponent: () => import('./pages/index-status/index-status').then((m) => m.IndexStatusPage),
   },
   {
     path: '**',

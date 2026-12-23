@@ -53,7 +53,7 @@ public final class PatternStatsQuery {
       "(SELECT x.*, CASE WHEN x.seq - MAX(CASE WHEN x.is_error THEN x.seq END) OVER ("
           + "PARTITION BY x.pattern_id, x.session, x.agent_id ORDER BY x.seq"
           + " ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) <= 3 THEN 1 ELSE 0 END AS retry"
-          + " FROM (SELECT m.pattern_id, p.name AS pattern, g.name AS pattern_group, t.tool,"
+          + " FROM (SELECT t.id AS call_id, m.pattern_id, p.name AS pattern, g.name AS pattern_group, t.tool,"
           + " s.project, t.session_id AS session, t.agent_id, q.model,"
           + " CASE WHEN t.agent_id IS NULL THEN 'main' ELSE 'sub' END AS agent,"
           + " CAST(CAST(t.ts AS DATE) AS VARCHAR) AS d,"
@@ -145,7 +145,8 @@ public final class PatternStatsQuery {
       boolean fromDays =
           callFilters.isEmpty()
               && keys.stream()
-                  .allMatch(d -> d.column().equals("pattern") || d.column().equals("pattern_group"));
+                  .allMatch(
+                      d -> d.column().equals("pattern") || d.column().equals("pattern_group"));
       addDaily(dsl, fact, where, keys, page, fromDays);
       // A page shorter than its block ends the result, so the total follows from it; the count
       // query would aggregate every match again. An empty page past the first row says nothing
@@ -163,6 +164,22 @@ public final class PatternStatsQuery {
     } catch (SQLException e) {
       throw new IllegalStateException("cannot read pattern statistics", e);
     }
+  }
+
+  /**
+   * The condition on {@code tool_call} that keeps the calls counted in the statistics rows these
+   * dimension filters (and {@code ts}) select: matched calls only, as in {@link #query}.
+   *
+   * @param callId the id column of {@code tool_call}
+   * @throws BadGridRequestException if a filter names something else
+   */
+  public static Condition matchedCalls(
+      DSLContext dsl, Field<Object> callId, Map<String, Filter> filters) {
+    Table<?> fact = DSL.table(FACT).as("f");
+    return callId.in(
+        dsl.select(field("call_id"))
+            .from(fact)
+            .where(factTranslator(dsl, fact).condition(filters)));
   }
 
   /**

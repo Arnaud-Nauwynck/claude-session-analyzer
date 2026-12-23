@@ -3,6 +3,7 @@
  * reads and writes them (PRD §REST API). Kept free of Angular and of the grid.
  */
 import type { ColumnDef } from '../api/model/column-def';
+import type { GridRequest as ApiGridRequest } from '../api/model/grid-request';
 
 export type { ColumnDef };
 
@@ -38,6 +39,10 @@ export interface GridRequest {
   readonly filterModel: FilterModel;
   readonly groupBy?: readonly string[];
 }
+
+/** The request as the generated client types it, which is looser and has mutable arrays. */
+export const toApiRequest = (request: GridRequest): ApiGridRequest =>
+  request as unknown as ApiGridRequest;
 
 export interface RowsPage {
   readonly rows: Row[];

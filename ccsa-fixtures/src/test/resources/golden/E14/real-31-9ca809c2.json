@@ -1,0 +1,59 @@
+{
+  "sessionId" : "9ca809c2-75e9-4c86-8414-eeea5bad7c54",
+  "project" : "-mnt-nvme970-arn-clause-session-analyzer",
+  "cwd" : "/mnt/nvme970/arn/clause-session-analyzer",
+  "repoRoot" : "/mnt/nvme970/arn/clause-session-analyzer",
+  "gitBranch" : "main",
+  "gitBranches" : [ "main" ],
+  "start" : "2026-12-22T23:11:35.251Z",
+  "end" : "2026-12-22T23:11:36.095Z",
+  "durationMs" : 844,
+  "models" : [ "<synthetic>" ],
+  "turns" : 1,
+  "userPrompts" : 1,
+  "toolCalls" : 0,
+  "title" : "Work on bead bead-qye. You (ralph-1964332) have already claimed it: the assignee shown by bd show is you, so this is not",
+  "ccVersion" : "2.1.356",
+  "ccVersions" : [ "2.1.356" ],
+  "resumed" : false,
+  "parentSessionId" : null,
+  "subagentCount" : 0,
+  "tokens" : {
+    "input" : 0,
+    "output" : 0,
+    "cacheRead" : 0,
+    "cacheCreation" : 0
+  },
+  "goal" : "Work on bead bead-qye. You (ralph-1964332) have already claimed it: the assignee shown by bd show is you, so this is not another worker's claim. Run 'bd show bead-qye' for the details. Implement it and run the relevant tests. Do not commit, push or discard changes in this repository. If the bead nee…",
+  "lastPrompts" : [ ],
+  "filesChanged" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "heuristicOnlyFilesHidden" : 0,
+  "commands" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "errors" : {
+    "total" : 1,
+    "shown" : [ {
+      "kind" : "API_ERROR",
+      "tool" : null,
+      "ts" : "2026-12-22T23:11:36.095Z",
+      "message" : "You've hit your 5-hour limit · resets 2:10am (Europe/Paris) · out of usage credits",
+      "agentId" : null
+    } ]
+  },
+  "tasks" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "todoMismatches" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
+  "todoCheckError" : null,
+  "openItems" : [ ]
+}
+

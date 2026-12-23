@@ -71,6 +71,9 @@ public final class SessionSummaryExtractor implements Extractor<SessionSummaryRo
     Optional<String> branch = lastOnMainChain(s, byUuid, e -> e.header().gitBranch());
     Optional<String> version = lastOnMainChain(s, byUuid, e -> e.header().version());
 
+    Optional<String> kind =
+        lastOnMainChain(s, byUuid, e -> e.raw().path("sessionKind").asText(null));
+
     Set<String> models = new TreeSet<>();
     Map<String, TokenUsage> perMessage = new HashMap<>();
     int userPrompts = 0;
@@ -138,7 +141,9 @@ public final class SessionSummaryExtractor implements Extractor<SessionSummaryRo
         tokens.input(),
         tokens.output(),
         tokens.cacheRead(),
-        tokens.cacheCreation());
+        tokens.cacheCreation(),
+        s.continuedInSessionId(),
+        kind.orElse(null));
   }
 
   /** The header value of the last main-chain entry that has one. */

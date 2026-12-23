@@ -1,0 +1,5 @@
+{"pattern":"(unclassified)","group":null,"count":166}
+{"pattern":"edit-java","group":"edits","count":6}
+{"pattern":"git-commit","group":"vcs","count":2}
+{"pattern":"git-status","group":"vcs","count":2}
+{"pattern":"mcp-any","group":"mcp","count":2}

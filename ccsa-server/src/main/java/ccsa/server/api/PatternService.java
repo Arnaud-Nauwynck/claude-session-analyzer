@@ -277,8 +277,7 @@ public class PatternService {
           lock.lock();
           try {
             PatternSet full =
-                PatternCompiler.compile(
-                    list().stream().map(Stored::def).toList(), matchMode());
+                PatternCompiler.compile(list().stream().map(Stored::def).toList(), matchMode());
             long[] done = {0};
             long[] calls = {
               PatternCatalog.tools(db).stream().mapToLong(PatternCatalog.ToolCount::calls).sum()
@@ -317,8 +316,7 @@ public class PatternService {
         throw new IllegalArgumentException("reserved pattern name: " + d.name());
       }
     }
-    PatternCompiler.compile(
-        defs.stream().map(d -> enabled(d)).toList(), matchMode());
+    PatternCompiler.compile(defs.stream().map(d -> enabled(d)).toList(), matchMode());
   }
 
   private static PatternDef enabled(PatternDef d) {

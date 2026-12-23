@@ -4,6 +4,11 @@
     <button type="button" class="btn btn-sm btn-outline-secondary" (click)="load()">Retry</button>
   </div>
 }
+@if (targetMissing()) {
+  <div class="alert alert-warning py-1 target-missing" role="alert">
+    The entry {{ target() }} is not in this timeline.
+  </div>
+}
 @if (done() && !rows().length) {
   <p class="text-body-secondary empty-state">The timeline of this session is empty.</p>
 }
@@ -13,6 +18,9 @@
     *cdkVirtualFor="let row of rows(); trackBy: trackRow; templateCacheSize: 0"
     class="timeline-row border-bottom overflow-hidden d-flex flex-column"
     [class.expanded]="expanded().has(row.index)"
+    [class.target]="row.index === targetIndex()"
+    [class.bg-warning-subtle]="row.index === targetIndex()"
+    [attr.aria-current]="row.index === targetIndex() ? 'true' : null"
   >
     <div class="summary d-flex align-items-center gap-2 px-2 flex-shrink-0">
       <button

@@ -162,6 +162,36 @@ class RedactorTest {
   }
 
   @Test
+  void accountAndOrganizationUuidsAreReplacedWithZeroUuids() {
+    Redactor r = redactor();
+    String line =
+        "{\"type\":\"session-owner\",\"accountUuid\":\"11111111-2222-4333-8444-555555555555\","
+            + "\"nested\":{\"organizationUuid\":\"66666666-2222-4333-8444-555555555555\","
+            + "\"preCompactOrganizations\":[\"66666666-2222-4333-8444-555555555555\"]}}";
+    String redacted =
+        "{\"type\":\"session-owner\",\"accountUuid\":\"00000000-0000-4000-8000-00000000000a\","
+            + "\"nested\":{\"organizationUuid\":\"00000000-0000-4000-8000-00000000000b\","
+            + "\"preCompactOrganizations\":[\"00000000-0000-4000-8000-00000000000b\"]}}";
+    assertThat(r.redactLine(line)).isEqualTo(redacted);
+    assertThat(r.counts()).containsEntry("identity", 3);
+    Redactor second = redactor();
+    assertThat(second.redactLine(redacted)).isEqualTo(redacted);
+    assertThat(second.counts()).isEmpty();
+  }
+
+  @Test
+  void identityUuidsInTruncatedOrQuotedJsonAreReplaced() {
+    assertThat(
+            redactor().redactLine("{\"accountUuid\":\"11111111-2222-4333-8444-555555555555\",\"cw"))
+        .isEqualTo("{\"accountUuid\":\"00000000-0000-4000-8000-00000000000a\",\"cw");
+    assertThat(
+            redactor()
+                .redactText(
+                    "{\\\"organizationUuid\\\": \\\"66666666-2222-4333-8444-555555555555\\\"}"))
+        .isEqualTo("{\\\"organizationUuid\\\": \\\"00000000-0000-4000-8000-00000000000b\\\"}");
+  }
+
+  @Test
   void redactingTwiceIsIdempotent() {
     String[] lines = {
       "{\"uuid\":\"u1\",\"cwd\":\"/home/alice/proj\",\"message\":{\"content\":\"sk-ant-aaaaaaaaaaaa"

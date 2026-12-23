@@ -52,6 +52,8 @@
                 <p class="text-body-secondary empty-state">
                   {{ t.title }} ({{ extract }}) is not available yet.
                 </p>
+              } @else if (t.id === 'plans') {
+                <app-plans-tab [sessionId]="session" />
               } @else {
                 @if (t.id === 'files' && path(); as only) {
                   <div class="alert alert-info d-flex align-items-center gap-2 py-1 path-filter">
@@ -68,6 +70,8 @@
                 <app-extract-grid
                   [filters]="t.id === 'files' ? pathFilters() : {}"
                   [rowFilter]="t.id === 'files' ? pathRows() : null"
+                  [tree]="t.tree ?? null"
+                  [columnsShown]="t.columns ?? []"
                   rowModel="clientSide"
                   height="60vh"
                   [gridId]="'session-' + extract"
@@ -76,7 +80,27 @@
                 />
               }
             } @else if (t.id === 'timeline') {
-              <app-timeline-tab [sessionId]="session" />
+              @if (agent(); as agentId) {
+                <div class="alert alert-info d-flex align-items-center gap-2 py-1 agent-filter">
+                  <span class="text-break">Timeline of subagent {{ agentId }}</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary ms-auto"
+                    (click)="showMainAgent()"
+                  >
+                    Show main agent
+                  </button>
+                </div>
+              }
+              <!-- Another agent has another timeline, loaded afresh. -->
+              @for (shown of [agent()]; track shown) {
+                <app-timeline-tab
+                  [sessionId]="session"
+                  [agentId]="shown"
+                  [target]="entry()"
+                  [targetTool]="tool()"
+                />
+              }
             } @else if (t.id === 'tokens') {
               <app-tokens-tab [sessionId]="session" />
             } @else {

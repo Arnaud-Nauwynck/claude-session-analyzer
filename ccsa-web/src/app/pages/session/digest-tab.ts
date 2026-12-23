@@ -1,15 +1,13 @@
-import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  computed,
   inject,
   input,
   signal,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BASE_PATH } from '../../api/variables';
+import { SessionsService } from '../../api/api/sessions.service';
 import { LazyMessageViewer } from '../../viewer/lazy-message-viewer';
 
 /** The fact digest (E14): Markdown preview, copy, and download as Markdown or JSON. */
@@ -51,18 +49,13 @@ import { LazyMessageViewer } from '../../viewer/lazy-message-viewer';
 export class DigestTab {
   readonly sessionId = input.required<string>();
 
-  private readonly http = inject(HttpClient);
+  private readonly sessionsApi = inject(SessionsService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly api = `${inject(BASE_PATH) as string}/api/v1`;
-  private readonly url = computed(
-    () => `${this.api}/sessions/${encodeURIComponent(this.sessionId())}/digest`,
-  );
 
   protected readonly message = signal('');
   protected readonly digest = rxResource({
-    params: () => this.url(),
-    stream: ({ params }) =>
-      this.http.get(params, { params: { format: 'md' }, responseType: 'text' }),
+    params: () => this.sessionId(),
+    stream: ({ params }) => this.sessionsApi.getSessionDigest({ id: params, format: 'md' }),
   });
 
   protected async copy(): Promise<void> {
@@ -76,11 +69,14 @@ export class DigestTab {
 
   protected download(format: 'md' | 'json'): void {
     this.message.set('');
-    this.http
-      .get(this.url(), { params: { format }, responseType: 'blob' })
+    this.sessionsApi
+      .getSessionDigest({ id: this.sessionId(), format })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (blob) => {
+        next: (text) => {
+          const blob = new Blob([text], {
+            type: format === 'md' ? 'text/markdown' : 'application/json',
+          });
           const link = document.createElement('a');
           link.href = URL.createObjectURL(blob);
           link.download = `digest-${this.sessionId()}.${format}`;

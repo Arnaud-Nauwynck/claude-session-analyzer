@@ -141,6 +141,84 @@
         },
         "type": "object"
       },
+      "Drift": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/DriftFinding"
+            },
+            "type": "array"
+          },
+          "runId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "DriftFinding": {
+        "properties": {
+          "acknowledged": {
+            "type": "boolean"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "example": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "line": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ExtractInfo": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FileHistory": {
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "pathId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "Filter": {
         "properties": {
           "conditions": {
@@ -243,6 +321,43 @@
         },
         "type": "object"
       },
+      "IngestRun": {
+        "properties": {
+          "driftCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "durationMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "entries": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "files": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "finished": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "skippedLines": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Job": {
         "properties": {
           "error": {
@@ -282,6 +397,29 @@
           "total": {
             "format": "int64",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "MatchModeSetting": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "FIRST",
+              "ALL"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MemoryFile": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -460,6 +598,38 @@
         },
         "type": "object"
       },
+      "ProjectMemory": {
+        "properties": {
+          "encodedDir": {
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryFile"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Prompt": {
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Redaction": {
         "properties": {
           "enabled": {
@@ -619,6 +789,22 @@
         },
         "type": "object"
       },
+      "SavedMatchMode": {
+        "properties": {
+          "jobId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "FIRST",
+              "ALL"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "SavedPattern": {
         "properties": {
           "jobId": {
@@ -639,6 +825,56 @@
           },
           "rule": {
             "$ref": "#/components/schemas/Stored"
+          }
+        },
+        "type": "object"
+      },
+      "SearchHit": {
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "entryUuid": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "PROMPT",
+              "ASSISTANT",
+              "COMMAND"
+            ],
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "toolUseId": {
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SearchPage": {
+        "properties": {
+          "lastRow": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -722,9 +958,6 @@
             "type": "integer"
           }
         },
-        "type": "object"
-      },
-      "StreamingResponseBody": {
         "type": "object"
       },
       "Summary": {
@@ -842,6 +1075,25 @@
           }
         },
         "type": "object"
+      },
+      "Version": {
+        "properties": {
+          "backupTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "existed": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
       }
     }
   },
@@ -851,6 +1103,30 @@
   },
   "openapi": "3.0.1",
   "paths": {
+    "/api/v1/extracts": {
+      "get": {
+        "operationId": "listExtracts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExtractInfo"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The extracts that have a grid",
+        "tags": [
+          "extracts"
+        ]
+      }
+    },
     "/api/v1/extracts/{extractId}/export": {
       "get": {
         "operationId": "exportExtract",
@@ -893,9 +1169,10 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/octet-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/StreamingResponseBody"
+                  "format": "binary",
+                  "type": "string"
                 }
               }
             },
@@ -949,9 +1226,10 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/octet-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/StreamingResponseBody"
+                  "format": "binary",
+                  "type": "string"
                 }
               }
             },
@@ -966,6 +1244,7 @@
     },
     "/api/v1/extracts/{extractId}/query": {
       "post": {
+        "description": "For E03, filterModel may also hold stats.<dimension> filters (pattern, group, tool, project, session, model, agent, day, week), keeping the matched calls counted in the pattern statistics rows with those values. The exports take them too.",
         "operationId": "queryExtract",
         "parameters": [
           {
@@ -998,7 +1277,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RowsPage"
                 }
@@ -1029,7 +1308,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/ColumnDef"
@@ -1079,7 +1358,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "type": "string"
@@ -1103,7 +1382,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/Stored"
@@ -1135,7 +1414,7 @@
         "responses": {
           "201": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SavedRule"
                 }
@@ -1166,7 +1445,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Preview"
                 }
@@ -1198,7 +1477,7 @@
         "responses": {
           "202": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "additionalProperties": {
                     "format": "int64",
@@ -1232,7 +1511,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Stored"
                 }
@@ -1271,7 +1550,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SavedRule"
                 }
@@ -1315,6 +1594,70 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "First UTC day, inclusive",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last UTC day, inclusive",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Session id",
+            "in": "query",
+            "name": "session",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git branch",
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tool pattern name",
+            "in": "query",
+            "name": "pattern",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "'tool' leaves out the Bash heuristic",
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "tool"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Count the calls made by subagents",
+            "in": "query",
+            "name": "includeSubagents",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
           }
         ],
         "requestBody": {
@@ -1329,7 +1672,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RowsPage"
                 }
@@ -1374,12 +1717,76 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "First UTC day, inclusive",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last UTC day, inclusive",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Session id",
+            "in": "query",
+            "name": "session",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git branch",
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tool pattern name",
+            "in": "query",
+            "name": "pattern",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "'tool' leaves out the Bash heuristic",
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "tool"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Count the calls made by subagents",
+            "in": "query",
+            "name": "includeSubagents",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "additionalProperties": {
@@ -1395,6 +1802,46 @@
           }
         },
         "summary": "Children of a directory with all counters; without parentId, the repo roots",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/files/{pathId}/history": {
+      "get": {
+        "operationId": "getFileHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pathId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileHistory"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Backed up versions of a file in a session, and its current content, secrets masked",
         "tags": [
           "files"
         ]
@@ -1429,6 +1876,70 @@
               "default": "subtree",
               "type": "string"
             }
+          },
+          {
+            "description": "First UTC day, inclusive",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last UTC day, inclusive",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Session id",
+            "in": "query",
+            "name": "session",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git branch",
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tool pattern name",
+            "in": "query",
+            "name": "pattern",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "'tool' leaves out the Bash heuristic",
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "tool"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Count the calls made by subagents",
+            "in": "query",
+            "name": "includeSubagents",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
           }
         ],
         "requestBody": {
@@ -1443,7 +1954,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RowsPage"
                 }
@@ -1491,7 +2002,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Context"
                 }
@@ -1536,12 +2047,76 @@
               "default": "subtree",
               "type": "string"
             }
+          },
+          {
+            "description": "First UTC day, inclusive",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last UTC day, inclusive",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Session id",
+            "in": "query",
+            "name": "session",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git branch",
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tool pattern name",
+            "in": "query",
+            "name": "pattern",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "'tool' leaves out the Bash heuristic",
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "tool"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Count the calls made by subagents",
+            "in": "query",
+            "name": "includeSubagents",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "additionalProperties": {
@@ -1583,12 +2158,76 @@
               "default": "subtree",
               "type": "string"
             }
+          },
+          {
+            "description": "First UTC day, inclusive",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last UTC day, inclusive",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Session id",
+            "in": "query",
+            "name": "session",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git branch",
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tool pattern name",
+            "in": "query",
+            "name": "pattern",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "'tool' leaves out the Bash heuristic",
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "tool"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Count the calls made by subagents",
+            "in": "query",
+            "name": "includeSubagents",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "additionalProperties": {
@@ -1630,12 +2269,76 @@
               "default": "subtree",
               "type": "string"
             }
+          },
+          {
+            "description": "First UTC day, inclusive",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last UTC day, inclusive",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Session id",
+            "in": "query",
+            "name": "session",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git branch",
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tool pattern name",
+            "in": "query",
+            "name": "pattern",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "'tool' leaves out the Bash heuristic",
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "tool"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Count the calls made by subagents",
+            "in": "query",
+            "name": "includeSubagents",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Summary"
                 }
@@ -1650,13 +2353,142 @@
         ]
       }
     },
+    "/api/v1/history/prompts": {
+      "get": {
+        "operationId": "getPromptHistory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Prompt"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Newest prompts of history.jsonl, optionally of one directory or containing q",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/index/run": {
+      "post": {
+        "operationId": "runIndex",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Starts an incremental re-index job, or returns the one already under way",
+        "tags": [
+          "index"
+        ]
+      }
+    },
+    "/api/v1/index/runs": {
+      "get": {
+        "operationId": "getIngestRuns",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IngestRun"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The last ingest runs, newest first",
+        "tags": [
+          "index"
+        ]
+      }
+    },
+    "/api/v1/index/runs/{id}/drift": {
+      "get": {
+        "operationId": "getDriftReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Drift"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Unknown entry types, block types and fields found by one ingest run",
+        "tags": [
+          "index"
+        ]
+      }
+    },
     "/api/v1/index/status": {
       "get": {
         "operationId": "getIndexStatus",
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IndexStatus"
                 }
@@ -1668,6 +2500,30 @@
         "summary": "Indexed session count and redaction match counts per rule",
         "tags": [
           "index"
+        ]
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "operationId": "getActiveJobs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Job"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The queued and running jobs",
+        "tags": [
+          "jobs"
         ]
       }
     },
@@ -1688,7 +2544,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Job"
                 }
@@ -1741,7 +2597,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/Pattern"
@@ -1773,7 +2629,7 @@
         "responses": {
           "201": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SavedPattern"
                 }
@@ -1851,7 +2707,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ImportResult"
                 }
@@ -1861,6 +2717,56 @@
           }
         },
         "summary": "Imports a YAML pattern file",
+        "tags": [
+          "patterns"
+        ]
+      }
+    },
+    "/api/v1/patterns/match-mode": {
+      "get": {
+        "operationId": "getMatchMode",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchModeSetting"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The global match mode",
+        "tags": [
+          "patterns"
+        ]
+      },
+      "put": {
+        "operationId": "setMatchMode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchModeSetting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMatchMode"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Changes the global match mode and starts a re-match job",
         "tags": [
           "patterns"
         ]
@@ -1882,7 +2788,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Preview"
                 }
@@ -1915,7 +2821,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/Unclassified"
@@ -1950,7 +2856,7 @@
         "responses": {
           "202": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "additionalProperties": {
                     "format": "int64",
@@ -1984,7 +2890,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Pattern"
                 }
@@ -2023,7 +2929,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SavedPattern"
                 }
@@ -2044,7 +2950,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/ProjectItem"
@@ -2059,6 +2965,113 @@
         "summary": "Projects with session count, last activity and token totals, most recent first",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{encodedDir}/memory": {
+      "get": {
+        "operationId": "getProjectMemory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "encodedDir",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectMemory"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The memory files of a project, read on demand, secrets masked",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "startRow",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "endRow",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Prompts, assistant text and Bash commands holding every word of q, newest first, rows startRow (inclusive) to endRow (exclusive)",
+        "tags": [
+          "search"
         ]
       }
     },
@@ -2077,7 +3090,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RowsPage"
                 }
@@ -2108,7 +3121,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionDetail"
                 }
@@ -2148,7 +3161,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "text/markdown": {
                 "schema": {
                   "type": "string"
                 }
@@ -2182,21 +3195,30 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object"
                 }
               }
             },
             "description": "OK"
           }
         },
-        "summary": "Raw JSON of one entry, read from the JSONL file or its archive, secrets masked",
+        "summary": "Raw JSON of one entry, read from the JSONL file or its archive, secrets masked unless a local request asks to reveal them",
         "tags": [
           "sessions"
         ]
@@ -2235,7 +3257,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionRows"
                 }
@@ -2279,12 +3301,29 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "conversation",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "agentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Timeline"
                 }
@@ -2293,7 +3332,7 @@
             "description": "OK"
           }
         },
-        "summary": "Prompts and tool calls of a session, in time order, secrets masked, paged by cursor",
+        "summary": "Prompts and tool calls of a session, in time order, secrets masked, paged by cursor; conversation=true keeps one agent only (the main one, or agentId) and adds its assistant text",
         "tags": [
           "sessions"
         ]
@@ -2345,7 +3384,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Settings"
                 }
@@ -2389,7 +3428,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page"
                 }
@@ -2430,7 +3469,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "additionalProperties": {
@@ -2457,7 +3496,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/ToolCount"

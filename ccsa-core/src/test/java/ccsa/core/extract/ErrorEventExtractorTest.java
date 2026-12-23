@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ccsa.core.session.Session;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,44 @@ class ErrorEventExtractorTest {
               assertThat(r.kind()).isEqualTo(ErrorEventRow.Kind.TOOL_REJECTED);
               assertThat(r.tool()).isEqualTo("Bash");
             });
+  }
+
+  @Test
+  void apiErrorDetailsOfARealUsageLimitAreMapped() throws IOException {
+    assertThat(rows("real-31-9ca809c2"))
+        .filteredOn(r -> r.kind() == ErrorEventRow.Kind.API_ERROR)
+        .singleElement()
+        .satisfies(
+            r -> {
+              assertThat(r.apiError()).isEqualTo("usage_limit_reached");
+              assertThat(r.apiErrorType()).isEqualTo("rate_limit_error");
+              assertThat(r.apiErrorStatus()).isEqualTo(429);
+              assertThat(r.limitKind()).isEqualTo("session");
+              assertThat(r.quotaType()).isEqualTo("five_hour");
+              assertThat(r.quotaResetsAt()).isEqualTo(Instant.parse("2026-12-23T01:10:00Z"));
+              assertThat(r.failedResponseHadNoToolCall()).isTrue();
+            });
+  }
+
+  @Test
+  void refusalDetailsOfARealClassifierDenialAreMapped() throws IOException {
+    assertThat(rows("real-33-e1aa2bc4"))
+        .filteredOn(r -> r.refusalReason() != null)
+        .isNotEmpty()
+        .allSatisfy(
+            r -> {
+              assertThat(r.refusalReason()).isEqualTo("[Destructive or Unwanted Actions].");
+              assertThat(r.denialAskedLater()).isTrue();
+            });
+  }
+
+  @Test
+  void sessionKindOfARealBackgroundSessionIsMapped() throws IOException {
+    SessionSummaryExtractor extractor = new SessionSummaryExtractor();
+    assertThat(GoldenHarness.sessions("real-33-e1aa2bc4", null))
+        .flatMap(s -> extractor.extract(s, GoldenHarness.CTX).toList())
+        .extracting(SessionSummaryRow::sessionKind)
+        .contains("bg");
   }
 
   @Test

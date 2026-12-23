@@ -202,6 +202,11 @@ public final class GridQueryTranslator {
    * @throws BadGridRequestException if the request names unknown columns or is malformed
    */
   public Translated translate(GridRequest request) {
+    return translate(request, DSL.noCondition());
+  }
+
+  /** As {@link #translate(GridRequest)}, over the rows that also meet the caller's condition. */
+  public Translated translate(GridRequest request, Condition extra) {
     GridRequest r = request == null ? GridRequest.EMPTY : request;
     int start = r.startRow() == null ? 0 : r.startRow();
     if (start < 0) {
@@ -214,7 +219,7 @@ public final class GridQueryTranslator {
     if (end - start > MAX_BLOCK_SIZE) {
       throw new BadGridRequestException("at most " + MAX_BLOCK_SIZE + " rows per request");
     }
-    Condition where = filters(r.filterModel());
+    Condition where = filters(r.filterModel()).and(extra);
     List<String> groupBy = r.groupBy() == null ? List.of() : r.groupBy();
     if (groupBy.isEmpty()) {
       return plain(r, where, start, end - start);
@@ -303,8 +308,13 @@ public final class GridQueryTranslator {
    * @throws BadGridRequestException if the request names unknown columns or filters
    */
   public ResultQuery<?> allRows(GridRequest request) {
+    return allRows(request, DSL.noCondition());
+  }
+
+  /** As {@link #allRows(GridRequest)}, over the rows that also meet the caller's condition. */
+  public ResultQuery<?> allRows(GridRequest request, Condition extra) {
     GridRequest r = request == null ? GridRequest.EMPTY : request;
-    Condition where = filters(r.filterModel());
+    Condition where = filters(r.filterModel()).and(extra);
     return plainSelect(r, where, null, null);
   }
 

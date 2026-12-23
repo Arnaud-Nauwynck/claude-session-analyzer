@@ -83,6 +83,7 @@ public class FileController {
   }
 
   @PostMapping("/tree")
+  @FileFilterParameters
   @Operation(
       operationId = "getFileTree",
       summary = "Children of a directory with all counters; without parentId, the repo roots")
@@ -99,6 +100,7 @@ public class FileController {
   }
 
   @PostMapping("/query")
+  @FileFilterParameters
   @Operation(
       operationId = "queryFiles",
       summary = "Flat grid of files or directories with their counters (grid request format)")
@@ -123,6 +125,7 @@ public class FileController {
   }
 
   @GetMapping("/{pathId}/summary")
+  @FileFilterParameters
   @Operation(operationId = "getFileSummary", summary = "Counter tiles of one file or directory")
   public Summary summary(
       @PathVariable("pathId") long pathId,
@@ -145,6 +148,7 @@ public class FileController {
   }
 
   @PostMapping("/{pathId}/messages/query")
+  @FileFilterParameters
   @Operation(
       operationId = "queryFileMessages",
       summary = "Grid of the tool calls that targeted a file or directory, one row per call")
@@ -202,6 +206,7 @@ public class FileController {
   }
 
   @GetMapping("/{pathId}/series")
+  @FileFilterParameters
   @Operation(operationId = "getFileSeries", summary = "Events per kind per day or ISO week")
   public List<Map<String, Object>> series(
       @PathVariable("pathId") long pathId,
@@ -220,6 +225,7 @@ public class FileController {
   }
 
   @GetMapping("/{pathId}/sessions")
+  @FileFilterParameters
   @Operation(
       operationId = "getFileSessions",
       summary = "Sessions that touched a file or directory, with counts per kind")

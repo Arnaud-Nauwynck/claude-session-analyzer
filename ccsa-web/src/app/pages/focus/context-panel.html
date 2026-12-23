@@ -43,6 +43,25 @@
     [filePath]="input().filePath"
     [edits]="input().edits"
   />
+  @if (historyFailed()) {
+    <div class="alert alert-warning mt-2" role="alert">The file history could not be loaded.</div>
+  } @else if (change(); as d) {
+    <section class="mt-2" data-testid="file-history">
+      <h3 class="h6">File before and after</h3>
+      <p class="small text-body-secondary">
+        From {{ d.from }} to {{ d.to }}; this can include more than this call.
+      </p>
+      @if (d.edits) {
+        <app-lazy-message-viewer
+          [content]="d.content"
+          [filePath]="input().filePath"
+          [edits]="d.edits"
+        />
+      } @else {
+        <p class="text-body-secondary">One of the two versions is not available.</p>
+      }
+    </section>
+  }
   <h3 class="h6 mt-2">Result head</h3>
   @if (c.resultHead) {
     <app-lazy-message-viewer kind="tool-result" [content]="c.resultHead" />

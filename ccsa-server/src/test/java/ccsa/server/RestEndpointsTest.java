@@ -61,7 +61,8 @@ class RestEndpointsTest {
             + ENTRY_UUID
             + "\",\"sessionId\":\""
             + S2
-            + "\",\"timestamp\":\"2026-12-20T11:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"hello\"}}\n";
+            + "\",\"timestamp\":\"2026-12-20T11:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"hello\"},"
+            + "\"note\":\"sk-ant-api03-FAKEFAKEFAKEFAKEFAKE0123456789\"}\n";
     String reply =
         "{\"type\":\"assistant\",\"uuid\":\"uuid-rest-reply\",\"parentUuid\":\""
             + ENTRY_UUID
@@ -307,6 +308,18 @@ class RestEndpointsTest {
   }
 
   @Test
+  void conversationTimelineOfOneSubagent() throws IOException {
+    JsonNode agent =
+        JSON.readTree(
+            rest.getForEntity(
+                    "/api/v1/sessions/" + S1 + "/timeline?conversation=true&agentId=agent-1",
+                    String.class)
+                .getBody());
+    assertThat(agent.get("items")).hasSize(1);
+    assertThat(agent.get("items").get(0).get("agentId").asText()).isEqualTo("agent-1");
+  }
+
+  @Test
   void timelineRejectsBadLimitAndCursor() {
     assertThat(
             rest.getForEntity("/api/v1/sessions/" + S1 + "/timeline?limit=0", String.class)
@@ -409,6 +422,29 @@ class RestEndpointsTest {
   }
 
   @Test
+  void rawEntryIsMaskedUnlessALocalRequestRevealsIt() {
+    String url = "/api/v1/sessions/" + S2 + "/entries/" + ENTRY_UUID;
+
+    ResponseEntity<String> masked = rest.getForEntity(url, String.class);
+    assertThat(masked.getHeaders().getFirst("X-Ccsa-Reveal")).isEqualTo("available");
+    assertThat(masked.getBody()).contains("<REDACTED:token>").doesNotContain("FAKEFAKE");
+
+    ResponseEntity<String> revealed = rest.getForEntity(url + "?reveal=true", String.class);
+    assertThat(revealed.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(revealed.getHeaders().getFirst("X-Ccsa-Redaction")).isEqualTo("revealed");
+    assertThat(revealed.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(revealed.getBody()).contains("FAKEFAKE");
+
+    HttpHeaders proxied = new HttpHeaders();
+    proxied.set("X-Forwarded-For", "10.0.0.5");
+    ResponseEntity<String> refused =
+        rest.exchange(
+            url + "?reveal=true", HttpMethod.GET, new HttpEntity<>(proxied), String.class);
+    assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    assertThat(refused.getBody()).doesNotContain("FAKEFAKE");
+  }
+
+  @Test
   void digestRendersInMarkdownAndJson() {
     ResponseEntity<String> md =
         rest.getForEntity("/api/v1/sessions/" + S2 + "/digest", String.class);
@@ -442,6 +478,28 @@ class RestEndpointsTest {
             "queryExtract",
             "getExtractSchema",
             "getExtractValues");
+  }
+
+  @Test
+  void openApiDeclaresTheFileFilters() throws IOException {
+    String doc = rest.getForEntity("/v3/api-docs", String.class).getBody();
+    JsonNode paths = JSON.readTree(doc).get("paths");
+    for (String path :
+        new String[] {
+          "/tree",
+          "/query",
+          "/{pathId}/summary",
+          "/{pathId}/messages/query",
+          "/{pathId}/series",
+          "/{pathId}/sessions"
+        }) {
+      JsonNode operation = paths.get("/api/v1/files" + path).elements().next();
+      assertThat(operation.get("parameters"))
+          .extracting(p -> p.get("name").asText())
+          .as(path)
+          .contains("from", "to", "session", "branch", "pattern", "source", "includeSubagents")
+          .doesNotContain("params");
+    }
   }
 
   private ResponseEntity<String> postJson(String url, String json) {

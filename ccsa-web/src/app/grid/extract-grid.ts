@@ -26,6 +26,7 @@ import type {
   RowClickedEvent,
 } from 'ag-grid-community';
 import { Observable, of } from 'rxjs';
+import { SettingsService } from '../api/api/settings.service';
 import { BASE_PATH } from '../api/variables';
 import { agGridTheme } from '../theme/ag-theme';
 import { ThemeService } from '../theme/theme.service';
@@ -45,6 +46,13 @@ import {
   toServerFilterModel,
 } from './grid-model';
 import { EntryRef, RawEntryPanel } from './raw-entry-panel';
+import { TreeCell, TreeState } from './tree-cell';
+
+/** The indented first column of a grid of tree rows (`path` and `depth`, in tree order). */
+export interface TreeColumn {
+  readonly headerName: string;
+  readonly label: (row: Row) => string;
+}
 
 /** The filter component of `multi` columns. */
 export const GRID_MULTI_FILTER = new InjectionToken<unknown>('GRID_MULTI_FILTER', {
@@ -84,11 +92,21 @@ export class ExtractGrid {
   readonly columnsShown = input<readonly string[]>([]);
   /** Which rows of the client-side model are shown; null: all of them. */
   readonly rowFilter = input<((row: Row) => boolean) | null>(null);
+  /**
+   * Shows the rows of the client-side model as an indented tree. Sorting is off, as it would break
+   * the tree order.
+   */
+  readonly tree = input<TreeColumn | null>(null);
   /** A row was clicked, or Enter pressed on one of its cells. */
   readonly rowOpened = output<Row>();
+  /** The schema, once loaded. */
+  readonly columnsLoaded = output<readonly ColumnDef[]>();
 
+  // Rows, columns and export are read from the URLs given as inputs, which the generated services
+  // (one typed method per endpoint) cannot take.
   private readonly http = inject(HttpClient);
   private readonly api = `${inject(BASE_PATH) as string}/api/v1`;
+  private readonly settingsApi = inject(SettingsService);
   private readonly multiFilter = inject(GRID_MULTI_FILTER);
   private readonly theme = inject(ThemeService);
   private readonly destroyRef = inject(DestroyRef);
@@ -112,7 +130,7 @@ export class ExtractGrid {
   });
 
   private readonly settings = rxResource({
-    stream: () => this.http.get<{ redaction?: { enabled?: boolean } }>(`${this.api}/settings`),
+    stream: () => this.settingsApi.getSettings(),
   });
   /** True unless the server says it masks secrets. */
   protected readonly unredacted = computed(
@@ -155,27 +173,48 @@ export class ExtractGrid {
     () => this.columns()?.some((c) => c.name === 'agentId') ?? false,
   );
 
+  private readonly treeState = new TreeState();
+  protected readonly gridOptions = computed(() => (this.tree() ? this.treeState.gridOptions : {}));
+
   /** Only which columns are fixed shapes the column definitions, not the filter values. */
   private readonly fixedColumns = computed(() => Object.keys(this.filters()).sort().join());
 
   protected readonly colDefs = computed<ColDef[] | null>(() => {
     this.fixedColumns();
     const schema = this.columns();
-    return (
-      schema &&
-      arrangeColumns(
-        buildColDefs(schema, {
-          groupBy: this.groupBy(),
-          fixedFilters: untracked(this.filters),
-          clientSide: this.clientSide(),
-          multiFilter: this.multiFilter,
-          valuesUrl: untracked(this.schemaUrl).replace(/\/schema$/, '/values'),
-          openRawEntry: (sessionId, entryUuid) => this.entry.set({ sessionId, entryUuid }),
-        }),
-        this.columnsShown(),
-      )
+    if (!schema) {
+      return null;
+    }
+    const defs = arrangeColumns(
+      buildColDefs(schema, {
+        groupBy: this.groupBy(),
+        fixedFilters: untracked(this.filters),
+        clientSide: this.clientSide(),
+        multiFilter: this.multiFilter,
+        valuesUrl: untracked(this.schemaUrl).replace(/\/schema$/, '/values'),
+        openRawEntry: (sessionId, entryUuid) => this.entry.set({ sessionId, entryUuid }),
+      }),
+      // A grouped view shows its keys and aggregates, whatever the plain view shows.
+      this.groupBy().length ? [] : this.columnsShown(),
     );
+    const tree = this.tree();
+    return tree
+      ? [this.treeColDef(tree), ...defs.map((d) => ({ ...d, sortable: false, sort: null }))]
+      : defs;
   });
+
+  private treeColDef(tree: TreeColumn): ColDef {
+    return {
+      colId: 'tree',
+      headerName: tree.headerName,
+      pinned: 'left',
+      width: 320,
+      sortable: false,
+      valueGetter: ({ data }) => (data ? tree.label(data as Row) : ''),
+      cellRenderer: TreeCell,
+      cellRendererParams: { tree: this.treeState },
+    };
+  }
 
   /** The grouped form of a grid has other columns, so it keeps its own state. */
   private readonly stateKey = computed(() => [this.gridId(), ...this.groupBy()].join(':'));
@@ -194,9 +233,21 @@ export class ExtractGrid {
   protected readonly blockSize = CACHE_BLOCK_SIZE;
   protected readonly maxBlocks = MAX_BLOCKS_IN_CACHE;
 
-  private readonly grid = signal<GridApi | null>(null);
+  /** The ready grid and the instance key it was built for. */
+  private readonly ready = signal<{ api: GridApi; instance: string } | null>(null);
+  /** Null also while the grid of an outdated instance is still up. */
+  private readonly grid = computed(() => {
+    const ready = this.ready();
+    return ready && ready.instance === this.instance() ? ready.api : null;
+  });
 
   constructor() {
+    effect(() => {
+      const columns = this.columns();
+      if (columns) {
+        untracked(() => this.columnsLoaded.emit(columns));
+      }
+    });
     // A new datasource drops the cached blocks: on start, and when what it queries changes.
     effect(() => {
       const grid = this.grid();
@@ -251,11 +302,11 @@ export class ExtractGrid {
   protected onGridReady(event: GridReadyEvent): void {
     // Before the datasource is set, so the first request already has the stored sort and filters.
     restoreState(event.api, this.stateKey());
-    this.grid.set(event.api);
+    this.ready.set({ api: event.api, instance: this.instance() });
   }
 
   protected onGridDestroyed(): void {
-    this.grid.set(null);
+    this.ready.set(null);
   }
 
   protected save(): void {

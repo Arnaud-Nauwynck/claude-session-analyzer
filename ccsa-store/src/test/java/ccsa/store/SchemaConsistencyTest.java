@@ -2,12 +2,15 @@ package ccsa.store;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ccsa.core.extract.AssistantTextRow;
 import ccsa.core.extract.AssistantTurnRow;
 import ccsa.core.extract.BashCallRow;
 import ccsa.core.extract.ErrorEventRow;
 import ccsa.core.extract.FileEventRow;
+import ccsa.core.extract.PlanRow;
 import ccsa.core.extract.PromptRow;
 import ccsa.core.extract.SessionSummaryRow;
+import ccsa.core.extract.SubagentRow;
 import ccsa.core.extract.TaskEventRow;
 import ccsa.core.extract.ToolCallRow;
 import ccsa.core.schema.ColumnDef;
@@ -43,8 +46,11 @@ class SchemaConsistencyTest {
     m.put(BashCallRow.class, "bash_cmd");
     m.put(PromptRow.class, "prompt");
     m.put(ErrorEventRow.class, "error_event");
+    m.put(SubagentRow.class, "agent");
     m.put(FileEventRow.class, "file_event");
     m.put(TaskEventRow.class, "task_event");
+    m.put(PlanRow.class, "plan");
+    m.put(AssistantTextRow.class, "assistant_text");
     return m;
   }
 

@@ -225,6 +225,48 @@ class PatternApiTest {
   }
 
   @Test
+  @Order(7)
+  void toolCallsFilteredByStatisticsDimensions() throws Exception {
+    // The calls below a statistics row: matched calls only, so as many as the row counts.
+    String pattern = "\"stats.pattern\":{\"filterType\":\"multi\",\"values\":[\"ls\"]}";
+    assertThat(callCount(pattern)).isEqualTo(60);
+    // The day of the first row, as the statistics name it, with every other key of that row.
+    JsonNode row = stats("?groupBy=pattern,project,group,model,day", "{}").at("/rows/0");
+    StringBuilder keys = new StringBuilder(pattern);
+    for (String key : new String[] {"project", "group", "model", "day"}) {
+      keys.append(",\"stats.")
+          .append(key)
+          .append("\":{\"filterType\":\"multi\",\"values\":[")
+          .append(row.get(key))
+          .append("]}");
+    }
+    assertThat(callCount(keys.toString())).isEqualTo(row.get("calls").asLong()).isLessThan(60);
+    assertThat(callCount(pattern + ",\"status\":{\"filterType\":\"multi\",\"values\":[\"ERROR\"]}"))
+        .isEqualTo(6);
+    assertThat(callCount("\"stats.agent\":{\"filterType\":\"multi\",\"values\":[\"sub\"]}"))
+        .isZero();
+
+    assertThat(
+            send(
+                    HttpMethod.POST,
+                    "/extracts/E03/query",
+                    "{\"filterModel\":{\"stats.nope\":{\"filterType\":\"multi\",\"values\":[1]}}}")
+                .getStatusCode())
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(
+            send(HttpMethod.POST, "/extracts/E06/query", "{\"filterModel\":{" + pattern + "}}")
+                .getStatusCode())
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
+  private long callCount(String filters) throws IOException {
+    ResponseEntity<String> r =
+        send(HttpMethod.POST, "/extracts/E03/query", "{\"filterModel\":{" + filters + "}}");
+    assertThat(r.getStatusCode()).as(r.getBody()).isEqualTo(HttpStatus.OK);
+    return JSON.readTree(r.getBody()).get("lastRow").asLong();
+  }
+
+  @Test
   @Order(8)
   void yamlExportImportsBackUnchanged() throws Exception {
     String yaml = rest.getForObject("/api/v1/patterns/export", String.class);
@@ -271,9 +313,7 @@ class PatternApiTest {
           send(
               HttpMethod.POST,
               "/patterns",
-              "{\"name\":\""
-                  + name
-                  + "\",\"syntax\":\"RULE\",\"expression\":\"Bash(npm run:*)\"}");
+              "{\"name\":\"" + name + "\",\"syntax\":\"RULE\",\"expression\":\"Bash(npm run:*)\"}");
       awaitJob(JSON.readTree(r.getBody()).get("jobId").asLong());
     }
     assertThat(matchesOf("npm-one")).isEqualTo(5);

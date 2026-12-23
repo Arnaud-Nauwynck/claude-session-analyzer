@@ -19,6 +19,8 @@ import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 // @ts-ignore
 import { Context } from '../model/context';
 // @ts-ignore
+import { FileHistory } from '../model/file-history';
+// @ts-ignore
 import { GridRequest } from '../model/grid-request';
 // @ts-ignore
 import { RowsPage } from '../model/rows-page';
@@ -31,6 +33,11 @@ import { Configuration }                                     from '../configurat
 import { BaseService } from '../api.base.service';
 
 
+export interface GetFileHistoryRequestParams {
+    pathId: number;
+    session: string;
+}
+
 export interface GetFileMessageContextRequestParams {
     pathId: number;
     toolUseId: string;
@@ -41,28 +48,98 @@ export interface GetFileSeriesRequestParams {
     pathId: number;
     bucket?: string;
     scope?: string;
+    /** First UTC day, inclusive */
+    from?: string;
+    /** Last UTC day, inclusive */
+    to?: string;
+    /** Session id */
+    session?: string;
+    /** Git branch */
+    branch?: string;
+    /** Tool pattern name */
+    pattern?: string;
+    /** \&#39;tool\&#39; leaves out the Bash heuristic */
+    source?: 'all' | 'tool';
+    /** Count the calls made by subagents */
+    includeSubagents?: boolean;
 }
 
 export interface GetFileSessionsRequestParams {
     pathId: number;
     scope?: string;
+    /** First UTC day, inclusive */
+    from?: string;
+    /** Last UTC day, inclusive */
+    to?: string;
+    /** Session id */
+    session?: string;
+    /** Git branch */
+    branch?: string;
+    /** Tool pattern name */
+    pattern?: string;
+    /** \&#39;tool\&#39; leaves out the Bash heuristic */
+    source?: 'all' | 'tool';
+    /** Count the calls made by subagents */
+    includeSubagents?: boolean;
 }
 
 export interface GetFileSummaryRequestParams {
     pathId: number;
     scope?: string;
+    /** First UTC day, inclusive */
+    from?: string;
+    /** Last UTC day, inclusive */
+    to?: string;
+    /** Session id */
+    session?: string;
+    /** Git branch */
+    branch?: string;
+    /** Tool pattern name */
+    pattern?: string;
+    /** \&#39;tool\&#39; leaves out the Bash heuristic */
+    source?: 'all' | 'tool';
+    /** Count the calls made by subagents */
+    includeSubagents?: boolean;
 }
 
 export interface GetFileTreeRequestParams {
     parentId?: number;
     depth?: number;
     project?: string;
+    /** First UTC day, inclusive */
+    from?: string;
+    /** Last UTC day, inclusive */
+    to?: string;
+    /** Session id */
+    session?: string;
+    /** Git branch */
+    branch?: string;
+    /** Tool pattern name */
+    pattern?: string;
+    /** \&#39;tool\&#39; leaves out the Bash heuristic */
+    source?: 'all' | 'tool';
+    /** Count the calls made by subagents */
+    includeSubagents?: boolean;
 }
 
 export interface QueryFileMessagesRequestParams {
     pathId: number;
     kind?: string;
     scope?: string;
+    /** First UTC day, inclusive */
+    from?: string;
+    /** Last UTC day, inclusive */
+    to?: string;
+    /** Session id */
+    session?: string;
+    /** Git branch */
+    branch?: string;
+    /** Tool pattern name */
+    pattern?: string;
+    /** \&#39;tool\&#39; leaves out the Bash heuristic */
+    source?: 'all' | 'tool';
+    /** Count the calls made by subagents */
+    includeSubagents?: boolean;
     gridRequest?: GridRequest;
 }
 
@@ -70,6 +147,20 @@ export interface QueryFilesRequestParams {
     type?: string;
     project?: string;
     under?: number;
+    /** First UTC day, inclusive */
+    from?: string;
+    /** Last UTC day, inclusive */
+    to?: string;
+    /** Session id */
+    session?: string;
+    /** Git branch */
+    branch?: string;
+    /** Tool pattern name */
+    pattern?: string;
+    /** \&#39;tool\&#39; leaves out the Bash heuristic */
+    source?: 'all' | 'tool';
+    /** Count the calls made by subagents */
+    includeSubagents?: boolean;
     gridRequest?: GridRequest;
 }
 
@@ -84,6 +175,79 @@ export class FilesService extends BaseService {
     }
 
     /**
+     * Backed up versions of a file in a session, and its current content, secrets masked
+     * @endpoint get /api/v1/files/{pathId}/history
+     * @param requestParameters
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getFileHistory(requestParameters: GetFileHistoryRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<FileHistory>;
+    public getFileHistory(requestParameters: GetFileHistoryRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<FileHistory>>;
+    public getFileHistory(requestParameters: GetFileHistoryRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<FileHistory>>;
+    public getFileHistory(requestParameters: GetFileHistoryRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        const pathId = requestParameters?.pathId;
+        if (pathId === null || pathId === undefined) {
+            throw new Error('Required parameter pathId was null or undefined when calling getFileHistory.');
+        }
+        const session = requestParameters?.session;
+        if (session === null || session === undefined) {
+            throw new Error('Required parameter session was null or undefined when calling getFileHistory.');
+        }
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'session',
+            <any>session,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/files/${this.configuration.encodeParam({name: "pathId", value: pathId, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}/history`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<FileHistory>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Triggering prompt, assistant text, input and result head of a call that targeted a path
      * @endpoint get /api/v1/files/{pathId}/messages/{toolUseId}/context
      * @param requestParameters
@@ -91,10 +255,10 @@ export class FilesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getFileMessageContext(requestParameters: GetFileMessageContextRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Context>;
-    public getFileMessageContext(requestParameters: GetFileMessageContextRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Context>>;
-    public getFileMessageContext(requestParameters: GetFileMessageContextRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Context>>;
-    public getFileMessageContext(requestParameters: GetFileMessageContextRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getFileMessageContext(requestParameters: GetFileMessageContextRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Context>;
+    public getFileMessageContext(requestParameters: GetFileMessageContextRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Context>>;
+    public getFileMessageContext(requestParameters: GetFileMessageContextRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Context>>;
+    public getFileMessageContext(requestParameters: GetFileMessageContextRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         const pathId = requestParameters?.pathId;
         if (pathId === null || pathId === undefined) {
             throw new Error('Required parameter pathId was null or undefined when calling getFileMessageContext.');
@@ -119,7 +283,7 @@ export class FilesService extends BaseService {
         let localVarHeaders = this.defaultHeaders;
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -165,16 +329,23 @@ export class FilesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getFileSeries(requestParameters: GetFileSeriesRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<{ [key: string]: object; }>>;
-    public getFileSeries(requestParameters: GetFileSeriesRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<{ [key: string]: object; }>>>;
-    public getFileSeries(requestParameters: GetFileSeriesRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<{ [key: string]: object; }>>>;
-    public getFileSeries(requestParameters: GetFileSeriesRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getFileSeries(requestParameters: GetFileSeriesRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<{ [key: string]: object; }>>;
+    public getFileSeries(requestParameters: GetFileSeriesRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<{ [key: string]: object; }>>>;
+    public getFileSeries(requestParameters: GetFileSeriesRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<{ [key: string]: object; }>>>;
+    public getFileSeries(requestParameters: GetFileSeriesRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         const pathId = requestParameters?.pathId;
         if (pathId === null || pathId === undefined) {
             throw new Error('Required parameter pathId was null or undefined when calling getFileSeries.');
         }
         const bucket = requestParameters?.bucket;
         const scope = requestParameters?.scope;
+        const from = requestParameters?.from;
+        const to = requestParameters?.to;
+        const session = requestParameters?.session;
+        const branch = requestParameters?.branch;
+        const pattern = requestParameters?.pattern;
+        const source = requestParameters?.source;
+        const includeSubagents = requestParameters?.includeSubagents;
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -196,10 +367,73 @@ export class FilesService extends BaseService {
         );
 
 
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'from',
+            <any>from,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'to',
+            <any>to,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'session',
+            <any>session,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'branch',
+            <any>branch,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'pattern',
+            <any>pattern,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'source',
+            <any>source,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'includeSubagents',
+            <any>includeSubagents,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
         let localVarHeaders = this.defaultHeaders;
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -245,15 +479,22 @@ export class FilesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getFileSessions(requestParameters: GetFileSessionsRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<{ [key: string]: object; }>>;
-    public getFileSessions(requestParameters: GetFileSessionsRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<{ [key: string]: object; }>>>;
-    public getFileSessions(requestParameters: GetFileSessionsRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<{ [key: string]: object; }>>>;
-    public getFileSessions(requestParameters: GetFileSessionsRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getFileSessions(requestParameters: GetFileSessionsRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<{ [key: string]: object; }>>;
+    public getFileSessions(requestParameters: GetFileSessionsRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<{ [key: string]: object; }>>>;
+    public getFileSessions(requestParameters: GetFileSessionsRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<{ [key: string]: object; }>>>;
+    public getFileSessions(requestParameters: GetFileSessionsRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         const pathId = requestParameters?.pathId;
         if (pathId === null || pathId === undefined) {
             throw new Error('Required parameter pathId was null or undefined when calling getFileSessions.');
         }
         const scope = requestParameters?.scope;
+        const from = requestParameters?.from;
+        const to = requestParameters?.to;
+        const session = requestParameters?.session;
+        const branch = requestParameters?.branch;
+        const pattern = requestParameters?.pattern;
+        const source = requestParameters?.source;
+        const includeSubagents = requestParameters?.includeSubagents;
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -266,10 +507,73 @@ export class FilesService extends BaseService {
         );
 
 
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'from',
+            <any>from,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'to',
+            <any>to,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'session',
+            <any>session,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'branch',
+            <any>branch,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'pattern',
+            <any>pattern,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'source',
+            <any>source,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'includeSubagents',
+            <any>includeSubagents,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
         let localVarHeaders = this.defaultHeaders;
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -315,15 +619,22 @@ export class FilesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getFileSummary(requestParameters: GetFileSummaryRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Summary>;
-    public getFileSummary(requestParameters: GetFileSummaryRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Summary>>;
-    public getFileSummary(requestParameters: GetFileSummaryRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Summary>>;
-    public getFileSummary(requestParameters: GetFileSummaryRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getFileSummary(requestParameters: GetFileSummaryRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Summary>;
+    public getFileSummary(requestParameters: GetFileSummaryRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Summary>>;
+    public getFileSummary(requestParameters: GetFileSummaryRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Summary>>;
+    public getFileSummary(requestParameters: GetFileSummaryRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         const pathId = requestParameters?.pathId;
         if (pathId === null || pathId === undefined) {
             throw new Error('Required parameter pathId was null or undefined when calling getFileSummary.');
         }
         const scope = requestParameters?.scope;
+        const from = requestParameters?.from;
+        const to = requestParameters?.to;
+        const session = requestParameters?.session;
+        const branch = requestParameters?.branch;
+        const pattern = requestParameters?.pattern;
+        const source = requestParameters?.source;
+        const includeSubagents = requestParameters?.includeSubagents;
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -336,10 +647,73 @@ export class FilesService extends BaseService {
         );
 
 
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'from',
+            <any>from,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'to',
+            <any>to,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'session',
+            <any>session,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'branch',
+            <any>branch,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'pattern',
+            <any>pattern,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'source',
+            <any>source,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'includeSubagents',
+            <any>includeSubagents,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
         let localVarHeaders = this.defaultHeaders;
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -385,13 +759,20 @@ export class FilesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getFileTree(requestParameters?: GetFileTreeRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<Array<{ [key: string]: object; }>>;
-    public getFileTree(requestParameters?: GetFileTreeRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<{ [key: string]: object; }>>>;
-    public getFileTree(requestParameters?: GetFileTreeRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<{ [key: string]: object; }>>>;
-    public getFileTree(requestParameters?: GetFileTreeRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getFileTree(requestParameters?: GetFileTreeRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<{ [key: string]: object; }>>;
+    public getFileTree(requestParameters?: GetFileTreeRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<{ [key: string]: object; }>>>;
+    public getFileTree(requestParameters?: GetFileTreeRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<{ [key: string]: object; }>>>;
+    public getFileTree(requestParameters?: GetFileTreeRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         const parentId = requestParameters?.parentId;
         const depth = requestParameters?.depth;
         const project = requestParameters?.project;
+        const from = requestParameters?.from;
+        const to = requestParameters?.to;
+        const session = requestParameters?.session;
+        const branch = requestParameters?.branch;
+        const pattern = requestParameters?.pattern;
+        const source = requestParameters?.source;
+        const includeSubagents = requestParameters?.includeSubagents;
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -422,10 +803,73 @@ export class FilesService extends BaseService {
         );
 
 
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'from',
+            <any>from,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'to',
+            <any>to,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'session',
+            <any>session,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'branch',
+            <any>branch,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'pattern',
+            <any>pattern,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'source',
+            <any>source,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'includeSubagents',
+            <any>includeSubagents,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
         let localVarHeaders = this.defaultHeaders;
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -471,16 +915,23 @@ export class FilesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public queryFileMessages(requestParameters: QueryFileMessagesRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<RowsPage>;
-    public queryFileMessages(requestParameters: QueryFileMessagesRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RowsPage>>;
-    public queryFileMessages(requestParameters: QueryFileMessagesRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RowsPage>>;
-    public queryFileMessages(requestParameters: QueryFileMessagesRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public queryFileMessages(requestParameters: QueryFileMessagesRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RowsPage>;
+    public queryFileMessages(requestParameters: QueryFileMessagesRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RowsPage>>;
+    public queryFileMessages(requestParameters: QueryFileMessagesRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RowsPage>>;
+    public queryFileMessages(requestParameters: QueryFileMessagesRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         const pathId = requestParameters?.pathId;
         if (pathId === null || pathId === undefined) {
             throw new Error('Required parameter pathId was null or undefined when calling queryFileMessages.');
         }
         const kind = requestParameters?.kind;
         const scope = requestParameters?.scope;
+        const from = requestParameters?.from;
+        const to = requestParameters?.to;
+        const session = requestParameters?.session;
+        const branch = requestParameters?.branch;
+        const pattern = requestParameters?.pattern;
+        const source = requestParameters?.source;
+        const includeSubagents = requestParameters?.includeSubagents;
         const gridRequest = requestParameters?.gridRequest;
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -503,10 +954,73 @@ export class FilesService extends BaseService {
         );
 
 
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'from',
+            <any>from,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'to',
+            <any>to,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'session',
+            <any>session,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'branch',
+            <any>branch,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'pattern',
+            <any>pattern,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'source',
+            <any>source,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'includeSubagents',
+            <any>includeSubagents,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
         let localVarHeaders = this.defaultHeaders;
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -562,13 +1076,20 @@ export class FilesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public queryFiles(requestParameters?: QueryFilesRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<RowsPage>;
-    public queryFiles(requestParameters?: QueryFilesRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RowsPage>>;
-    public queryFiles(requestParameters?: QueryFilesRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RowsPage>>;
-    public queryFiles(requestParameters?: QueryFilesRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public queryFiles(requestParameters?: QueryFilesRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RowsPage>;
+    public queryFiles(requestParameters?: QueryFilesRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RowsPage>>;
+    public queryFiles(requestParameters?: QueryFilesRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RowsPage>>;
+    public queryFiles(requestParameters?: QueryFilesRequestParams, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         const type = requestParameters?.type;
         const project = requestParameters?.project;
         const under = requestParameters?.under;
+        const from = requestParameters?.from;
+        const to = requestParameters?.to;
+        const session = requestParameters?.session;
+        const branch = requestParameters?.branch;
+        const pattern = requestParameters?.pattern;
+        const source = requestParameters?.source;
+        const includeSubagents = requestParameters?.includeSubagents;
         const gridRequest = requestParameters?.gridRequest;
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -600,10 +1121,73 @@ export class FilesService extends BaseService {
         );
 
 
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'from',
+            <any>from,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'to',
+            <any>to,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'session',
+            <any>session,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'branch',
+            <any>branch,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'pattern',
+            <any>pattern,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'source',
+            <any>source,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'includeSubagents',
+            <any>includeSubagents,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
         let localVarHeaders = this.defaultHeaders;
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);

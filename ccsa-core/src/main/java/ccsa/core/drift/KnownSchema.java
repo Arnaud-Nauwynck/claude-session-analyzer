@@ -30,6 +30,7 @@ final class KnownSchema {
           "atis-latch",
           "attachment",
           "call-started",
+          "continued-in",
           "cost-state",
           "data-flow-records",
           "derived-from",
@@ -85,9 +86,21 @@ final class KnownSchema {
           "user.turnPosition",
           "user.toolEndsTurn",
           "user.turnPromptId",
+          "user.acceptedSuggestion",
+          "user.mcpMeta",
+          "user.sourceToolUseID",
+          "user.toolCallEnded",
+          "user.toolResultWriteKind",
           // assistant
           "assistant.advisorModel",
           "assistant.apiBlockIndex",
+          "assistant.apiError",
+          "assistant.apiErrorParams",
+          "assistant.apiErrorStatus",
+          "assistant.apiErrorType",
+          "assistant.failedResponseHadNoToolCall",
+          "assistant.quotaLimits",
+          "assistant.requestSessionId",
           "assistant.attributionAgent",
           "assistant.attributionMcpServer",
           "assistant.attributionMcpTool",
@@ -146,7 +159,8 @@ final class KnownSchema {
           "logicalParentUuid",
           "level",
           "durationMs",
-          "isCompactSummary");
+          "isCompactSummary",
+          "sessionKind");
 
   private static final Map<String, Set<String>> ENTRY_FIELDS =
       Map.of(
@@ -158,7 +172,9 @@ final class KnownSchema {
                       "sourceToolAssistantUUID",
                       "isVisibleInTranscriptOnly",
                       "thinkingMetadata",
-                      "todos")),
+                      "todos",
+                      "toolDenialAskedLater",
+                      "toolRefusal")),
           "assistant", with(Set.of("message", "isApiErrorMessage", "error")),
           "system",
               with(

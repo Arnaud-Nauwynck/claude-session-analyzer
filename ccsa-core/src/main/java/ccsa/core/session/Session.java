@@ -15,8 +15,10 @@ import java.util.Map;
  * @param cwd the first working directory found in the entries, or null
  * @param gitBranches the distinct git branches, sorted
  * @param versions the distinct Claude Code versions, sorted
- * @param resumed true when the main file starts with entries that belong to another session
- * @param parentSessionId the session the resumed entries belong to, or null
+ * @param resumed true when the session was resumed or forked; see {@link SessionAssembler}
+ * @param parentSessionId the session it was resumed or forked from, or null (also null when it was
+ *     resumed in its own file)
+ * @param continuedInSessionId the session the conversation continued in, or null
  * @param firstTimestamp the earliest entry timestamp, or null
  * @param lastTimestamp the latest entry timestamp, or null
  * @param entries every kept entry, in tree order; entries without a uuid come last
@@ -31,6 +33,7 @@ public record Session(
     List<String> versions,
     boolean resumed,
     String parentSessionId,
+    String continuedInSessionId,
     Instant firstTimestamp,
     Instant lastTimestamp,
     List<SessionEntry> entries,

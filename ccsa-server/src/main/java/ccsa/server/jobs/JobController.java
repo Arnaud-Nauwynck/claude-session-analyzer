@@ -2,6 +2,7 @@ package ccsa.server.jobs;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +22,12 @@ public class JobController {
 
   public JobController(JobService jobs) {
     this.jobs = jobs;
+  }
+
+  @GetMapping
+  @Operation(operationId = "getActiveJobs", summary = "The queued and running jobs")
+  public List<Job> active() {
+    return jobs.active();
   }
 
   @GetMapping("/{id}")

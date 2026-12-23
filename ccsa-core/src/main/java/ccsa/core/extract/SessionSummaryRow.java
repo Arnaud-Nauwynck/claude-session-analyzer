@@ -26,14 +26,17 @@ import java.util.List;
  *     characters), or null
  * @param ccVersion the Claude Code version last seen on the main chain, or null
  * @param ccVersions the distinct Claude Code versions, sorted
- * @param isResumed true when the session resumes another one
- * @param parentSessionId the session it resumes, or null
+ * @param isResumed true when the session was resumed or forked
+ * @param parentSessionId the session it was resumed or forked from, or null
  * @param subagentCount the number of subagents
  * @param entryUuid the uuid of the first entry of the session
  * @param inputTokens input tokens, once per {@code message.id}
  * @param outputTokens output tokens, once per {@code message.id}
  * @param cacheReadTokens cache read tokens, once per {@code message.id}
  * @param cacheCreationTokens cache creation tokens, once per {@code message.id}
+ * @param continuedInSessionId the session the conversation continued in, or null
+ * @param sessionKind the {@code sessionKind} last seen on the main chain, such as {@code bg} for a
+ *     background session, or null
  */
 public record SessionSummaryRow(
     String sessionId,
@@ -59,7 +62,9 @@ public record SessionSummaryRow(
     long inputTokens,
     long outputTokens,
     long cacheReadTokens,
-    long cacheCreationTokens) {
+    long cacheCreationTokens,
+    String continuedInSessionId,
+    @Column(filter = FilterType.MULTI) String sessionKind) {
 
   public SessionSummaryRow {
     gitBranches = List.copyOf(gitBranches);

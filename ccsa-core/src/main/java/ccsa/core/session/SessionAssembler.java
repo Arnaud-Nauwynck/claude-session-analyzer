@@ -33,7 +33,10 @@ import java.util.TreeSet;
  *       its parent's prefix looks the same in the file (the copied entries keep the parent's {@code
  *       sessionId}), so the decision is: a copied prefix is reported as {@code resumed} with the
  *       copied-from session as parent. The fork itself is visible in the tree, as a fork point in
- *       the parent's file, not in this one.
+ *       the parent's file, not in this one. Without a copied prefix, a {@code derived-from} entry
+ *       ending in {@code via: "fork"} also names the parent, and a {@code SessionStart:resume} hook
+ *       entry marks a session resumed in its own file (no parent). A {@code continued-in} entry
+ *       names the successor.
  *   <li><b>Tree.</b> Entries are linked by {@code parentUuid}. The main chain runs from the root to
  *       the latest non-sidechain leaf of the main agent (max timestamp, then earliest position). A
  *       fork point has more than one non-sidechain child.
@@ -118,12 +121,23 @@ public final class SessionAssembler {
       }
       break;
     }
+    if (!resumed) {
+      String forkedFrom = forkParentOf(sessionId, entries);
+      if (forkedFrom != null) {
+        resumed = true;
+        parentSessionId = forkedFrom;
+      }
+    }
     if (!resumed && resolver != null) {
       String owner = predecessorOf(nodes, resolver);
       if (owner != null && !owner.equals(sessionId)) {
         resumed = true;
         parentSessionId = owner;
       }
+    }
+    // Resuming in place appends to the same file: there is no parent, only the hook's trace.
+    if (!resumed) {
+      resumed = hasResumeHook(sessionId, entries);
     }
 
     Set<String> branches = new TreeSet<>();
@@ -159,11 +173,58 @@ public final class SessionAssembler {
         List.copyOf(versions),
         resumed,
         parentSessionId,
+        continuedInOf(sessionId, entries),
         first,
         last,
         entries,
         mainChain,
         agents);
+  }
+
+  /**
+   * The session this one was forked from: the last item of the latest {@code derived-from} entry of
+   * this session, when it is {@code via: "fork"}. A later item such as {@code via: "clear"} means a
+   * new conversation was started after the fork, so it is not one any more.
+   */
+  private static String forkParentOf(String sessionId, List<SessionEntry> entries) {
+    String parent = null;
+    for (SessionEntry se : entries) {
+      if (!isOwnMainEntry(sessionId, se, "derived-from")) {
+        continue;
+      }
+      JsonNode sessions = se.entry().raw().path("sessions");
+      JsonNode latest = sessions.path(sessions.size() - 1);
+      String id = latest.path("id").asText(null);
+      parent = "fork".equals(latest.path("via").asText()) && !sessionId.equals(id) ? id : null;
+    }
+    return parent;
+  }
+
+  /** The {@code continuedInSessionId} of the latest {@code continued-in} entry, or null. */
+  private static String continuedInOf(String sessionId, List<SessionEntry> entries) {
+    String next = null;
+    for (SessionEntry se : entries) {
+      if (isOwnMainEntry(sessionId, se, "continued-in")) {
+        next = se.entry().raw().path("continuedInSessionId").asText(null);
+      }
+    }
+    return next;
+  }
+
+  /** Whether a {@code SessionStart:resume} hook ran for this session. */
+  private static boolean hasResumeHook(String sessionId, List<SessionEntry> entries) {
+    return entries.stream()
+        .anyMatch(
+            se ->
+                isOwnMainEntry(sessionId, se, "attachment")
+                    && "SessionStart:resume"
+                        .equals(se.entry().raw().path("attachment").path("hookName").asText()));
+  }
+
+  private static boolean isOwnMainEntry(String sessionId, SessionEntry se, String type) {
+    return se.agentId() == null
+        && type.equals(se.entry().header().type())
+        && sessionId.equals(se.entry().sessionId());
   }
 
   /** A candidate entry: one occurrence in one file, before dedup. */

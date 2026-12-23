@@ -59,4 +59,10 @@ class BashExtractorTest {
         .isEqualTo("git");
     assertThat(BashExtractor.firstProgram(ShellCommandParser.parse("", null))).isNull();
   }
+
+  @Test
+  void firstProgramIsNullWhenTooLongToBeAProgramName() {
+    String word = "'ls 2>/dev/null && echo " + "x".repeat(300) + "'";
+    assertThat(BashExtractor.firstProgram(ShellCommandParser.parse(word, null))).isNull();
+  }
 }

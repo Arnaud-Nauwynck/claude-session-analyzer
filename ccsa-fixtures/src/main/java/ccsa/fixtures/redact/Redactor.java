@@ -52,6 +52,30 @@ public final class Redactor {
   private static final ObjectMapper MAPPER =
       new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
+  private static final String ZERO_ACCOUNT_UUID = "00000000-0000-4000-8000-00000000000a";
+  private static final String ZERO_ORGANIZATION_UUID = "00000000-0000-4000-8000-00000000000b";
+
+  /**
+   * Fields identifying the author's account or organization (a UUID or an array of UUIDs), mapped
+   * to the fixed UUID that replaces them.
+   */
+  private static final Map<String, String> IDENTITY_FIELDS =
+      Map.of(
+          "accountUuid", ZERO_ACCOUNT_UUID,
+          "organizationUuid", ZERO_ORGANIZATION_UUID,
+          "preCompactOrganizations", ZERO_ORGANIZATION_UUID);
+
+  /**
+   * An identity field written as text: a truncated line, or JSON quoted inside a string. Group 1 is
+   * the field name, group 2 the UUID. Only the first element of an array is matched.
+   */
+  private static final Pattern IDENTITY_TEXT =
+      Pattern.compile(
+          "("
+              + String.join("|", IDENTITY_FIELDS.keySet())
+              + ")\\\\*\"\\s*:\\s*\\[?\\s*\\\\*\""
+              + "([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})");
+
   /** A secret-matching regex. {@code group} is the part of the match to replace. */
   public record Rule(String name, Pattern pattern, int group, String kind) {}
 
@@ -172,10 +196,14 @@ public final class Redactor {
     }
   }
 
-  /** Redacts free text: path rewrites, literal replacements, then the secret regex pack. */
+  /**
+   * Redacts free text: path rewrites, literal replacements, account and organization UUIDs, then
+   * the secret regex pack.
+   */
   public String redactText(String text) {
     String out = replaceLiterals(text, paths, "path");
     out = replaceLiterals(out, literals, "literal");
+    out = replaceIdentities(out);
     for (Rule rule : RULES) {
       out = applyRule(out, rule);
     }
@@ -197,7 +225,13 @@ public final class Redactor {
         // Keys can carry paths (e.g. trackedFileBackups, _user/ dirs), so they are redacted too.
         boolean structural = STRUCTURAL_FIELDS.contains(key);
         String outKey = structural ? key : redactText(key);
-        JsonNode value = structural ? field.getValue() : redactNode(field.getValue());
+        String identity = IDENTITY_FIELDS.get(key);
+        JsonNode value =
+            structural
+                ? field.getValue()
+                : identity != null
+                    ? redactIdentity(field.getValue(), identity)
+                    : redactNode(field.getValue());
         out.set(outKey, value);
       }
       return out;
@@ -213,6 +247,42 @@ public final class Redactor {
       return TextNode.valueOf(redactText(node.textValue()));
     }
     return node;
+  }
+
+  private JsonNode redactIdentity(JsonNode node, String replacement) {
+    if (node.isArray()) {
+      ArrayNode out = MAPPER.createArrayNode();
+      for (JsonNode child : node) {
+        out.add(redactIdentity(child, replacement));
+      }
+      return out;
+    }
+    if (!node.isTextual()) {
+      return redactNode(node);
+    }
+    if (!node.textValue().equals(replacement)) {
+      counts.merge("identity", 1, Integer::sum);
+    }
+    return TextNode.valueOf(replacement);
+  }
+
+  private String replaceIdentities(String text) {
+    Matcher m = IDENTITY_TEXT.matcher(text);
+    StringBuilder sb = new StringBuilder(text.length());
+    int last = 0;
+    while (m.find()) {
+      String replacement = IDENTITY_FIELDS.get(m.group(1));
+      if (!m.group(2).equals(replacement)) {
+        sb.append(text, last, m.start(2)).append(replacement);
+        last = m.end(2);
+        counts.merge("identity", 1, Integer::sum);
+      }
+    }
+    if (last == 0) {
+      return text;
+    }
+    sb.append(text, last, text.length());
+    return sb.toString();
   }
 
   private String replaceLiterals(String text, Map<String, String> map, String rule) {

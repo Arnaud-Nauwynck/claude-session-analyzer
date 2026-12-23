@@ -182,7 +182,13 @@ public final class BashExtractor implements Extractor<BashCallRow> {
     return scriptAttached ? positional : positional.subList(1, positional.size());
   }
 
-  /** The first word of the first stage, without its directory: {@code /usr/bin/git} is git. */
+  /** The width of {@code bash_cmd.first_program}; a file name is at most 255 bytes anyway. */
+  private static final int FIRST_PROGRAM_MAX = 256;
+
+  /**
+   * The first word of the first stage, without its directory: {@code /usr/bin/git} is git. Null
+   * when what remains is too long to be a program name, as when the word is a quoted script.
+   */
   static String firstProgram(ParsedCommand parsed) {
     if (parsed.statements().isEmpty()) {
       return null;
@@ -191,7 +197,8 @@ public final class BashExtractor implements Extractor<BashCallRow> {
     if (pipeline.isEmpty() || pipeline.get(0).argv().isEmpty()) {
       return null;
     }
-    return program(pipeline.get(0).argv().get(0).text());
+    String program = program(pipeline.get(0).argv().get(0).text());
+    return program.length() > FIRST_PROGRAM_MAX ? null : program;
   }
 
   /** The program name: the part after the last slash. */

@@ -16,6 +16,7 @@ import ccsa.server.api.ExtractService.RowsPage;
 import ccsa.server.api.ExtractService.SessionRows;
 import ccsa.server.pattern.ServerPatterns;
 import ccsa.server.redact.RedactionService;
+import ccsa.server.security.RevealPolicy;
 import ccsa.store.Archive;
 import ccsa.store.Database;
 import ccsa.store.FileRuleStore;
@@ -23,7 +24,11 @@ import ccsa.store.TimelineQuery;
 import ccsa.store.TimelineQuery.TimelineRow;
 import ccsa.store.grid.GridRequest;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -41,9 +46,11 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -72,6 +79,9 @@ public class SessionController {
   /** Response header carrying the redaction state: {@code enabled} or {@code disabled}. */
   public static final String REDACTION_HEADER = "X-Ccsa-Redaction";
 
+  /** Response header saying that {@code reveal=true} would be honoured for this request. */
+  public static final String REVEAL_HEADER = "X-Ccsa-Reveal";
+
   /** Largest timeline page a client may ask for. */
   public static final int MAX_TIMELINE_PAGE = 1000;
 
@@ -97,12 +107,15 @@ public class SessionController {
   private final RedactionService redaction;
   private final ExtractService extracts;
   private final ServerPatterns serverPatterns;
+  private final RevealPolicy revealPolicy;
 
   public SessionController(
       Database db,
       RedactionService redaction,
       ExtractService extracts,
-      ServerPatterns serverPatterns) {
+      ServerPatterns serverPatterns,
+      RevealPolicy revealPolicy) {
+    this.revealPolicy = revealPolicy;
     this.db = db;
     this.redaction = redaction;
     this.extracts = extracts;
@@ -174,17 +187,22 @@ public class SessionController {
       operationId = "getSessionTimeline",
       summary =
           "Prompts and tool calls of a session, in time order, secrets masked, paged by cursor;"
-              + " conversation=true keeps the main agent only and adds its assistant text")
+              + " conversation=true keeps one agent only (the main one, or agentId) and adds its"
+              + " assistant text")
   public Timeline timeline(
       @PathVariable("id") String id,
       @RequestParam(name = "cursor", required = false) String cursor,
       @RequestParam(name = "limit", defaultValue = "" + DEFAULT_TIMELINE_PAGE) int limit,
-      @RequestParam(name = "conversation", defaultValue = "false") boolean conversation) {
+      @RequestParam(name = "conversation", defaultValue = "false") boolean conversation,
+      @RequestParam(name = "agentId", required = false) String agentId) {
     if (limit < 1 || limit > MAX_TIMELINE_PAGE) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_TIMELINE_PAGE);
     }
-    List<TimelineRow> all = conversation ? conversation(id) : rows(id);
+    List<TimelineRow> all =
+        conversation
+            ? conversation(id, agentId)
+            : agentId == null ? rows(id) : rowsOfAgent(id, agentId);
     int from = cursor == null ? 0 : decodeCursor(cursor);
     if (from > all.size()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "cursor is past the timeline");
@@ -253,9 +271,24 @@ public class SessionController {
   @GetMapping("/{id}/entries/{uuid}")
   @Operation(
       operationId = "getSessionEntry",
-      summary = "Raw JSON of one entry, read from the JSONL file or its archive, secrets masked")
+      summary =
+          "Raw JSON of one entry, read from the JSONL file or its archive, secrets masked unless a"
+              + " local request asks to reveal them")
+  @ApiResponse(
+      responseCode = "200",
+      description = "OK",
+      content =
+          @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(type = "object")))
   public ResponseEntity<String> entry(
-      @PathVariable("id") String id, @PathVariable("uuid") String uuid) {
+      @PathVariable("id") String id,
+      @PathVariable("uuid") String uuid,
+      @RequestParam(name = "reveal", defaultValue = "false") boolean reveal,
+      HttpServletRequest request) {
+    boolean revealable = redaction.enabled() && revealPolicy.allows(request);
+    if (reveal && redaction.enabled() && !revealable) {
+      throw new ResponseStatusException(
+          HttpStatus.FORBIDDEN, "secrets can only be revealed to a request made on this machine");
+    }
     List<FileRef> refs = sessionFiles(id);
     if (refs.isEmpty()) {
       throw notFound("no session " + id);
@@ -276,9 +309,17 @@ public class SessionController {
               }
             });
         if (found[0] != null) {
-          return withRedaction(ResponseEntity.ok())
-              .contentType(MediaType.APPLICATION_JSON)
-              .body(redaction.apply(found[0]));
+          ResponseEntity.BodyBuilder ok =
+              ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON);
+          if (revealable) {
+            ok.header(REVEAL_HEADER, "available");
+          }
+          if (reveal && revealable) {
+            return ok.header(REDACTION_HEADER, "revealed")
+                .cacheControl(CacheControl.noStore())
+                .body(found[0]);
+          }
+          return withRedaction(ok).body(redaction.apply(found[0]));
         }
       }
       throw notFound("no entry " + uuid + " in session " + id);
@@ -293,6 +334,11 @@ public class SessionController {
   @Operation(
       operationId = "getSessionDigest",
       summary = "Fact digest of a session (E14), Markdown or JSON, secrets masked")
+  // Only the text type is declared, so that the generated client reads both formats as text.
+  @ApiResponse(
+      responseCode = "200",
+      description = "OK",
+      content = @Content(mediaType = "text/markdown", schema = @Schema(type = "string")))
   public ResponseEntity<String> digest(
       @PathVariable("id") String id,
       @RequestParam(name = "format", defaultValue = "md") String format) {
@@ -355,14 +401,18 @@ public class SessionController {
     }
   }
 
+  /** The stored rows of one agent, null for the main one. */
+  private List<TimelineRow> rowsOfAgent(String id, String agentId) {
+    return rows(id).stream().filter(r -> Objects.equals(r.agentId(), agentId)).toList();
+  }
+
   /**
-   * The stored rows of the main agent, with the assistant text read from the JSONL files (it is not
-   * stored). A session whose files are gone has no assistant text.
+   * The stored rows of one agent (null: the main one), with its assistant text read from the JSONL
+   * files. A session whose files are gone has no assistant text.
    */
-  private List<TimelineRow> conversation(String id) {
-    List<TimelineRow> out =
-        new ArrayList<>(rows(id).stream().filter(r -> r.agentId() == null).toList());
-    out.addAll(assistantText(id));
+  private List<TimelineRow> conversation(String id, String agentId) {
+    List<TimelineRow> out = new ArrayList<>(rowsOfAgent(id, agentId));
+    out.addAll(assistantText(id, agentId));
     // Stable: rows of one kind keep their stored order.
     out.sort(
         Comparator.comparing(
@@ -379,7 +429,7 @@ public class SessionController {
     };
   }
 
-  private List<TimelineRow> assistantText(String id) {
+  private List<TimelineRow> assistantText(String id, String agentId) {
     List<FileRef> refs = sessionFiles(id);
     List<Path> temps = new ArrayList<>();
     try {
@@ -389,7 +439,7 @@ public class SessionController {
       }
       List<TimelineRow> out = new ArrayList<>();
       for (SessionEntry se : SessionAssembler.assemble(id, files).entries()) {
-        if (se.agentId() != null || !(se.entry() instanceof AssistantEntry a)) {
+        if (!Objects.equals(se.agentId(), agentId) || !(se.entry() instanceof AssistantEntry a)) {
           continue;
         }
         String text =
@@ -400,7 +450,15 @@ public class SessionController {
         if (!text.isBlank()) {
           out.add(
               new TimelineRow(
-                  "assistant_text", a.timestamp(), null, a.uuid(), null, null, text, null, null));
+                  "assistant_text",
+                  a.timestamp(),
+                  agentId,
+                  a.uuid(),
+                  null,
+                  null,
+                  text,
+                  null,
+                  null));
         }
       }
       return out;
@@ -426,9 +484,13 @@ public class SessionController {
   }
 
   /** A JSONL file of a session: the live path and, once archived, the archive path. */
-  private record FileRef(String path, String archived) {}
+  record FileRef(String path, String archived) {}
 
   private List<FileRef> sessionFiles(String id) {
+    return sessionFiles(db, id);
+  }
+
+  static List<FileRef> sessionFiles(Database db, String id) {
     List<FileRef> out = new ArrayList<>();
     try (Connection c = db.dataSource().getConnection();
         PreparedStatement ps =
@@ -450,7 +512,7 @@ public class SessionController {
    * The readable JSONL of a file: the live file, else its decompressed archive copy, which is added
    * to {@code temps} and must be deleted by the caller. Null when neither exists.
    */
-  private static Path readable(FileRef ref, List<Path> temps) throws IOException {
+  static Path readable(FileRef ref, List<Path> temps) throws IOException {
     Path live = Path.of(ref.path());
     if (Files.isRegularFile(live)) {
       return live;
@@ -470,7 +532,7 @@ public class SessionController {
     return tmp;
   }
 
-  private static void deleteAll(List<Path> temps) {
+  static void deleteAll(List<Path> temps) {
     for (Path p : temps) {
       try {
         Files.deleteIfExists(p);

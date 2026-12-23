@@ -32,3 +32,4 @@ ccsa-web/.angular/
 .beads/proxieddb/
 *.gate.lock*
 .ralph-stop
+.ccsa/capture

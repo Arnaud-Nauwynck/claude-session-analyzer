@@ -13,6 +13,7 @@ import ccsa.core.session.SessionEntry;
 import ccsa.core.session.ToolCall;
 import ccsa.core.session.ToolCalls;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -69,14 +70,19 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
             ErrorEventRow.Kind kind = toolResultKind(r);
             if (kind != null) {
               String text = ToolCallExtractor.payloadText(r.content());
-              out.add(row(s, se, r.toolUseId(), kind, toolById.get(r.toolUseId()), text));
+              JsonNode later = u.raw().path("toolDenialAskedLater");
+              out.add(
+                  row(s, se, r.toolUseId(), kind, toolById.get(r.toolUseId()), text)
+                      .withRefusal(
+                          later.isBoolean() ? later.booleanValue() : null,
+                          refusalReason(u.raw().path("toolRefusal"), text)));
             }
           } else if (b instanceof TextBlock t && t.text().contains(ToolCalls.INTERRUPTED_TEXT)) {
             out.add(row(s, se, null, ErrorEventRow.Kind.USER_INTERRUPT, null, t.text()));
           }
         }
       } else if (e instanceof AssistantEntry a && isApiError(a)) {
-        out.add(row(s, se, null, ErrorEventRow.Kind.API_ERROR, null, assistantText(a)));
+        out.add(apiErrorRow(s, se, a));
       } else if (e instanceof SystemEntry sys && namesAnError(sys.subtype())) {
         out.add(row(s, se, null, ErrorEventRow.Kind.API_ERROR, null, systemText(sys)));
       }
@@ -85,7 +91,7 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
     for (ToolCall c : calls) {
       if (c.name() != null && c.result() == null && c.status() == ToolCall.Status.ORPHAN) {
         out.add(
-            new ErrorEventRow(
+            ErrorEventRow.of(
                 s.id(),
                 c.agentId(),
                 c.entryUuid(),
@@ -146,7 +152,7 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
       ErrorEventRow.Kind kind,
       String tool,
       String text) {
-    return new ErrorEventRow(
+    return ErrorEventRow.of(
         s.id(),
         se.agentId(),
         se.entry().uuid(),
@@ -155,6 +161,49 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
         kind,
         tool,
         head(text));
+  }
+
+  /** The row of an API error entry, with the error details the entry carries. */
+  private static ErrorEventRow apiErrorRow(Session s, SessionEntry se, AssistantEntry a) {
+    JsonNode raw = a.raw();
+    JsonNode status = raw.path("apiErrorStatus");
+    JsonNode resetsAt = raw.path("quotaLimits").path("resetsAt");
+    JsonNode noToolCall = raw.path("failedResponseHadNoToolCall");
+    return new ErrorEventRow(
+        s.id(),
+        se.agentId(),
+        a.uuid(),
+        null,
+        a.timestamp(),
+        ErrorEventRow.Kind.API_ERROR,
+        null,
+        head(assistantText(a)),
+        raw.path("apiError").asText(null),
+        raw.path("apiErrorType").asText(null),
+        status.canConvertToInt() ? status.intValue() : null,
+        raw.path("apiErrorParams").path("limit_kind").asText(null),
+        raw.path("quotaLimits").path("rateLimitType").asText(null),
+        resetsAt.canConvertToLong() ? Instant.ofEpochSecond(resetsAt.longValue()) : null,
+        noToolCall.isBoolean() ? noToolCall.booleanValue() : null,
+        null,
+        null);
+  }
+
+  /**
+   * The part of a refused result's text between {@code toolRefusal.lead} and {@code
+   * toolRefusal.advice}, or null when the text does not start with that lead.
+   */
+  private static String refusalReason(JsonNode refusal, String text) {
+    String lead = refusal.path("lead").asText("");
+    if (lead.isEmpty() || !text.startsWith(lead)) {
+      return null;
+    }
+    String reason = text.substring(lead.length());
+    String advice = refusal.path("advice").asText("");
+    if (reason.endsWith(advice)) {
+      reason = reason.substring(0, reason.length() - advice.length());
+    }
+    return head(reason);
   }
 
   /** The text on one line, at most {@value #HEAD_MAX} code points; null when there is none. */

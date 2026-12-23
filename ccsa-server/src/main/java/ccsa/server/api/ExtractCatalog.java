@@ -4,8 +4,10 @@ import ccsa.core.extract.AssistantTurnRow;
 import ccsa.core.extract.BashCallRow;
 import ccsa.core.extract.ErrorEventRow;
 import ccsa.core.extract.FileEventRow;
+import ccsa.core.extract.PlanRow;
 import ccsa.core.extract.PromptRow;
 import ccsa.core.extract.SessionSummaryRow;
+import ccsa.core.extract.SubagentRow;
 import ccsa.core.extract.TaskEventRow;
 import ccsa.core.extract.ToolCallRow;
 import ccsa.core.schema.ColumnDef;
@@ -47,7 +49,7 @@ public final class ExtractCatalog {
   }
 
   /**
-   * A numeric column that is not stored with the row.
+   * A column that is not stored with the row.
    *
    * @param column its definition, as {@code /schema} serves it
    * @param sql the SQL expression, fixed here; it may refer to the columns of the entry's table
@@ -70,6 +72,27 @@ public final class ExtractCatalog {
               "Errors and interruptions (E07), subagents included",
               "(SELECT COUNT(*) FROM error_event e WHERE e.session_id = session.session_id)"));
 
+  /** The archived content of the matched plan file, which outlives the file itself. */
+  private static final List<Derived> PLAN_FILE_CONTENT =
+      List.of(
+          new Derived(
+              new ColumnDef(
+                  "planFileContent",
+                  "plan_file_content",
+                  "java.lang.String",
+                  ColumnKind.TEXT,
+                  FilterType.NONE,
+                  List.of(),
+                  false,
+                  List.of(),
+                  false,
+                  true,
+                  "Content of the matched plan file, as archived when the session was indexed",
+                  false,
+                  false),
+              "(SELECT a.content FROM plan_file_archive a"
+                  + " WHERE a.session_id = plan.session_id AND a.tool_use_id = plan.tool_use_id)"));
+
   private static final List<Entry> ENTRIES =
       List.of(
           new Entry(
@@ -87,6 +110,9 @@ public final class ExtractCatalog {
               "E07", "Errors and interruptions", ErrorEventRow.class, "error_event", List.of("id")),
           new Entry("E08", "User prompts", PromptRow.class, "prompt", List.of("id")),
           new Entry("E09", "Task timeline", TaskEventRow.class, "task_event", List.of("id")),
+          // Inserted in tree order, so the default sort by id keeps it.
+          new Entry("E10", "Subagent tree", SubagentRow.class, "agent", List.of("id")),
+          new Entry("E11", "Plans", PlanRow.class, "plan", List.of("id"), PLAN_FILE_CONTENT),
           new Entry("E18", "File events", FileEventRow.class, "file_event", List.of("id")));
 
   private ExtractCatalog() {}

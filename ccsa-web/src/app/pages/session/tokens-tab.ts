@@ -1,7 +1,6 @@
-import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { BASE_PATH } from '../../api/variables';
+import { SessionsService } from '../../api/api/sessions.service';
 import { ExtractGrid } from '../../grid/extract-grid';
 import type { Row } from '../../grid/grid-model';
 import { TokensChart } from './tokens-chart';
@@ -39,21 +38,26 @@ import { TokensChart } from './tokens-chart';
 export class TokensTab {
   readonly sessionId = input.required<string>();
 
-  private readonly http = inject(HttpClient);
-  private readonly api = `${inject(BASE_PATH) as string}/api/v1`;
+  private readonly sessionsApi = inject(SessionsService);
 
   protected readonly endpoint = computed(
     () => `/sessions/${encodeURIComponent(this.sessionId())}/extracts/E02`,
   );
   protected readonly turns = rxResource({
-    params: () => this.endpoint(),
+    params: () => this.sessionId(),
     stream: ({ params }) =>
-      this.http.get<{ rows: Row[] }>(this.api + params, { params: { includeSubagents: false } }),
+      this.sessionsApi.getSessionExtract({
+        id: params,
+        extractId: 'E02',
+        includeSubagents: false,
+      }),
   });
   /** In turn order: the server's row order is by id, not necessarily by turn. */
   protected readonly main = computed(() =>
     this.turns.hasValue()
-      ? [...this.turns.value()!.rows].sort((a, b) => Number(a['index']) - Number(b['index']))
+      ? [...((this.turns.value()!.rows ?? []) as Row[])].sort(
+          (a, b) => Number(a['index']) - Number(b['index']),
+        )
       : [],
   );
 }

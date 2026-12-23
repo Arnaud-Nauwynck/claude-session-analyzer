@@ -66,6 +66,20 @@ class IndexCommandTest {
   }
 
   @Test
+  void relativeConfigDirIsResolvedAgainstTheWorkingDirectory() throws Exception {
+    Path cfg = dir.resolve("claude");
+    Path project = cfg.resolve("projects").resolve("-work-demo");
+    Files.createDirectories(project);
+    Files.writeString(project.resolve("cli1.jsonl"), LINE);
+    Path relative = Path.of("").toAbsolutePath().relativize(cfg);
+    Path home = dir.resolve("home");
+
+    assertThat(Main.run("index", "--config-dir", relative.toString(), "--home", home.toString()))
+        .isZero();
+    assertThat(out.toString()).contains("1 indexed").contains("indexed cli1");
+  }
+
+  @Test
   void pollWithoutWatchIsAUsageError() {
     assertThat(Main.run("index", "--poll", "--home", dir.toString())).isEqualTo(2);
     assertThat(err.toString()).contains("--poll needs --watch");

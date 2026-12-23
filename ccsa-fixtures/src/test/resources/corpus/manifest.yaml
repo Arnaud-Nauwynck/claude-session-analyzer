@@ -153,6 +153,35 @@ fixtures:
     cc_versions: [2.1.335, 2.1.337]
     entries: 64
     features: []
+  - name: real-31-9ca809c2
+    source: real
+    cc_versions: [2.1.356]
+    entries: 35
+    features: [api_error]
+  - name: real-32-4b6e4a48
+    source: real
+    cc_versions: [2.1.354]
+    entries: 182
+    # The Grep call failed ("No such tool available"); no captured session has a successful one.
+    features: [bash_side_effects, edit_tools, read_tools, thinking]
+  # Two real sessions: e1aa2bc4 is a fork of a72afa81 (its "derived-from" entry says via fork).
+  - name: real-33-e1aa2bc4
+    source: real
+    cc_versions: [2.1.353]
+    entries: 1438
+    features: [bash_side_effects, edit_tools, forked, mcp, thinking]
+  # Has a SessionStart:resume hook entry. Claude Code appended to the same file, so the parser
+  # does not report it as isResumed (that needs entries of another session, see syn-resumed).
+  - name: real-34-9d51b038
+    source: real
+    cc_versions: [2.1.347]
+    entries: 574
+    features: [bash_side_effects, edit_tools, read_tools, resumed, thinking]
+  - name: real-35-9b144973
+    source: real
+    cc_versions: [2.1.356]
+    entries: 290
+    features: [bash_side_effects, image, mcp, read_tools, thinking]
   - name: real-secondary
     source: secondary
     cc_versions: []

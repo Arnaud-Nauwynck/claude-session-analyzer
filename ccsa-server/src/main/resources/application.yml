@@ -18,6 +18,9 @@ spring:
 springdoc:
   api-docs:
     path: /v3/api-docs
+  # Endpoints without an explicit produces answer JSON. Declared as */*, the generated UI client
+  # would read them as Blob. Non-JSON responses say so with @ApiResponse on the controller method.
+  default-produces-media-type: application/json
 
 management:
   endpoints:

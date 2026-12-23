@@ -1,6 +1,6 @@
 /** What the Projects screen reads: the projects, and the most used tool patterns of each. */
-import { HttpClient } from '@angular/common/http';
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
+import type { PatternStatsService } from '../api/api/pattern-stats.service';
 import type { ProjectItem } from '../api/model/project-item';
 
 export interface PatternCalls {
@@ -24,22 +24,20 @@ interface StatsPage {
 
 /** The first patterns of each project by calls, keyed by encoded project directory. */
 export function topPatterns(
-  http: HttpClient,
-  api: string,
+  stats: PatternStatsService,
 ): Observable<ReadonlyMap<string, PatternCalls[]>> {
   const block = (startRow: number) =>
-    http
-      .post<StatsPage>(
-        `${api}/stats/patterns/query`,
-        {
+    stats
+      .queryPatternStats({
+        groupBy: ['project', 'pattern'],
+        gridRequest: {
           startRow,
           endRow: startRow + BLOCK,
           sortModel: [{ colId: 'calls', sort: 'desc' }],
           filterModel: {},
         },
-        { params: { groupBy: ['project', 'pattern'] } },
-      )
-      .pipe(map((page) => ({ ...page, next: startRow + BLOCK })));
+      })
+      .pipe(map((page) => ({ ...(page as unknown as StatsPage), next: startRow + BLOCK })));
   return block(0).pipe(
     expand((page) => (page.rows.length && page.next < page.lastRow ? block(page.next) : EMPTY)),
     reduce((top, page) => {

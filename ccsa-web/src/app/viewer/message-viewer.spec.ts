@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { findNext } from './find-text';
-import { renderMarkdown } from './markdown';
+import { renderMarkdown, sanitize } from './markdown';
 import { MessageViewer } from './message-viewer';
 import { TAB_STORAGE_PREFIX } from './tab-preference';
 
@@ -27,6 +27,24 @@ async function click(f: ComponentFixture<unknown>, selector: string): Promise<vo
 
 describe('MessageViewer', () => {
   beforeEach(() => localStorage.clear());
+
+  it('keeps redaction markers visible in Markdown and HTML', () => {
+    const marker = '<REDACTED:token>';
+    for (const source of [
+      `key ${marker} here`,
+      `${marker}\n`,
+      `\`${marker}\``,
+      `\`\`\`\n${marker}\n\`\`\``,
+      `<div>${marker}</div>`,
+    ]) {
+      const host = document.createElement('div');
+      host.innerHTML = renderMarkdown(source).html;
+      expect(host.textContent).toContain(marker);
+    }
+    const page = document.createElement('div');
+    page.innerHTML = sanitize(`<p>${marker}</p>`, true);
+    expect(page.textContent).toBe(marker);
+  });
 
   it('shows the detected tab and remembers the choice per content kind', async () => {
     const first = await create({ content: '{"a":1}', kind: 'tool-result' });

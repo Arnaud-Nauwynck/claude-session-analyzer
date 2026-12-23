@@ -1,0 +1,182 @@
+<div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+  <h1 class="mb-0 me-auto">Tool patterns</h1>
+
+  <div class="d-flex align-items-center gap-2" data-testid="match-mode">
+    <span class="small">Match mode</span>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Match mode">
+      @for (mode of ['FIRST', 'ALL']; track mode) {
+        <input
+          type="radio"
+          class="btn-check"
+          name="match-mode"
+          [id]="'match-mode-' + mode"
+          [checked]="matchMode.hasValue() && matchMode.value()!.mode === mode"
+          [disabled]="!matchMode.hasValue()"
+          (change)="setMatchMode($any(mode))"
+        />
+        <label
+          class="btn btn-outline-secondary"
+          [for]="'match-mode-' + mode"
+          [title]="
+            mode === 'FIRST'
+              ? 'A call counts for the highest-priority matching pattern only'
+              : 'A call counts for every matching pattern'
+          "
+          >{{ mode === 'FIRST' ? 'First' : 'All' }}</label
+        >
+      }
+    </div>
+  </div>
+
+  <div class="d-flex align-items-center gap-2">
+    <input
+      #file
+      type="file"
+      class="form-control form-control-sm w-auto import-file"
+      accept=".yaml,.yml"
+      aria-label="YAML pattern file to import"
+      (change)="importFile(file, replace.checked)"
+    />
+    <div class="form-check mb-0">
+      <input #replace id="import-replace" type="checkbox" class="form-check-input" />
+      <label class="form-check-label small" for="import-replace">replace all</label>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary export" (click)="exportFile()">
+      Export YAML
+    </button>
+  </div>
+</div>
+
+@if (message()) {
+  <div class="alert alert-success py-2" role="status">{{ message() }}</div>
+}
+@if (errors().length) {
+  <div class="alert alert-danger py-2" role="alert">
+    @for (error of errors(); track $index) {
+      <div>{{ error }}</div>
+    }
+  </div>
+}
+@if (patterns.error()) {
+  <div class="alert alert-warning" role="alert">The patterns could not be loaded.</div>
+}
+
+@for (tracked of jobs(); track tracked.id) {
+  <div class="d-flex align-items-center gap-2 mb-1" data-testid="job" role="status">
+    <span class="small">{{ tracked.label }}</span>
+    <div
+      class="progress flex-grow-1"
+      role="progressbar"
+      [attr.aria-label]="tracked.label"
+      [attr.aria-valuenow]="percent(tracked.job)"
+      aria-valuemin="0"
+      aria-valuemax="100"
+    >
+      <div
+        class="progress-bar"
+        [class.bg-success]="tracked.job.state === 'SUCCEEDED'"
+        [class.bg-danger]="tracked.job.state === 'FAILED'"
+        [style.width.%]="percent(tracked.job)"
+      ></div>
+    </div>
+    <span class="small job-state">
+      @if (tracked.lost) {
+        progress lost
+      } @else if (tracked.job.state === 'SUCCEEDED') {
+        done
+      } @else if (tracked.job.state === 'FAILED') {
+        failed: {{ tracked.job.error }}
+      } @else {
+        {{ percent(tracked.job) }}%
+      }
+    </span>
+    <button
+      type="button"
+      class="btn-close"
+      aria-label="Dismiss"
+      (click)="dismiss(tracked.id)"
+    ></button>
+  </div>
+}
+
+<div class="row g-3">
+  <div class="col-xl-7">
+    <ul ngbNav #nav="ngbNav" [(activeId)]="activeTab" class="nav-tabs mb-2">
+      <li ngbNavItem="patterns">
+        <button type="button" ngbNavLink>Patterns</button>
+        <ng-template ngbNavContent>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-primary mb-2 new-pattern"
+            (click)="newPattern()"
+          >
+            New pattern
+          </button>
+          <ag-grid-angular
+            class="d-block w-100"
+            data-testid="grid-patterns"
+            [style.height]="'65vh'"
+            [theme]="gridTheme()"
+            [gridOptions]="gridOptions"
+            [columnDefs]="columnDefs"
+            [defaultColDef]="defaultColDef"
+            [rowData]="rows()"
+            [loading]="patterns.isLoading() && !rows()"
+            (rowClicked)="select($event)"
+          />
+        </ng-template>
+      </li>
+      <li ngbNavItem="unclassified">
+        <button type="button" ngbNavLink>Unclassified</button>
+        <ng-template ngbNavContent>
+          <p class="small text-body-secondary">
+            The most frequent commands no pattern matches, cut after two words. Choose one to make a
+            pattern for it.
+          </p>
+          <table class="table table-sm table-hover" data-testid="unclassified">
+            <thead>
+              <tr>
+                <th scope="col">Command</th>
+                <th scope="col" class="text-end">Calls</th>
+                <th scope="col">Example</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (unclassified.hasValue()) {
+                @for (u of unclassified.value(); track u.command) {
+                  <tr role="button" (click)="classify(u)">
+                    <td>
+                      <button type="button" class="btn btn-link btn-sm p-0 font-monospace">
+                        {{ u.command }}
+                      </button>
+                    </td>
+                    <td class="text-end">{{ u.calls | number }}</td>
+                    <td class="font-monospace small text-break">{{ u.example }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="3">Every command is classified.</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+          @if (unclassified.error()) {
+            <div class="alert alert-warning" role="alert">The commands could not be loaded.</div>
+          }
+        </ng-template>
+      </li>
+    </ul>
+    <div [ngbNavOutlet]="nav"></div>
+  </div>
+
+  <div class="col-xl-5">
+    <app-pattern-editor
+      [seed]="seed()"
+      [tools]="toolList()"
+      [groups]="groups()"
+      (saved)="onSaved($event)"
+      (deleted)="onDeleted($event)"
+    />
+  </div>
+</div>

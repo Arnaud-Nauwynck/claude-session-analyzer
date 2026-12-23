@@ -160,6 +160,94 @@ Basis: the best measured state is 30.7% of raw (compacted, with `V10`) on the 10
 5 GB corpus was **not** measured for this decision: performance benchmarks are skipped for now.
 Until the 5 GB run is repeated, the 35% limit is unverified at full scale.
 
+## Full-text index (bead-wyv, 2026-12-23)
+
+Measured with `FullTextCostTest` in `ccsa-bench` (opt-in; the command is in its Javadoc). It runs
+a first index in process, not through `perf.sh`, with `-Xmx1g`, JDK 21, same machine, one run per
+row. The times exclude the compaction that follows (about 30 s at 5 GB). The server and the grid
+queries were not run.
+
+| First index | 500 MB | 5 GB |
+|---|---:|---:|
+| without the full-text index | 58.8 s | 928 s |
+| with its triggers (V15 as it was) | 78.5 s (+33%) | 1285 s (+38%) |
+| without, then `FT_CREATE_INDEX` | 58.8 + 15.4 s | 928 + 185 s |
+| `Indexer` now (bulk build at the end) | not run | 1142 s (+23%) |
+
+- **G3 is not met** (180 s), with or without full text. The bulk build alone takes 185 s at 5 GB.
+- A first index and `--rebuild` now drop the full-text index and build it once at the end
+  (`FullTextIndex`). Searches find nothing meanwhile. A killed run leaves a marker in
+  `app_setting`, and the next run builds the index again. Incremental runs keep the triggers.
+- Database, compacted: 1.47 GB without, 1.68 GB with: 33.6% of raw, under the 35% limit.
+- Heap: no out-of-memory with 1 GB. The synthetic corpus has only 6980 distinct words, so it says
+  little about the word list that H2 keeps in memory. On the local sessions of this machine (956
+  sessions): 41587 words, 2.1M postings, 135 MB heap retained after indexing.
+- **Search on common words is slow at 5 GB:** 5.0-5.6 s median for a page of 100 (10M postings),
+  whether the query has one common word or two. At 500 MB (1M postings): 0.22-0.25 s. On the local
+  sessions: 0.1-0.2 s. All hits are read and sorted by time before the page is cut.
+- `FullTextLucene` was not tried.
+
+### Common words read newest first (bead-4a7, 2026-12-23)
+
+`SearchQuery` now reads the three tables newest first (`NewestFirstScan`, indexes of V16) when every
+word of the query has 20000 postings or more, and stops when the page is full. Same test and corpus
+at 5 GB, one run:
+
+| Page of 100 at 5 GB (10M postings) | Before | Now |
+|---|---:|---:|
+| one common word (3 words), median | 5.0-5.6 s | 6-9 ms |
+| two common words, median | 5.0-5.6 s | 16 ms |
+
+- First index 1153 s and database 1.69 GB compacted: no visible change from the V16 indexes.
+- The scan gives up after 50000 rows or 64M characters, and the query then goes to the full-text
+  index as before. So these can still take seconds, and were not measured: common words seldom found
+  in the same text, a project filter with few hits, a deep page, the last page. (Measured and
+  partly fixed below.)
+
+### Searches that read past the newest rows (bead-j0p, 2026-12-23)
+
+Same test and corpus at 5 GB (483k rows, 140M chars of text), medians of 5 searches. The first word
+has 229016 hits.
+
+| Search at 5 GB | Before | Now |
+|---|---:|---:|
+| two common words seldom found together | 113 ms | 75 ms |
+| common word, one project (1 of 40) | 79 ms | 34 ms |
+| common word, a filter with no hit | 5.0 s | 3.0 s |
+| common word, page at half of the hits | 5.5 s | 0.84 s |
+| common word, last page | 5.6 s | 3.1 s |
+
+- The first two were never slow: the scan or the index answers them well under a second.
+- When every word of the query has at least one posting per 3 rows, the scan no longer gives up
+  after 50000 rows: it reads on to the end of the tables if the page needs it, and then knows the
+  total.
+- The scan matches text without building a word set per row, which all scans profit from.
+- **Still slow:** a filter with few or no hits and the last page read every row, about 3 s. Words
+  below the threshold go to the index, which grows with their hits (about 20 µs a hit, so up to
+  about 3 s at this size). Not profiled. (Mostly fixed below.)
+
+### Reading every row on several threads (bead-h7p, 2026-12-23)
+
+Same test and corpus at 5 GB on 16 CPUs, database generated again, medians of 5 searches. When every
+row has to be read, `NewestFirstScan` now reads the tables by id range on the calling thread and up
+to 6 helpers (shared by all searches, each with its own pooled connection), then sorts the hits. With
+a project filter it reads the rows of that project's sessions only. The "1 posting per 3 rows"
+threshold above is now 1 per 10.
+
+| Search at 5 GB | Before | Now |
+|---|---:|---:|
+| common word, project that does not exist | 3.3 s | 0 ms |
+| common word, page at half of the hits | 1.2 s | 0.7-0.9 s |
+| common word, last page | 4.2 s | 0.7-0.8 s |
+| word with 84319 postings, last page (index before) | 2.2 s | 1.2 s |
+
+- First pages: 7-18 ms before, 9-31 ms over three runs after. That code path did not change.
+- Not measured: fewer CPUs, a cold OS cache, searches running at the same time, and a project that
+  has sessions but no hit (up to 50000 rows in date order, then the project's rows).
+- **Still slow:** the last page of a common word takes most of a second, and a word just under 1
+  posting per 10 rows still goes to the index (about 48000 postings here, about 1 s at 20 µs a hit).
+  Not profiled.
+
 ## 5 GB run repeated (bead-zxc, 2026-12-22)
 
 Same machine and corpus as the baseline, JDK 21.0.12.1, `-Xmx1g`, not idle. The web frontend build

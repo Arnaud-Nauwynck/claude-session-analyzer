@@ -1,0 +1,10 @@
+pattern: Bash(*) (syntax RULE)
+tool: *
+sessions: 1
+matches: 13 of 18 calls (72.2%)
+sample (5 of 13):
+  4b6e4a48-d848-4182-862a-fa46faf610c9 Bash ERROR toolu_013GwaWhMtQdh8CeNnWkzjL9 {"command":"bead show bead-8ffb9d77","description":"Show bead details"}
+  4b6e4a48-d848-4182-862a-fa46faf610c9 Bash ERROR toolu_01DwXtt8HZGvxi5FwsG2EWKd {"command":"bead show bead-8ffb9d77","description":"Show bead details"}
+  4b6e4a48-d848-4182-862a-fa46faf610c9 Bash OK toolu_019Y9GMkur9Ekr5mJqMgFn5Z {"command":"ls /mnt/nvme970/arn/clause-session-analyzer/.beads/","description":"List beads metadata directory"}
+  4b6e4a48-d848-4182-862a-fa46faf610c9 Bash OK toolu_011Vnvn6qdthQiVFvz9tGeWR {"command":"grep -rl \"8ffb9d77\" /mnt/nvme970/arn/clause-session-analyzer --exclude-dir=.git 2>/dev/null | head -20","description":"Search repo for bead id ref…
+  4b6e4a48-d848-4182-862a-fa46faf610c9 Bash OK toolu_01CgppfqouYDAY9dzMrBdz4G {"command":"grep -h \"8ffb9d77\" /mnt/nvme970/arn/clause-session-analyzer/.beads/checkpoint/objects/7cef0aee6b57d05e780a2233a787dfb53ae37f5f5118d91bdf043137bea8…

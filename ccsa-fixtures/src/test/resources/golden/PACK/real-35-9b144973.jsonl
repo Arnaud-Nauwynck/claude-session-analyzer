@@ -1,0 +1,3 @@
+{"pattern":"(unclassified)","group":null,"count":18}
+{"pattern":"git-diff","group":"vcs","count":1}
+{"pattern":"mcp-any","group":"mcp","count":1}

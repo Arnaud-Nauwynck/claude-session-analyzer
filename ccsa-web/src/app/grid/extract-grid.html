@@ -9,7 +9,8 @@
       (input)="quickFilter.set($any($event.target).value)"
     />
   }
-  @if (hasAgent()) {
+  <!-- Every row of a tree is a subagent: there is nothing to leave out. -->
+  @if (hasAgent() && !tree()) {
     <label>
       <input
         type="checkbox"
@@ -51,6 +52,7 @@
       [style.height]="height()"
       [attr.data-testid]="'grid-' + gridId()"
       [theme]="gridTheme()"
+      [gridOptions]="gridOptions()"
       [columnDefs]="defs"
       [defaultColDef]="defaultColDef"
       [rowModelType]="rowModel()"

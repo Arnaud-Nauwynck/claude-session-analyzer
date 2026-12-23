@@ -102,9 +102,11 @@ public final class Indexer {
           "path_closure",
           "path",
           "error_event",
+          "plan",
           "file_event",
           "bash_cmd",
           "prompt",
+          "assistant_text",
           "tool_call",
           "assistant_turn",
           "agent",
@@ -268,7 +270,41 @@ public final class Indexer {
    */
   public Report index(Path configDir, boolean rebuild, Consumer<String> progress)
       throws IOException {
+    return index(configDir, rebuild, progress, (done, total) -> {});
+  }
+
+  /** How far a run is: {@code done} of the {@code total} changed sessions are written. */
+  @FunctionalInterface
+  public interface SessionCount {
+    void update(int done, int total);
+  }
+
+  /**
+   * As {@link #index(Path, boolean, Consumer)}, also counting the changed sessions as they are
+   * written.
+   *
+   * @param count called on the calling thread once the changed sessions are known, then after each
+   *     written chunk
+   */
+  public Report index(
+      Path configDir, boolean rebuild, Consumer<String> progress, SessionCount count)
+      throws IOException {
     Objects.requireNonNull(progress, "progress");
+    Objects.requireNonNull(count, "count");
+    // A first index and a rebuild load everything: the full-text index is built once, at the end.
+    boolean bulk = rebuild || storedFiles().isEmpty();
+    try (FullTextIndex fullText = FullTextIndex.suspendIf(db, bulk)) {
+      return index(configDir, rebuild, progress, count, fullText);
+    }
+  }
+
+  private Report index(
+      Path configDir,
+      boolean rebuild,
+      Consumer<String> progress,
+      SessionCount count,
+      FullTextIndex fullText)
+      throws IOException {
     long started = System.nanoTime();
     Instant startedAt = Instant.now();
     // Archived sessions can only be found on a rebuild: the rows that name their project are
@@ -316,6 +352,7 @@ public final class Indexer {
       }
     }
 
+    count.update(0, dirty.size());
     List<SessionOutcome> outcomes = new ArrayList<>();
     IngestWriter writer = new IngestWriter(db);
     Semaphore permits = new Semaphore(parallelism);
@@ -345,16 +382,20 @@ public final class Indexer {
         }
         if (pendingWrite != null) {
           outcomes.addAll(await(pendingWrite));
+          count.update(outcomes.size(), dirty.size());
         }
         pendingWrite = flusher.submit(() -> writeChunk(writer, prepared));
       }
       if (pendingWrite != null) {
         outcomes.addAll(await(pendingWrite));
+        count.update(outcomes.size(), dirty.size());
       }
     }
 
     // Once for the whole run; also repairs what a killed run left stale.
     writer.refreshDirtyDirStats();
+    // Here, not only on close, so that the duration of the run includes it.
+    fullText.close();
 
     int indexed = 0;
     long entries = 0;
@@ -520,9 +561,17 @@ public final class Indexer {
     }
   }
 
+  /** The exception and its causes: the outer message alone often does not say what went wrong. */
   private static String describe(Throwable e) {
-    String msg = e.getMessage();
-    return e.getClass().getSimpleName() + (msg == null ? "" : ": " + msg);
+    StringBuilder out = new StringBuilder();
+    for (Throwable t = e; t != null && t != t.getCause(); t = t.getCause()) {
+      String msg = t.getMessage();
+      out.append(out.isEmpty() ? "" : "; caused by ").append(t.getClass().getSimpleName());
+      if (msg != null) {
+        out.append(": ").append(msg);
+      }
+    }
+    return out.toString();
   }
 
   /** Finds the session that owns an entry uuid in the database, memoized per run. */

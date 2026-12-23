@@ -13,6 +13,11 @@
       }
     </ul>
   </nav>
+  @if (tokens.token()) {
+    <button type="button" class="btn btn-sm btn-link ms-auto forget-token" (click)="tokens.forget()">
+      Forget token
+    </button>
+  }
   <button
     type="button"
     class="theme-toggle"
@@ -24,5 +29,25 @@
 </header>
 
 <main id="main" tabindex="-1">
+  @if (tokens.refused()) {
+    <form
+      class="alert alert-warning d-flex flex-wrap align-items-center gap-2"
+      (submit)="$event.preventDefault(); tokens.use(token.value)"
+    >
+      <label for="api-token" role="alert">
+        {{ tokens.token() ? 'The server refused the API token.' : 'This server needs an API token.' }}
+        It is the value of CCSA_TOKEN, or the one in the startup log.
+      </label>
+      <input
+        #token
+        id="api-token"
+        type="password"
+        class="form-control form-control-sm w-auto"
+        autocomplete="off"
+        required
+      />
+      <button type="submit" class="btn btn-sm btn-primary">Connect</button>
+    </form>
+  }
   <router-outlet />
 </main>

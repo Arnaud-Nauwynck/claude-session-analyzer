@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -52,6 +53,7 @@ public class JobService {
   private final Database db;
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
   private final Map<Long, List<SseEmitter>> subscribers = new ConcurrentHashMap<>();
+  private final Set<Long> active = ConcurrentHashMap.newKeySet();
   private final Counter started;
   private final Counter succeeded;
   private final Counter failed;
@@ -68,8 +70,19 @@ public class JobService {
     long id = insert(kind);
     started.increment();
     Job job = find(id).orElseThrow();
+    active.add(id);
     executor.execute(() -> execute(id, work));
     return job;
+  }
+
+  /** The jobs this server process is running or has queued, oldest first. */
+  public List<Job> active() {
+    return active.stream()
+        .sorted()
+        .map(this::find)
+        .flatMap(Optional::stream)
+        .filter(job -> !job.isTerminal())
+        .toList();
   }
 
   /** The persisted job, or empty when there is none with that id. */
@@ -121,6 +134,8 @@ public class JobService {
       LOG.warn("job {} failed", id, e);
       update(id, JobState.FAILED, -1, -1, String.valueOf(e));
       failed.increment();
+    } finally {
+      active.remove(id);
     }
   }
 

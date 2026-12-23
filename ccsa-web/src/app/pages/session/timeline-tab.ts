@@ -3,20 +3,24 @@ import {
   ScrollingModule,
   VIRTUAL_SCROLL_STRATEGY,
 } from '@angular/cdk/scrolling';
-import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   OnInit,
+  afterNextRender,
+  computed,
+  effect,
   forwardRef,
   inject,
   input,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { Timeline } from '../../api/model/timeline';
-import { BASE_PATH } from '../../api/variables';
+import { SessionsService } from '../../api/api/sessions.service';
 import { formatInstant } from '../../grid/col-defs';
 import { RawEntryPanel } from '../../grid/raw-entry-panel';
 import { LazyMessageViewer } from '../../viewer/lazy-message-viewer';
@@ -30,8 +34,9 @@ export const EXPANDED_PX = 400;
 const PREFETCH_ROWS = 20;
 
 /**
- * The main chain of a session (prompts, assistant text, tool calls) as a virtual-scroll list,
- * loaded page by page through the cursor of `/timeline`.
+ * The main chain of a session, or of one subagent (prompts, assistant text, tool calls), as a
+ * virtual-scroll list, loaded page by page through the cursor of `/timeline`. With a target entry,
+ * pages are loaded until it is found; it is then expanded, highlighted and scrolled to.
  */
 @Component({
   selector: 'app-timeline-tab',
@@ -49,10 +54,15 @@ const PREFETCH_ROWS = 20;
 })
 export class TimelineTab implements OnInit {
   readonly sessionId = input.required<string>();
+  /** The subagent shown; absent: the main agent. */
+  readonly agentId = input<string>();
+  /** The uuid of the entry to jump to. */
+  readonly target = input<string>();
+  /** Tells apart the tool calls of the target entry. */
+  readonly targetTool = input<string>();
 
-  private readonly http = inject(HttpClient);
+  private readonly sessionsApi = inject(SessionsService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly api = `${inject(BASE_PATH) as string}/api/v1`;
 
   protected readonly rows = signal<readonly TimelineRow[]>([]);
   protected readonly loading = signal(false);
@@ -62,6 +72,23 @@ export class TimelineTab implements OnInit {
   protected readonly entry = signal<string | null>(null);
 
   private cursor: string | undefined;
+  private readonly injector = inject(Injector);
+  private readonly viewport = viewChild.required(CdkVirtualScrollViewport);
+
+  /** The row of the target among the loaded ones, -1 when not there. */
+  protected readonly targetIndex = computed(() => {
+    const uuid = this.target();
+    if (!uuid) {
+      return -1;
+    }
+    const tool = this.targetTool();
+    return this.rows().findIndex(
+      (r) => r.item.entryUuid === uuid && (!tool || r.item.toolUseId === tool),
+    );
+  });
+  protected readonly targetMissing = computed(
+    () => !!this.target() && this.done() && this.targetIndex() < 0,
+  );
 
   readonly strategy = new RowHeightStrategy(
     (i) => (this.expanded().has(i) ? EXPANDED_PX : ROW_PX),
@@ -73,6 +100,34 @@ export class TimelineTab implements OnInit {
     },
   );
 
+  constructor() {
+    // Loads up to the target.
+    effect(() => {
+      if (this.target() && this.targetIndex() < 0 && this.rows().length && !this.failed()) {
+        untracked(() => this.load());
+      }
+    });
+    // Runs when the target is found, and again only if it moves.
+    effect(() => {
+      const index = this.targetIndex();
+      if (index >= 0) {
+        untracked(() => this.reveal(index));
+      }
+    });
+  }
+
+  private reveal(index: number): void {
+    this.expanded.update((set) => new Set(set).add(index));
+    // After the list has the rows, else there is nothing to scroll in.
+    afterNextRender(
+      () => {
+        this.strategy.refresh();
+        this.viewport().scrollToIndex(index);
+      },
+      { injector: this.injector },
+    );
+  }
+
   ngOnInit(): void {
     this.load();
   }
@@ -83,10 +138,12 @@ export class TimelineTab implements OnInit {
     }
     this.loading.set(true);
     this.failed.set(false);
-    const url = `${this.api}/sessions/${encodeURIComponent(this.sessionId())}/timeline`;
-    this.http
-      .get<Timeline>(url, {
-        params: { conversation: true, ...(this.cursor ? { cursor: this.cursor } : {}) },
+    this.sessionsApi
+      .getSessionTimeline({
+        id: this.sessionId(),
+        conversation: true,
+        agentId: this.agentId() || undefined,
+        cursor: this.cursor,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

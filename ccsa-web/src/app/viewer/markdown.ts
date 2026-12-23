@@ -16,7 +16,24 @@ export interface RenderedMarkdown {
   readonly headings: readonly Heading[];
 }
 
-const marked = new Marked({ gfm: true });
+/** The server's mask of a secret. Unescaped, it would parse as a link or as an unknown tag. */
+const REDACTION_MARKER = /<(REDACTED:[\w.-]+)>/g;
+
+const marked = new Marked({
+  gfm: true,
+  extensions: [
+    {
+      name: 'redaction',
+      level: 'inline',
+      start: (src: string) => src.indexOf('<REDACTED:'),
+      tokenizer(src: string) {
+        const match = /^<(REDACTED:[\w.-]+)>/.exec(src);
+        return match ? { type: 'redaction', raw: match[0], kind: match[1] } : undefined;
+      },
+      renderer: (token) => `&lt;${token['kind'] as string}&gt;`,
+    },
+  ],
+});
 
 /** Attributes that make the browser fetch something as soon as the content is shown. */
 const LOADING_ATTRIBUTES = new Set(['src', 'srcset', 'poster', 'background', 'xlink:href']);
@@ -45,7 +62,7 @@ export function sanitize(html: string, inertLinks = false): string {
       node.setAttribute('rel', 'noopener noreferrer');
     }
   });
-  return purify.sanitize(html, {
+  return purify.sanitize(html.replace(REDACTION_MARKER, '&lt;$1&gt;'), {
     FORBID_TAGS: ['style', 'form', 'link', 'meta', 'base'],
     FORBID_ATTR: ['style'],
   });

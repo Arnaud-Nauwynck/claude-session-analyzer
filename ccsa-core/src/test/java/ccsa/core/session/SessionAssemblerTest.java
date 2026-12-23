@@ -192,6 +192,52 @@ class SessionAssemblerTest {
     assertThat(uuids(s)).doesNotHaveDuplicates();
   }
 
+  @Test
+  void derivedFromForkNamesTheParentUnlessAClearFollows(@TempDir Path dir) throws IOException {
+    String sid = "55555555-0000-4000-8000-000000000002";
+    String fork = "{\"id\":\"p\",\"via\":\"fork\"}";
+    Path file = dir.resolve(sid + ".jsonl");
+
+    Files.writeString(file, derivedFrom(sid, fork));
+    Session forked = SessionAssembler.assemble(sid, List.of(SourceFile.read(file)));
+    assertThat(forked.resumed()).isTrue();
+    assertThat(forked.parentSessionId()).isEqualTo("p");
+
+    Files.writeString(file, derivedFrom(sid, fork + ",{\"id\":\"q\",\"via\":\"clear\"}"));
+    Session cleared = SessionAssembler.assemble(sid, List.of(SourceFile.read(file)));
+    assertThat(cleared.resumed()).isFalse();
+    assertThat(cleared.parentSessionId()).isNull();
+  }
+
+  @Test
+  void resumeHookAndContinuedInAreReadFromTheSessionsOwnEntries(@TempDir Path dir)
+      throws IOException {
+    String sid = "66666666-0000-4000-8000-000000000001";
+    Path file = dir.resolve(sid + ".jsonl");
+    Files.writeString(
+        file,
+        "{\"type\":\"attachment\",\"uuid\":\"h1\",\"sessionId\":\""
+            + sid
+            + "\",\"attachment\":{\"hookName\":\"SessionStart:resume\"}}\n"
+            + "{\"type\":\"continued-in\",\"sessionId\":\""
+            + sid
+            + "\",\"continuedInSessionId\":\"next\"}\n");
+
+    Session s = SessionAssembler.assemble(sid, List.of(SourceFile.read(file)));
+
+    assertThat(s.resumed()).isTrue();
+    assertThat(s.parentSessionId()).isNull();
+    assertThat(s.continuedInSessionId()).isEqualTo("next");
+  }
+
+  private static String derivedFrom(String sid, String sessions) {
+    return "{\"type\":\"derived-from\",\"sessionId\":\""
+        + sid
+        + "\",\"sessions\":["
+        + sessions
+        + "]}\n";
+  }
+
   private static String line(String uuid, String parent, String sid, String type, String ts) {
     return "{\"parentUuid\": "
         + (parent == null ? "null" : "\"" + parent + "\"")

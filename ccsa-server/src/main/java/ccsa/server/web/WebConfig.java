@@ -31,6 +31,7 @@ public class WebConfig implements WebMvcConfigurer {
         .allowedOrigins(props.corsOrigin())
         .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
         .allowedHeaders("Authorization", "Content-Type", "Accept")
+        .exposedHeaders("X-Ccsa-Reveal")
         .maxAge(3600);
   }
 

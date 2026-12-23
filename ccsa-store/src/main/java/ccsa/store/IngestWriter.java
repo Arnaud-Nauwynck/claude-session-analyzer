@@ -1,21 +1,25 @@
 package ccsa.store;
 
 import ccsa.core.context.ExtractContext;
+import ccsa.core.extract.AssistantTextRow;
+import ccsa.core.extract.AssistantTexts;
 import ccsa.core.extract.AssistantTurnRow;
 import ccsa.core.extract.BashCallRow;
 import ccsa.core.extract.ErrorEventRow;
 import ccsa.core.extract.Extractor;
 import ccsa.core.extract.ExtractorRegistry;
 import ccsa.core.extract.FileEventRow;
+import ccsa.core.extract.PlanFile;
+import ccsa.core.extract.PlanRow;
 import ccsa.core.extract.PromptRow;
 import ccsa.core.extract.SessionSummaryRow;
+import ccsa.core.extract.SubagentRow;
 import ccsa.core.extract.TaskEventRow;
 import ccsa.core.extract.ToolCallRow;
 import ccsa.core.pattern.PatternCompiler;
 import ccsa.core.pattern.PatternSet;
 import ccsa.core.schema.ColumnDef;
 import ccsa.core.schema.RowSchema;
-import ccsa.core.session.Agent;
 import ccsa.core.session.Session;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.lang.reflect.Method;
@@ -43,15 +47,15 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The single DB writer for assembled sessions. For one session it runs ONE transaction on the
  * writer thread of {@link Database}: it deletes the session's rows from every extract table, then
- * inserts the new rows in JDBC batches of {@link #BATCH_SIZE}, and upserts the project, the session
- * file offsets and the agent rows. Ingesting the same session twice therefore leaves the same table
- * contents (identity columns aside, which get new values).
+ * inserts the new rows in JDBC batches of {@link #BATCH_SIZE}, and upserts the project and the
+ * session file offsets. Ingesting the same session twice therefore leaves the same table contents
+ * (identity columns aside, which get new values).
  *
  * <p>Extracts are computed on the calling thread, before the write is queued, so the writer thread
  * only does I/O. Extract rows are mapped to columns generically from their record components (see
  * {@link RowSchema}); the table of each row type is in {@link #TABLE_OF_ROW}. Extracts without a
- * table here (E04, E05 are folded into file_event) and tables without an extractor (plan,
- * compaction) are skipped. Path tables are written by the E18 path store, not here.
+ * table here (E04, E05 are folded into file_event) and tables without an extractor mapped to them
+ * (compaction) are skipped. Path tables are written by the E18 path store, not here.
  */
 public final class IngestWriter {
 
@@ -66,11 +70,13 @@ public final class IngestWriter {
       List.of(
           "error_event",
           "task_event",
+          "plan",
           "file_event",
           "bash_cmd",
           "prompt",
           "tool_call",
           "assistant_turn",
+          "assistant_text",
           "agent",
           "session");
 
@@ -92,6 +98,9 @@ public final class IngestWriter {
     m.put(ErrorEventRow.class, "error_event");
     m.put(FileEventRow.class, "file_event");
     m.put(TaskEventRow.class, "task_event");
+    m.put(SubagentRow.class, "agent");
+    m.put(PlanRow.class, "plan");
+    m.put(AssistantTextRow.class, "assistant_text");
     return m;
   }
 
@@ -297,7 +306,73 @@ public final class IngestWriter {
       List<Map<String, Object>> list = byTable.computeIfAbsent(table, t -> new ArrayList<>());
       extractor.extract(session, ctx).forEach(row -> list.add(valuesOf(row)));
     }
+    // Not an extract of the registry: only the full-text search (E16) reads it.
+    byTable.put(
+        "assistant_text", AssistantTexts.of(session).stream().map(IngestWriter::valuesOf).toList());
+    attachPlanFiles(byTable.getOrDefault("plan", List.of()), ctx.planFiles());
     return byTable;
+  }
+
+  /** Not a column of {@code plan}: the matched file, on its way to {@code plan_file_archive}. */
+  private static final String PLAN_FILE_KEY = "matched_plan_file";
+
+  private static void attachPlanFiles(List<Map<String, Object>> plans, List<PlanFile> files) {
+    for (Map<String, Object> row : plans) {
+      Object path = row.get("plan_file");
+      for (PlanFile file : files) {
+        if (file.path().equals(path)) {
+          row.put(PLAN_FILE_KEY, file);
+          break;
+        }
+      }
+    }
+  }
+
+  /**
+   * Archives the matched plan files of the session and returns the rows to insert into {@code
+   * plan}. A call keeps the first content archived for it: a later read of the file may hold a
+   * newer plan. A call whose file is gone gets its {@code plan_file} back from the archive. The
+   * given rows are not changed, since a failed batch writes them again.
+   */
+  private static List<Map<String, Object>> archivePlanFiles(
+      Connection c, String sessionId, List<Map<String, Object>> plans) throws SQLException {
+    List<Map<String, Object>> out = new ArrayList<>(plans.size());
+    try (PreparedStatement find =
+            c.prepareStatement(
+                "SELECT plan_file FROM plan_file_archive"
+                    + " WHERE session_id = ? AND tool_use_id = ?");
+        PreparedStatement insert =
+            c.prepareStatement(
+                "INSERT INTO plan_file_archive"
+                    + " (session_id, tool_use_id, plan_file, mtime, content)"
+                    + " VALUES (?, ?, ?, ?, ?)")) {
+      for (Map<String, Object> plan : plans) {
+        Map<String, Object> row = new LinkedHashMap<>(plan);
+        PlanFile file = (PlanFile) row.remove(PLAN_FILE_KEY);
+        out.add(row);
+        String toolUseId = (String) row.get("tool_use_id");
+        if (toolUseId == null) {
+          continue;
+        }
+        find.setString(1, sessionId);
+        find.setString(2, toolUseId);
+        try (ResultSet rs = find.executeQuery()) {
+          if (rs.next()) {
+            row.put("plan_file", rs.getString(1));
+            continue;
+          }
+        }
+        if (file != null) {
+          insert.setString(1, sessionId);
+          insert.setString(2, toolUseId);
+          insert.setString(3, file.path());
+          bind(insert, 4, file.mtime(), c);
+          insert.setString(5, file.content());
+          insert.executeUpdate();
+        }
+      }
+    }
+    return out;
   }
 
   /** Writes one prepared session inside the transaction of {@code c}; it does not commit. */
@@ -319,12 +394,15 @@ public final class IngestWriter {
     }
     Set<Long> touchedPaths =
         assignPaths(c, projectId, rows.getOrDefault("file_event", List.of()), paths);
-    // The session row first: agents and every child table reference it.
+    // The session row first: every child table references it.
     counts.put("session", insertRows(c, "session", sessionRows));
-    int agents = insertAgents(c, session);
     for (String table : TABLE_OF_ROW.values().stream().distinct().toList()) {
       if (!table.equals("session")) {
-        counts.put(table, insertRows(c, table, rows.getOrDefault(table, List.of())));
+        List<Map<String, Object>> list = rows.getOrDefault(table, List.of());
+        if (table.equals("plan")) {
+          list = archivePlanFiles(c, sessionId, list);
+        }
+        counts.put(table, insertRows(c, table, list));
       }
     }
     insertToolCallSequence(c, sessionId);
@@ -360,7 +438,7 @@ public final class IngestWriter {
     }
     int sessionFiles = upsertSessionFiles(c, p.files());
     updateArchivedPaths(c, p.archivedPaths());
-    return new IngestStats(sessionId, counts, agents, sessionFiles);
+    return new IngestStats(sessionId, counts, counts.getOrDefault("agent", 0), sessionFiles);
   }
 
   /** Sets {@code session_file.archived_path} for each live path of the session files. */
@@ -473,20 +551,6 @@ public final class IngestWriter {
       touched.add(pathId);
     }
     return touched;
-  }
-
-  private static int insertAgents(Connection c, Session session) throws SQLException {
-    List<Map<String, Object>> list = new ArrayList<>();
-    for (Map.Entry<String, Agent> e : session.agents().entrySet()) {
-      Map<String, Object> v = new LinkedHashMap<>();
-      v.put("session_id", session.id());
-      v.put("agent_id", e.getKey());
-      v.put("parent_tool_use_id", e.getValue().parentToolUseId());
-      v.put("type", null);
-      v.put("prompt_head", null);
-      list.add(v);
-    }
-    return insertRows(c, "agent", list);
   }
 
   private static int upsertSessionFiles(Connection c, List<SourceFileState> files)

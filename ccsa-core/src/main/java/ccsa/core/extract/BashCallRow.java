@@ -23,7 +23,8 @@ import java.util.List;
  * @param runInBackground the {@code run_in_background} input flag, false when absent
  * @param writeTargets the absolute paths the command probably writes, in order, distinct
  * @param repoRelativeWriteTargets the same paths relative to the repo root (null entries left out)
- * @param firstProgram the basename of the first word of the first pipeline stage, or null
+ * @param firstProgram the basename of the first word of the first pipeline stage, or null (also
+ *     null when that is too long to be a program name)
  */
 public record BashCallRow(
     String toolUseId,

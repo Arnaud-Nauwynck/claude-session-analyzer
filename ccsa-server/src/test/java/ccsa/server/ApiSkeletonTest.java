@@ -46,6 +46,8 @@ class ApiSkeletonTest {
     ResponseEntity<String> r = rest.getForEntity("/v3/api-docs", String.class);
     assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(r.getBody()).contains("\"openapi\"").contains("getJob");
+    // The generated UI client reads a */* response as a Blob.
+    assertThat(r.getBody()).doesNotContain("\"*/*\"");
   }
 
   @Test

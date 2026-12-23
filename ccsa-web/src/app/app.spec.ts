@@ -5,7 +5,6 @@ import { BASE_PATH } from './api/variables';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
-import { Screen } from './pages/screen';
 
 describe('App shell', () => {
   beforeEach(async () => {
@@ -26,7 +25,15 @@ describe('App shell', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const links = Array.from(root.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
-    expect(links).toEqual(['Projects', 'Sessions', 'Patterns', 'Pattern stats', 'Search', 'Index']);
+    expect(links).toEqual([
+      'Projects',
+      'Sessions',
+      'Extracts',
+      'Patterns',
+      'Pattern stats',
+      'Search',
+      'Index',
+    ]);
     expect(root.querySelector('button.theme-toggle')).not.toBeNull();
   });
 
@@ -39,16 +46,13 @@ describe('App shell', () => {
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('Projects');
   });
 
-  it('passes route parameters to the screen as inputs', async () => {
+  it('opens the search screen', async () => {
     const fixture = TestBed.createComponent(App);
     const router = TestBed.inject(Router);
-    await router.navigateByUrl('/extracts/E03');
+    await router.navigateByUrl('/search');
     fixture.detectChanges();
     await fixture.whenStable();
-    const screen = fixture.nativeElement.querySelector('app-screen') as HTMLElement;
-    expect(screen).not.toBeNull();
-    expect(screen.querySelector('dd')?.textContent).toBe('E03');
-    expect(Screen).toBeDefined();
+    expect(fixture.nativeElement.querySelector('app-search h1')?.textContent).toContain('Search');
   });
 
   it('shows a not-found screen for unknown addresses', async () => {
