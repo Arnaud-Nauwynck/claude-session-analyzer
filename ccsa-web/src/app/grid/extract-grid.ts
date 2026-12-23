@@ -31,7 +31,8 @@ import { BASE_PATH } from '../api/variables';
 import { agGridTheme } from '../theme/ag-theme';
 import { ThemeService } from '../theme/theme.service';
 import { arrangeColumns, buildColDefs } from './col-defs';
-import { resetState, restoreState, saveState } from './column-state';
+import { applyState, resetState, restoreState, saveState } from './column-state';
+import { GridViews, SavedState } from './grid-views';
 import { MultiSelectFilter } from './multi-select-filter';
 import './register-modules';
 import {
@@ -72,7 +73,7 @@ const SESSION_ENDPOINT = /^\/sessions\/([^/]+)\/extracts\/[^/]+$/;
  */
 @Component({
   selector: 'app-extract-grid',
-  imports: [AgGridAngular, RawEntryPanel],
+  imports: [AgGridAngular, GridViews, RawEntryPanel],
   templateUrl: './extract-grid.html',
   styleUrl: './extract-grid.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,6 +89,13 @@ export class ExtractGrid {
   readonly filters = input<FilterModel>({});
   readonly groupBy = input<readonly string[]>([]);
   readonly height = input('70vh');
+  /**
+   * Every level of a grid that can be grouped, of which `groupBy` is the one shown; null: the grid
+   * cannot be grouped.
+   */
+  readonly groupLevels = input<readonly string[] | null>(null);
+  /** A saved view asks for other levels. */
+  readonly groupLevelsChange = output<readonly string[]>();
   /** The columns shown by default, in this order; the others start hidden. Empty: the schema's. */
   readonly columnsShown = input<readonly string[]>([]);
   /** Which rows of the client-side model are shown; null: all of them. */
@@ -241,7 +249,24 @@ export class ExtractGrid {
     return ready && ready.instance === this.instance() ? ready.api : null;
   });
 
+  /** A saved view waiting for the grid of its grouping. */
+  private readonly pendingView = linkedSignal({
+    source: () => this.gridId(),
+    computation: (): SavedState | null => null,
+  });
+
   constructor() {
+    // Before the datasource effect, so a new grid's first request has the view's sort and filters.
+    effect(() => {
+      const grid = this.grid();
+      const view = this.pendingView();
+      if (grid && view && this.hasLevels(view.groupBy)) {
+        untracked(() => {
+          this.pendingView.set(null);
+          applyState(grid, view);
+        });
+      }
+    });
     effect(() => {
       const columns = this.columns();
       if (columns) {
@@ -297,6 +322,40 @@ export class ExtractGrid {
           });
       },
     };
+  }
+
+  private hasLevels(groupBy: readonly string[]): boolean {
+    const levels = this.groupLevels();
+    return levels === null || levels.join() === groupBy.join();
+  }
+
+  /**
+   * The state to save. The plain rows of a drilled-into group are saved as a view without grouping:
+   * the opened group keys are not part of a view, and the grouped form cannot take its filters.
+   */
+  protected readonly captureView = (): SavedState | null => {
+    const grid = this.grid();
+    return grid
+      ? {
+          columns: grid.getColumnState(),
+          filters: grid.getFilterModel(),
+          groupBy: this.groupBy().length ? (this.groupLevels() ?? []) : [],
+        }
+      : null;
+  };
+
+  protected applyView(view: SavedState): void {
+    this.pendingView.set(view);
+    if (!this.hasLevels(view.groupBy)) {
+      this.groupLevelsChange.emit(view.groupBy);
+    }
+  }
+
+  /** The default view does not replace a grouping that the address asks for. */
+  protected applyDefaultView(view: SavedState): void {
+    if (!this.groupLevels()?.length || this.hasLevels(view.groupBy)) {
+      this.applyView(view);
+    }
   }
 
   protected onGridReady(event: GridReadyEvent): void {

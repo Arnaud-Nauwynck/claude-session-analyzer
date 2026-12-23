@@ -43,3 +43,6 @@ export * from './timeline-item';
 export * from './tool-count';
 export * from './unclassified';
 export * from './version';
+export * from './view';
+export * from './view-input';
+export * from './view-state';

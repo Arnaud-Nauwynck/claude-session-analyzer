@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -177,8 +178,13 @@ public final class FileRuleRematch {
     List<Map<String, Object>> rows = new ArrayList<>();
     long redetected = 0;
     long unreadable = 0;
+    // Hook events come from the capture log, not from the call: they stay, and still replace the
+    // heuristic events they replaced at ingest.
+    Set<List<String>> hooked = hookEventsOf(c, sessionId);
     try (PreparedStatement del =
-        c.prepareStatement("DELETE FROM file_event WHERE session_id = ? AND tool_use_id = ?")) {
+        c.prepareStatement(
+            "DELETE FROM file_event WHERE session_id = ? AND tool_use_id = ?"
+                + " AND source <> 'HOOK'")) {
       for (Affected a : affected) {
         ToolResultBlock result = readResult(a, sources.get(a.resultFile()));
         if (result == null) {
@@ -200,6 +206,10 @@ public final class FileRuleRematch {
         del.setString(2, call.toolUseId());
         del.addBatch();
         for (FileEventRow event : FileEventExtractor.eventsOfCall(sessionId, cwd, call, ctx)) {
+          if (event.source() == FileEventRow.Source.BASH_HEURISTIC
+              && hooked.contains(List.of(call.toolUseId(), event.kind().name(), event.absPath()))) {
+            continue;
+          }
           Map<String, Object> row = IngestWriter.valuesOf(event);
           long pathId =
               paths.pathId(PathStore.relPathOf(event.repoRelPath(), event.absPath()), false);
@@ -214,6 +224,24 @@ public final class FileRuleRematch {
     ancestors.addAll(PathStore.ancestorsOf(c, touched));
     PathStore.refreshDirStats(c, ancestors);
     return new Stats(scanned, redetected, unreadable);
+  }
+
+  /** Tool use id, kind and absolute path of the hook events of one session. */
+  private static Set<List<String>> hookEventsOf(Connection c, String sessionId)
+      throws SQLException {
+    Set<List<String>> out = new HashSet<>();
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "SELECT tool_use_id, kind, abs_path FROM file_event"
+                + " WHERE session_id = ? AND source = 'HOOK' AND tool_use_id IS NOT NULL")) {
+      ps.setString(1, sessionId);
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          out.add(List.of(rs.getString(1), rs.getString(2), rs.getString(3)));
+        }
+      }
+    }
+    return out;
   }
 
   /** A successful call, with what file detection reads of it. */

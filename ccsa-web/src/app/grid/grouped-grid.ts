@@ -65,6 +65,8 @@ interface Crumb {
       [schemaUrl]="schemaUrl()"
       [filters]="gridFilters()"
       [groupBy]="level()"
+      [groupLevels]="state().groupBy"
+      (groupLevelsChange)="choose($event)"
       [columnsShown]="columnsShown()"
       [height]="height()"
       (rowOpened)="open($event)"

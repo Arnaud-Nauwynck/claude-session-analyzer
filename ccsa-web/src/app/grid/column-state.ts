@@ -3,7 +3,7 @@ import type { ColumnState, GridApi } from 'ag-grid-community';
 /** localStorage key prefix; the grid id follows. */
 export const GRID_STATE_PREFIX = 'ccsa.grid.';
 
-interface StoredState {
+export interface StoredState {
   readonly columns: ColumnState[];
   readonly filters: Record<string, unknown>;
 }
@@ -21,9 +21,13 @@ function read(key: string): StoredState | null {
 export function restoreState(api: GridApi, key: string): void {
   const state = read(key);
   if (state) {
-    api.applyColumnState({ state: state.columns, applyOrder: true });
-    api.setFilterModel(state.filters);
+    applyState(api, state);
   }
+}
+
+export function applyState(api: GridApi, state: StoredState): void {
+  api.applyColumnState({ state: [...state.columns], applyOrder: true });
+  api.setFilterModel(state.filters);
 }
 
 export function saveState(api: GridApi, key: string): void {

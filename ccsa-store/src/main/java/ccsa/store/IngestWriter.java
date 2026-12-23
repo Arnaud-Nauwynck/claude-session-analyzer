@@ -5,6 +5,7 @@ import ccsa.core.extract.AssistantTextRow;
 import ccsa.core.extract.AssistantTexts;
 import ccsa.core.extract.AssistantTurnRow;
 import ccsa.core.extract.BashCallRow;
+import ccsa.core.extract.BashSideEffectRow;
 import ccsa.core.extract.ErrorEventRow;
 import ccsa.core.extract.Extractor;
 import ccsa.core.extract.ExtractorRegistry;
@@ -72,6 +73,7 @@ public final class IngestWriter {
           "task_event",
           "plan",
           "file_event",
+          "bash_side_effect",
           "bash_cmd",
           "prompt",
           "tool_call",
@@ -97,6 +99,7 @@ public final class IngestWriter {
     m.put(PromptRow.class, "prompt");
     m.put(ErrorEventRow.class, "error_event");
     m.put(FileEventRow.class, "file_event");
+    m.put(BashSideEffectRow.class, "bash_side_effect");
     m.put(TaskEventRow.class, "task_event");
     m.put(SubagentRow.class, "agent");
     m.put(PlanRow.class, "plan");
@@ -165,10 +168,15 @@ public final class IngestWriter {
     return writeBatch(List.of(p)).get(0);
   }
 
+  /** What was read of the hook capture log of a session, stored in {@code capture_file}. */
+  public record CaptureFileState(
+      String path, long size, Instant mtime, long lastOffset, String headHash) {}
+
   /**
    * A session whose extracts are computed, waiting for {@link #writeBatch}.
    *
    * @param archivedPaths live path to archive copy, recorded in {@code session_file}
+   * @param capture the capture log read for the session, or null when it has none
    */
   public record PreparedSession(
       Session session,
@@ -177,10 +185,23 @@ public final class IngestWriter {
       PatternSet patterns,
       boolean withStored,
       boolean deferDirStats,
-      Map<String, String> archivedPaths) {
+      Map<String, String> archivedPaths,
+      CaptureFileState capture) {
 
     public PreparedSession {
       archivedPaths = Map.copyOf(archivedPaths);
+    }
+
+    /** A session without a capture log. */
+    public PreparedSession(
+        Session session,
+        Map<String, List<Map<String, Object>>> rows,
+        List<SourceFileState> files,
+        PatternSet patterns,
+        boolean withStored,
+        boolean deferDirStats,
+        Map<String, String> archivedPaths) {
+      this(session, rows, files, patterns, withStored, deferDirStats, archivedPaths, null);
     }
   }
 
@@ -198,7 +219,8 @@ public final class IngestWriter {
       ExtractorRegistry registry,
       ExtractContext ctx,
       List<SourceFileState> files,
-      Map<String, String> archivedPaths) {
+      Map<String, String> archivedPaths,
+      CaptureFileState capture) {
     return new PreparedSession(
         session,
         extractRows(session, registry, ctx),
@@ -206,7 +228,8 @@ public final class IngestWriter {
         ctx.patterns(),
         true,
         true,
-        archivedPaths);
+        archivedPaths,
+        capture);
   }
 
   /**
@@ -438,7 +461,32 @@ public final class IngestWriter {
     }
     int sessionFiles = upsertSessionFiles(c, p.files());
     updateArchivedPaths(c, p.archivedPaths());
+    replaceCaptureFile(c, sessionId, p.capture());
     return new IngestStats(sessionId, counts, counts.getOrDefault("agent", 0), sessionFiles);
+  }
+
+  private static void replaceCaptureFile(Connection c, String sessionId, CaptureFileState capture)
+      throws SQLException {
+    try (PreparedStatement ps =
+        c.prepareStatement("DELETE FROM capture_file WHERE session_id = ?")) {
+      ps.setString(1, sessionId);
+      ps.executeUpdate();
+    }
+    if (capture == null) {
+      return;
+    }
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "INSERT INTO capture_file (session_id, path, size, mtime, last_offset, head_hash)"
+                + " VALUES (?, ?, ?, ?, ?, ?)")) {
+      ps.setString(1, sessionId);
+      ps.setString(2, capture.path());
+      ps.setLong(3, capture.size());
+      bind(ps, 4, capture.mtime(), c);
+      ps.setLong(5, capture.lastOffset());
+      ps.setString(6, capture.headHash());
+      ps.executeUpdate();
+    }
   }
 
   /** Sets {@code session_file.archived_path} for each live path of the session files. */

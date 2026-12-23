@@ -1,5 +1,6 @@
 package ccsa.core.context;
 
+import ccsa.core.capture.CaptureLog;
 import ccsa.core.extract.FileRule;
 import ccsa.core.extract.PlanFile;
 import ccsa.core.extract.RepoFileIndex;
@@ -27,6 +28,7 @@ import java.util.function.Function;
  * @param repoFiles the files and directories under a repo root, as absolute {@code /}-separated
  *     paths, by repo root (E18 scanner tokens); the default reads the disk, tests inject a fixed
  *     index so that output does not depend on the checkout
+ * @param captures the hook capture log of a session, by session id (E15); empty by default
  */
 public record ExtractContext(
     RepoRootResolver repoRoots,
@@ -37,9 +39,11 @@ public record ExtractContext(
     List<FileRule> fileRules,
     List<PlanFile> planFiles,
     List<TodoFile> todoFiles,
-    Function<String, Set<String>> repoFiles) {
+    Function<String, Set<String>> repoFiles,
+    Function<String, CaptureLog> captures) {
 
   public ExtractContext {
+    Objects.requireNonNull(captures, "captures");
     Objects.requireNonNull(repoRoots, "repoRoots");
     Objects.requireNonNull(paths, "paths");
     Objects.requireNonNull(patterns, "patterns");
@@ -70,37 +74,98 @@ public record ExtractContext(
         List.of(),
         List.of(),
         List.of(),
-        RepoFileIndex::of);
+        RepoFileIndex::of,
+        sessionId -> CaptureLog.EMPTY);
   }
 
   /** The same context with the given user-defined patterns in place of the current ones. */
   public ExtractContext withPatterns(PatternSet newPatterns) {
     return new ExtractContext(
-        repoRoots, paths, newPatterns, clock, settings, fileRules, planFiles, todoFiles, repoFiles);
+        repoRoots,
+        paths,
+        newPatterns,
+        clock,
+        settings,
+        fileRules,
+        planFiles,
+        todoFiles,
+        repoFiles,
+        captures);
   }
 
   /** The same context with the given user-defined file-access rules in place of the current. */
   public ExtractContext withFileRules(List<FileRule> newFileRules) {
     return new ExtractContext(
-        repoRoots, paths, patterns, clock, settings, newFileRules, planFiles, todoFiles, repoFiles);
+        repoRoots,
+        paths,
+        patterns,
+        clock,
+        settings,
+        newFileRules,
+        planFiles,
+        todoFiles,
+        repoFiles,
+        captures);
   }
 
   /** The same context with the given {@code plans/*.md} files in place of the current ones. */
   public ExtractContext withPlanFiles(List<PlanFile> newPlanFiles) {
     return new ExtractContext(
-        repoRoots, paths, patterns, clock, settings, fileRules, newPlanFiles, todoFiles, repoFiles);
+        repoRoots,
+        paths,
+        patterns,
+        clock,
+        settings,
+        fileRules,
+        newPlanFiles,
+        todoFiles,
+        repoFiles,
+        captures);
   }
 
   /** The same context with the given {@code todos/*.json} files in place of the current ones. */
   public ExtractContext withTodoFiles(List<TodoFile> newTodoFiles) {
     return new ExtractContext(
-        repoRoots, paths, patterns, clock, settings, fileRules, planFiles, newTodoFiles, repoFiles);
+        repoRoots,
+        paths,
+        patterns,
+        clock,
+        settings,
+        fileRules,
+        planFiles,
+        newTodoFiles,
+        repoFiles,
+        captures);
   }
 
   /** The same context with the given repo file index in place of the current one. */
   public ExtractContext withRepoFiles(Function<String, Set<String>> newRepoFiles) {
     return new ExtractContext(
-        repoRoots, paths, patterns, clock, settings, fileRules, planFiles, todoFiles, newRepoFiles);
+        repoRoots,
+        paths,
+        patterns,
+        clock,
+        settings,
+        fileRules,
+        planFiles,
+        todoFiles,
+        newRepoFiles,
+        captures);
+  }
+
+  /** The same context with the given hook capture logs (E15), by session id. */
+  public ExtractContext withCaptures(Function<String, CaptureLog> newCaptures) {
+    return new ExtractContext(
+        repoRoots,
+        paths,
+        patterns,
+        clock,
+        settings,
+        fileRules,
+        planFiles,
+        todoFiles,
+        repoFiles,
+        newCaptures);
   }
 
   /**

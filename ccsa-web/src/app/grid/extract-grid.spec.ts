@@ -206,6 +206,97 @@ describe('ExtractGrid', () => {
     vi.restoreAllMocks();
   });
 
+  const VIEW = {
+    id: 1,
+    gridId: 'e03',
+    name: 'errors',
+    isDefault: false,
+    state: {
+      columnState: [{ colId: 'tool', width: 321, sort: 'desc', sortIndex: 0, hide: false }],
+      filterModel: { tool: { filterType: 'text', type: 'contains', filter: 'ea' } },
+      groupBy: [],
+    },
+  };
+
+  /** The pending views request, which the toolbar sends on start and after each change. */
+  async function takeViews(f: ComponentFixture<unknown>, views: object[]): Promise<void> {
+    const request = await take(f, '/api/v1/views');
+    expect(request.request.params.get('gridId')).toBe('e03');
+    request.flush(views);
+    await settle(f);
+  }
+
+  async function menu(f: ComponentFixture<unknown>, item: string): Promise<void> {
+    element(f).querySelector<HTMLButtonElement>('.views')!.click();
+    await settle(f);
+    element(f).querySelector<HTMLButtonElement>(item)!.click();
+    await settle(f);
+  }
+
+  function expectViewApplied(f: ComponentFixture<unknown>): void {
+    expect(grid(f).getFilterModel()['tool']?.filter).toBe('ea');
+    expect(grid(f).getColumnState()[0]).toMatchObject({ colId: 'tool', width: 321, sort: 'desc' });
+  }
+
+  it('saves the grid state as a view and applies a chosen view', async () => {
+    const f = await create(e03, E03_SCHEMA);
+    (await take(f, '/api/v1/extracts/E03/query')).flush({ rows: [], lastRow: 0 });
+    await takeViews(f, []);
+    grid(f).applyColumnState({ state: [{ colId: 'ts', sort: 'asc' }] });
+
+    await menu(f, '.save-as');
+    const name = document.querySelector<HTMLInputElement>('.view-name')!;
+    name.value = ' mine ';
+    name.form!.requestSubmit();
+    const created = await take(f, '/api/v1/views');
+    expect(created.request.method).toBe('POST');
+    expect(created.request.body).toMatchObject({ gridId: 'e03', name: 'mine' });
+    expect(
+      created.request.body.state.columnState.find((c: { colId: string }) => c.colId === 'ts').sort,
+    ).toBe('asc');
+    created.flush(VIEW);
+    await takeViews(f, [VIEW]);
+
+    await menu(f, '.view');
+    expectViewApplied(f);
+  });
+
+  it('applies the default view over the stored state, then changes and deletes it', async () => {
+    localStorage.setItem(
+      GRID_STATE_PREFIX + 'e03',
+      JSON.stringify({ columns: [{ colId: 'tool', width: 111 }], filters: {} }),
+    );
+    const f = await create(e03, E03_SCHEMA);
+    await takeViews(f, [{ ...VIEW, isDefault: true }]);
+    await vi.waitFor(() => expectViewApplied(f));
+
+    await menu(f, '.set-default');
+    const update = await take(f, '/api/v1/views/1');
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toMatchObject({ name: 'errors', isDefault: false });
+    update.flush(VIEW);
+    await takeViews(f, [VIEW]);
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await menu(f, '.delete');
+    const remove = await take(f, '/api/v1/views/1');
+    expect(remove.request.method).toBe('DELETE');
+    remove.flush(null);
+    await takeViews(f, []);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the stored state when the views cannot be loaded', async () => {
+    localStorage.setItem(
+      GRID_STATE_PREFIX + 'e03',
+      JSON.stringify({ columns: [{ colId: 'tool', width: 111 }], filters: {} }),
+    );
+    const f = await create(e03, E03_SCHEMA);
+    (await take(f, '/api/v1/views')).flush('', { status: 500, statusText: 'Server Error' });
+    await settle(f);
+    expect(grid(f).getColumnState()[0]).toMatchObject({ colId: 'tool', width: 111 });
+  });
+
   it('loads a session tab whole, with a quick filter and a scoped export', async () => {
     const f = await create(
       {

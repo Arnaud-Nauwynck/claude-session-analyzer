@@ -1,5 +1,7 @@
 package ccsa.store;
 
+import ccsa.core.capture.CaptureLog;
+import ccsa.core.capture.CaptureReader;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.drift.DriftReport;
 import ccsa.core.extract.ExtractorRegistry;
@@ -54,7 +56,8 @@ import java.util.stream.Stream;
  * <ol>
  *   <li><b>Discover</b>: {@code projects/<enc>/<sessionId>.jsonl} and {@code
  *       projects/<enc>/<sessionId>/subagents/agent-<agentId>.jsonl}. Only files are read; nothing
- *       under the config directory is written.
+ *       under the config directory is written. The capture log of a session, {@code
+ *       capture/<sessionId>.jsonl} of the ccsa home (ccsa-hook), is a further source of it.
  *   <li><b>Change detection</b> against {@code session_file} (path, size, mtime, head hash). A
  *       session is unchanged when every file matches its row and no row of the session lacks a
  *       file. Any other case makes the session dirty.
@@ -104,6 +107,8 @@ public final class Indexer {
           "error_event",
           "plan",
           "file_event",
+          "bash_side_effect",
+          "capture_file",
           "bash_cmd",
           "prompt",
           "assistant_text",
@@ -324,6 +329,8 @@ public final class Indexer {
       sessions = withArchived(configDir, sessions, projectOf);
     }
     Map<String, StoredFile> stored = storedFiles();
+    Map<String, StoredFile> storedCaptures = storedCaptures();
+    Map<String, FileState> captures = new HashMap<>();
 
     List<SessionFiles> dirty = new ArrayList<>();
     int unchanged = 0;
@@ -332,9 +339,14 @@ public final class Indexer {
     Map<String, List<FileState>> statesOfDirty = new HashMap<>();
     for (SessionFiles s : sessions) {
       List<FileState> states = new ArrayList<>();
+      FileState capture = null;
       try {
         for (Path p : s.allFiles()) {
           states.add(stat(p, s.sessionId(), agentIdOf(p), s.archives().get(p)));
+        }
+        Path log = captureDir().resolve(CaptureReader.fileName(s.sessionId()));
+        if (Files.isRegularFile(log)) {
+          capture = stat(log, s.sessionId(), null, null);
         }
       } catch (IOException | RuntimeException e) {
         // An unreadable file fails only its own session; the others are still indexed.
@@ -344,9 +356,13 @@ public final class Indexer {
         continue;
       }
       files += states.size();
-      if (isDirty(s, states, stored)) {
+      if (isDirty(s, states, stored)
+          || captureChanged(capture, storedCaptures.get(s.sessionId()))) {
         dirty.add(s);
         statesOfDirty.put(s.sessionId(), states);
+        if (capture != null) {
+          captures.put(s.sessionId(), capture);
+        }
       } else {
         unchanged++;
       }
@@ -370,7 +386,7 @@ public final class Indexer {
                   () -> {
                     permits.acquire();
                     try {
-                      return prepareSession(s, states, runCtx);
+                      return prepareSession(s, states, captures.get(s.sessionId()), runCtx);
                     } finally {
                       permits.release();
                     }
@@ -510,7 +526,8 @@ public final class Indexer {
   }
 
   /** Parses, assembles and extracts one session, without writing it. Failures are returned. */
-  private Prepared prepareSession(SessionFiles s, List<FileState> states, ExtractContext runCtx) {
+  private Prepared prepareSession(
+      SessionFiles s, List<FileState> states, FileState capture, ExtractContext runCtx) {
     try {
       DriftReport drift = new DriftReport();
       List<SourceFile> sources = new ArrayList<>();
@@ -553,8 +570,23 @@ public final class Indexer {
       }
       Session session =
           SessionAssembler.assemble(s.sessionId(), sources, dbResolver(s.sessionId()));
+      ExtractContext sessionCtx = runCtx;
+      IngestWriter.CaptureFileState captureRow = null;
+      if (capture != null) {
+        CaptureReader.Result read = CaptureReader.parse(Files.readAllBytes(capture.path()));
+        sessionCtx =
+            runCtx.withCaptures(id -> id.equals(s.sessionId()) ? read.log() : CaptureLog.EMPTY);
+        captureRow =
+            new IngestWriter.CaptureFileState(
+                capture.path().toString(),
+                capture.size(),
+                capture.mtime(),
+                read.completeOffset(),
+                capture.headHash());
+      }
       IngestWriter.PreparedSession write =
-          new IngestWriter(db).prepareStored(session, registry, runCtx, rows, archived);
+          new IngestWriter(db)
+              .prepareStored(session, registry, sessionCtx, rows, archived, captureRow);
       return new Prepared(s.sessionId(), states.size(), entries, skipped, drift, write, null);
     } catch (IOException | RuntimeException e) {
       return new Prepared(s.sessionId(), states.size(), 0, 0, new DriftReport(), null, describe(e));
@@ -602,6 +634,44 @@ public final class Indexer {
       }
     }
     return false;
+  }
+
+  /** True when the capture log of a session appeared, changed or went since it was indexed. */
+  private static boolean captureChanged(FileState now, StoredFile row) {
+    if (now == null || row == null) {
+      return now != null || row != null;
+    }
+    return row.size() != now.size()
+        || !sameMillis(row.mtime(), now.mtime())
+        || !Objects.equals(row.headHash(), now.headHash());
+  }
+
+  /** Where ccsa-hook writes its capture logs: {@code capture/} of the ccsa home. */
+  private Path captureDir() {
+    return db.home().resolve("capture");
+  }
+
+  /** The {@code capture_file} rows by session id. */
+  private Map<String, StoredFile> storedCaptures() {
+    Map<String, StoredFile> m = new HashMap<>();
+    try (Connection c = db.dataSource().getConnection();
+        Statement st = c.createStatement();
+        ResultSet rs =
+            st.executeQuery("SELECT session_id, size, mtime, head_hash FROM capture_file")) {
+      while (rs.next()) {
+        OffsetDateTime mt = rs.getObject(3, OffsetDateTime.class);
+        m.put(
+            rs.getString(1),
+            new StoredFile(
+                rs.getString(1),
+                rs.getLong(2),
+                mt == null ? null : mt.toInstant(),
+                rs.getString(4)));
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException("cannot read capture_file", e);
+    }
+    return m;
   }
 
   private static boolean sameMillis(Instant a, Instant b) {

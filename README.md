@@ -103,6 +103,34 @@ Without it, `--user "$(id -u):$(id -g)"` maps to a subordinate UID, so the read-
 is unreadable (`Permission denied`) and H2 fails to open `~/.ccsa`. The Dockerfile uses fully qualified
 base image names (`docker.io/library/…`) so that podman does not need a registry search list.
 
+## Capture hook (phase 4)
+
+`ccsa-hook` records which files each Bash call changed, in `~/.ccsa/capture/<sessionId>.jsonl`.
+Building the native binary `ccsa-hook/target/ccsa-hook` needs a GraalVM JDK 21+:
+
+```bash
+GRAALVM_HOME=/path/to/graalvm ./mvnw -Pnative -pl ccsa-hook -am package
+```
+
+Register it with the CLI, and remove it again:
+
+```bash
+ccsa hooks install --hook /path/to/ccsa-hook   # --user (default) or --project; --dry-run shows the diff
+ccsa hooks uninstall
+```
+
+`--user` edits `settings.json` of `$CLAUDE_CONFIG_DIR` (else `~/.claude`); `--project` edits
+`.claude/settings.local.json` of the current directory, as the binary path is specific to the machine.
+It registers `PreToolUse`, `PostToolUse` and `PostToolUseFailure` (matcher `Bash`), `SessionStart` and
+`SessionEnd`, keeps all other settings, and first copies the file to
+`<name>.ccsa-backup-<timestamp>`. `--hook` defaults to `ccsa-hook` on the `PATH`. Paths to ignore go
+in `~/.ccsa/capture/exclude`, one glob per line.
+
+Known limits: gitignored paths are unseen in a git repository; writes outside the session's working
+directory are excluded; outside git, `.git` and `node_modules` are skipped and at most 20000 files
+are compared; background commands are only seen by the session net change; parallel commands may be
+credited with each other's writes. Each Bash call costs two `git status`.
+
 ## Performance benchmarks
 
 ```bash

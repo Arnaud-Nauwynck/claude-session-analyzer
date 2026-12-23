@@ -1,5 +1,7 @@
 package ccsa.cli;
 
+import ccsa.core.capture.CaptureLog;
+import ccsa.core.capture.CaptureReader;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.FileSystemRepoRootResolver;
 import ccsa.core.context.RepoRootResolver;
@@ -8,6 +10,7 @@ import ccsa.core.extract.PlanFileReader;
 import ccsa.core.extract.RepoFileIndex;
 import ccsa.core.extract.TodoFile;
 import ccsa.core.extract.TodoFileReader;
+import ccsa.store.Database;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -38,6 +41,13 @@ final class CliContext {
    */
   static String claudeConfigDirForPaths = null;
 
+  /**
+   * The ccsa-hook capture logs (E15), by default those of the ccsa home. Tests replace it so the
+   * output does not depend on the home of the machine.
+   */
+  static Function<String, CaptureLog> captures =
+      CaptureReader.directory(Database.defaultHome().resolve("capture"));
+
   private CliContext() {}
 
   /** The context for one run: the given config directory, a fixed clock and no wall time. */
@@ -49,7 +59,8 @@ final class CliContext {
             Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
         .withTodoFiles(todoFiles(configDir))
         .withPlanFiles(planFiles(configDir))
-        .withRepoFiles(repoFiles);
+        .withRepoFiles(repoFiles)
+        .withCaptures(captures);
   }
 
   /**

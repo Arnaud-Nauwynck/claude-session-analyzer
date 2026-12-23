@@ -1,5 +1,6 @@
 package ccsa.server.api;
 
+import ccsa.core.capture.CaptureReader;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.FileSystemRepoRootResolver;
 import ccsa.core.digest.DigestRenderer;
@@ -364,7 +365,8 @@ public class SessionController {
                   new FileSystemRepoRootResolver(),
                   Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
               .withFileRules(serverPatterns.fileRules())
-              .withTodoFiles(todoFiles());
+              .withTodoFiles(todoFiles())
+              .withCaptures(CaptureReader.directory(db.home().resolve("capture")));
       // Same rules as the index runs and the Files screens: the enabled stored file rules too.
       ctx = FileRuleStore.withStoredRules(db, ctx);
       String text = redaction.apply(DigestRenderer.render(session, ctx, f));

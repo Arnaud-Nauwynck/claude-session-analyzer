@@ -164,6 +164,59 @@ describe('GroupedGrid', () => {
     expect(crumbs()).toEqual(['All', 'Tool: Bash']);
   });
 
+  const view = (name: string, isDefault: boolean, state: object) => ({
+    id: 1,
+    gridId: 'e03',
+    name,
+    isDefault,
+    state,
+  });
+
+  it('takes the grouping and sort of the default view', async () => {
+    await open('/x');
+    (await take('/api/v1/views')).flush([
+      view('by tool', true, {
+        columnState: [{ colId: 'count', sort: 'desc', sortIndex: 0 }],
+        filterModel: {},
+        groupBy: ['tool'],
+      }),
+    ]);
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(params().get('groupBy')).toBe('tool');
+    });
+    await settle();
+    const last = http.match((r) => r.url === QUERY).at(-1)!;
+    expect(last.request.body.groupBy).toEqual(['tool']);
+    expect(last.request.body.sortModel).toEqual([{ colId: 'count', sort: 'desc' }]);
+  });
+
+  it('removes the grouping for a plain view, and restores its filters', async () => {
+    await open('/x?groupBy=tool');
+    (await take('/api/v1/views')).flush([
+      view('reads', false, {
+        columnState: [{ colId: 'tool', sort: 'asc', sortIndex: 0 }],
+        filterModel: { status: { filterType: 'multi', values: ['OK'] } },
+        groupBy: [],
+      }),
+    ]);
+    (await take(QUERY)).flush({ rows: [], lastRow: 0 });
+    await settle();
+
+    click('.views');
+    await settle();
+    click('.view');
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(params().get('groupBy')).toBeNull();
+    });
+    await settle();
+    const last = http.match((r) => r.url === QUERY).at(-1)!;
+    expect(last.request.body.groupBy).toBeUndefined();
+    expect(last.request.body.sortModel).toEqual([{ colId: 'tool', sort: 'asc' }]);
+    expect(last.request.body.filterModel.status.values).toEqual(['OK']);
+  });
+
   it('ignores columns of the address that cannot be grouped', async () => {
     await open('/x?groupBy=latencyMs,tool&drill=%5B5%5D');
     const request = await take(QUERY);

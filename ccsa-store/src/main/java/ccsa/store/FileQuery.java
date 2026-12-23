@@ -468,7 +468,7 @@ public final class FileQuery {
       args.add(f.pattern());
     }
     if (f.toolOnly()) {
-      sql.append(" AND fe.source = 'TOOL'");
+      sql.append(" AND fe.source <> 'BASH_HEURISTIC'");
     }
     if (!f.includeSubagents()) {
       sql.append(" AND fe.agent_id IS NULL");

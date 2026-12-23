@@ -1,5 +1,6 @@
 package ccsa.core.extract;
 
+import ccsa.core.capture.CaptureLog;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.NormalizedPath;
 import ccsa.core.extract.FileEventRow.Confidence;
@@ -16,6 +17,7 @@ import ccsa.core.shell.ParsedCommand.Token;
 import ccsa.core.shell.ShellCommandParser;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -170,11 +172,57 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
     }
     List<FileEventRow> out = new ArrayList<>();
     Map<String, Set<String>> indexes = new HashMap<>();
+    Map<String, ToolCall> calls = new HashMap<>();
     for (ToolCall c : ToolCalls.pair(s)) {
+      calls.putIfAbsent(c.toolUseId(), c);
       out.addAll(callEvents(s.id(), s.cwd(), c, ctx, indexes));
     }
+    mergeCapture(out, calls, s, ctx);
     out.sort(ORDER);
     return out.stream();
+  }
+
+  /**
+   * Adds the changes of the hook capture (E15) of single Bash calls, failed calls included. A hook
+   * event replaces the heuristic event of the same call, path and kind. The session net change is
+   * left out: it also holds what other processes did meanwhile.
+   */
+  private static void mergeCapture(
+      List<FileEventRow> out, Map<String, ToolCall> calls, Session s, ExtractContext ctx) {
+    Map<List<Object>, FileEventRow> hook = new LinkedHashMap<>();
+    for (BashSideEffectRow r : new BashSideEffectExtractor().extract(s, ctx).toList()) {
+      if (r.scope() != CaptureLog.Scope.CALL) {
+        continue;
+      }
+      ToolCall call = r.toolUseId() == null ? null : calls.get(r.toolUseId());
+      Kind kind = r.op() == CaptureLog.Op.DELETED ? Kind.DELETED : Kind.WRITTEN;
+      FileEventRow event =
+          new FileEventRow(
+              r.toolUseId(),
+              r.sessionId(),
+              r.agentId(),
+              r.absPath(),
+              r.repoRelPath(),
+              kind,
+              Source.HOOK,
+              "Bash",
+              Confidence.EXACT,
+              null,
+              null,
+              null,
+              false,
+              call == null ? r.ts() : call.timestamp(),
+              r.entryUuid());
+      hook.putIfAbsent(eventKey(event), event);
+    }
+    if (!hook.isEmpty()) {
+      out.removeIf(e -> e.source() == Source.BASH_HEURISTIC && hook.containsKey(eventKey(e)));
+      out.addAll(hook.values());
+    }
+  }
+
+  private static List<Object> eventKey(FileEventRow e) {
+    return Arrays.asList(e.toolUseId(), e.kind(), e.absPath());
   }
 
   /**

@@ -12,3 +12,4 @@ ccsa.core.extract.PlanExtractor
 ccsa.core.extract.SubagentTreeExtractor
 ccsa.core.extract.ContextGrowthExtractor
 ccsa.core.extract.CompactionExtractor
+ccsa.core.extract.BashSideEffectExtractor

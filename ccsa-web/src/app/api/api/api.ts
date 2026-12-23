@@ -22,4 +22,6 @@ export * from './sessions.service';
 import { SessionsService } from './sessions.service';
 export * from './settings.service';
 import { SettingsService } from './settings.service';
-export const APIS = [ExtractsService, FileRulesService, FilesService, HistoryService, IndexService, JobsService, PatternStatsService, PatternsService, ProjectsService, SearchService, SessionsService, SettingsService];
+export * from './views.service';
+import { ViewsService } from './views.service';
+export const APIS = [ExtractsService, FileRulesService, FilesService, HistoryService, IndexService, JobsService, PatternStatsService, PatternsService, ProjectsService, SearchService, SessionsService, SettingsService, ViewsService];

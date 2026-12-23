@@ -14,4 +14,48 @@
   <packaging>jar</packaging>
   <name>ccsa-hook</name>
   <description>Claude Code hook that captures Bash side effects (phase 4; GraalVM native image).</description>
+
+  <properties>
+    <native-maven-plugin.version>0.10.4</native-maven-plugin.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-core</artifactId>
+    </dependency>
+  </dependencies>
+
+  <!-- ./mvnw -Pnative -pl ccsa-hook -am package, with a GraalVM JDK: target/ccsa-hook -->
+  <profiles>
+    <profile>
+      <id>native</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.graalvm.buildtools</groupId>
+            <artifactId>native-maven-plugin</artifactId>
+            <version>${native-maven-plugin.version}</version>
+            <extensions>true</extensions>
+            <executions>
+              <execution>
+                <id>build-native</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>compile-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+            <configuration>
+              <imageName>ccsa-hook</imageName>
+              <mainClass>ccsa.hook.Hook</mainClass>
+              <buildArgs>
+                <buildArg>--no-fallback</buildArg>
+              </buildArgs>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

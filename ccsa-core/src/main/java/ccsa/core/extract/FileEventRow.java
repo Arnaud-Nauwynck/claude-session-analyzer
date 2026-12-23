@@ -11,9 +11,10 @@ import java.time.Instant;
  * @param absPath the absolute path
  * @param repoRelPath the path relative to the repo root, or {@code (claude)} / {@code (external)}
  * @param kind what happened to the file
- * @param source where the event comes from: the tool itself, or a Bash heuristic
+ * @param source where the event comes from: the tool itself, a Bash heuristic, or ccsa-hook
  * @param tool the tool name, such as {@code Write} or {@code Bash}
- * @param confidence {@code EXACT} for tool inputs and outputs, {@code HEURISTIC} for Bash
+ * @param confidence {@code EXACT} for tool inputs, outputs and hook capture, {@code HEURISTIC} for
+ *     Bash heuristics
  * @param lines the number of lines read, or the matched-line count of a Grep content result; or
  *     null
  * @param linesAdded the lines added by an edit, or null
@@ -50,7 +51,8 @@ public record FileEventRow(
   /** Where the event comes from. */
   public enum Source {
     TOOL,
-    BASH_HEURISTIC
+    BASH_HEURISTIC,
+    HOOK
   }
 
   /** How sure the event is. */

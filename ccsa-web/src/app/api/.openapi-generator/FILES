@@ -15,6 +15,7 @@ api/projects.service.ts
 api/search.service.ts
 api/sessions.service.ts
 api/settings.service.ts
+api/views.service.ts
 configuration.ts
 encoder.ts
 git_push.sh
@@ -65,6 +66,9 @@ model/timeline.ts
 model/tool-count.ts
 model/unclassified.ts
 model/version.ts
+model/view-input.ts
+model/view-state.ts
+model/view.ts
 param.ts
 provide-api.ts
 query.params.ts

@@ -1,5 +1,6 @@
 package ccsa.core.extract;
 
+import ccsa.core.capture.CaptureLog;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.NormalizedPath;
 import ccsa.core.extract.FileEventRow.Confidence;
@@ -112,11 +113,23 @@ public final class ModifiedFilesExtractor implements Extractor<ModifiedFileRow> 
         }
       }
     }
+    // The hook saw whether the file was there before the Bash call.
+    Map<String, String> captured = new LinkedHashMap<>();
+    for (BashSideEffectRow r : new BashSideEffectExtractor().extract(s, ctx).toList()) {
+      if (r.scope() == CaptureLog.Scope.CALL && r.op() != CaptureLog.Op.DELETED) {
+        captured.put(
+            r.toolUseId() + "|" + r.absPath(),
+            r.op() == CaptureLog.Op.CREATED ? "create" : "update");
+      }
+    }
     // Write results say whether the file was created or updated.
     List<Item> hinted = new ArrayList<>();
     for (Item it : items) {
       ToolCall c = callById.get(it.toolUseId());
-      String hint = c == null ? null : createdHint(c);
+      String hint = captured.get(it.toolUseId() + "|" + it.absPath());
+      if (hint == null && c != null) {
+        hint = createdHint(c);
+      }
       hinted.add(
           new Item(
               it.ts(),
