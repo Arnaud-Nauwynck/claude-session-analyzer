@@ -106,6 +106,8 @@ public final class Indexer {
           "path",
           "error_event",
           "plan",
+          "task_event",
+          "compaction",
           "file_event",
           "bash_side_effect",
           "capture_file",

@@ -233,6 +233,64 @@ class IndexerTest {
   }
 
   @Test
+  void rebuildClearsTaskEvents() throws Exception {
+    writeCorpus();
+    Files.writeString(
+        s1,
+        S1_LINES
+            .replace("\"name\":\"Bash\"", "\"name\":\"TodoWrite\"")
+            .replace(
+                "{\"command\":\"ls > out.txt\",\"description\":\"list\"}",
+                "{\"todos\":[{\"content\":\"x\",\"status\":\"pending\",\"activeForm\":\"x\"}]}"));
+    try (Database db = Database.open(dir.resolve("home"))) {
+      run(db, false, new ArrayList<>());
+      long events = count(db, "SELECT COUNT(*) FROM task_event");
+      assertThat(events).isPositive();
+
+      Indexer.Report r = run(db, true, new ArrayList<>());
+
+      assertThat(r.sessionsIndexed()).isEqualTo(2);
+      assertThat(r.sessionsFailed()).isZero();
+      assertThat(count(db, "SELECT COUNT(*) FROM task_event")).isEqualTo(events);
+    }
+  }
+
+  /** Reads the foreign keys of the migrated schema, so a table added later cannot be forgotten. */
+  @Test
+  void rebuildDeletesEveryReferencingTableBeforeItsParent() throws Exception {
+    String foreignKeys =
+        """
+        SELECT LOWER(child.table_name), LOWER(parent.table_name)
+        FROM information_schema.referential_constraints r
+        JOIN information_schema.table_constraints child
+          ON child.constraint_schema = r.constraint_schema
+          AND child.constraint_name = r.constraint_name
+        JOIN information_schema.table_constraints parent
+          ON parent.constraint_schema = r.unique_constraint_schema
+          AND parent.constraint_name = r.unique_constraint_name
+        WHERE r.delete_rule <> 'CASCADE' AND child.table_name <> parent.table_name
+        """;
+    List<String> order = Indexer.REBUILD_DELETE_ORDER;
+    List<String> checked = new ArrayList<>();
+    try (Database db = Database.open(dir.resolve("home"));
+        Connection c = db.dataSource().getConnection();
+        Statement st = c.createStatement();
+        ResultSet rs = st.executeQuery(foreignKeys)) {
+      while (rs.next()) {
+        String child = rs.getString(1);
+        String parent = rs.getString(2);
+        if (order.contains(parent)) {
+          assertThat(order)
+              .as("%s references %s", child, parent)
+              .containsSubsequence(child, parent);
+          checked.add(child + ">" + parent);
+        }
+      }
+    }
+    assertThat(checked).contains("task_event>session", "tool_call_match>tool_call", "path>project");
+  }
+
+  @Test
   void rebuildIndexesArchivedSessionsWhoseOriginalsAreGone() throws Exception {
     writeCorpus();
     Archive archive = new Archive(dir.resolve("archive"));
