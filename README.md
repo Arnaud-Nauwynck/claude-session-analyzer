@@ -98,6 +98,11 @@ closed to the rest of the network. `--user` lets the container read your session
 `~/.ccsa`. Project directories are not mounted, so ccsa cannot look at the repositories themselves.
 On Windows, run these commands inside WSL.
 
+With **podman** (rootless), use `podman` in place of `docker` and add `--userns=keep-id` to `podman run`.
+Without it, `--user "$(id -u):$(id -g)"` maps to a subordinate UID, so the read-only `~/.claude` mount
+is unreadable (`Permission denied`) and H2 fails to open `~/.ccsa`. The Dockerfile uses fully qualified
+base image names (`docker.io/library/…`) so that podman does not need a registry search list.
+
 ## Performance benchmarks
 
 ```bash
@@ -112,4 +117,4 @@ cold `ccsa index` and the grid queries (both with `-Xmx1g`), and writes `results
 
 ## Work tracking
 
-Tasks are tracked as beads in `.beads/` with the `bead` CLI (bead-rs): `bead list --ready`.
+Tasks are tracked as beads in `.beads/` with the `bd` CLI (beads): `bd ready`.
