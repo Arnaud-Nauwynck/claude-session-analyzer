@@ -26,6 +26,35 @@
   height: 70vh;
 }
 
+/* Bootstrap's own colours for these are below 4.5:1 on the page or the top bar (palette.spec.ts). */
+.btn-outline-secondary {
+  --bs-btn-color: var(--ccsa-muted);
+  --bs-btn-border-color: var(--ccsa-border);
+  --bs-btn-hover-color: var(--ccsa-background);
+  --bs-btn-hover-bg: var(--ccsa-muted);
+  --bs-btn-hover-border-color: var(--ccsa-muted);
+  --bs-btn-active-color: var(--ccsa-background);
+  --bs-btn-active-bg: var(--ccsa-muted);
+  --bs-btn-active-border-color: var(--ccsa-muted);
+  --bs-btn-disabled-color: var(--ccsa-muted);
+  --bs-btn-disabled-border-color: var(--ccsa-border);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--ccsa-accent);
+  --bs-btn-border-color: var(--ccsa-accent);
+  --bs-btn-hover-color: var(--ccsa-background);
+  --bs-btn-hover-bg: var(--ccsa-accent);
+  --bs-btn-hover-border-color: var(--ccsa-accent);
+  --bs-btn-active-color: var(--ccsa-background);
+  --bs-btn-active-bg: var(--ccsa-accent);
+  --bs-btn-active-border-color: var(--ccsa-accent);
+  --bs-btn-disabled-color: var(--ccsa-accent);
+  --bs-btn-disabled-border-color: var(--ccsa-accent);
+}
+.nav {
+  --bs-nav-link-color: var(--ccsa-accent);
+}
+
 /* A button inside a grid cell, in the text size and colour of the cell. */
 .btn.ccsa-cell-button {
   --bs-btn-font-size: inherit;
