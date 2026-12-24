@@ -29,6 +29,9 @@
 ## Tasks
 - none
 
+## Accepted plans
+- none
+
 ## Open items
 - none
 
@@ -61,6 +64,9 @@
 - none
 
 ## Tasks
+- none
+
+## Accepted plans
 - none
 
 ## Open items

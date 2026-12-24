@@ -88,9 +88,8 @@
   <div class="row g-2">
     <div [class]="selected() ? 'col-12 col-lg-7' : 'col-12'">
       <ag-grid-angular
-        class="d-block w-100"
+        class="d-block w-100 ccsa-h-60vh"
         data-testid="grid-messages"
-        [style.height]="'60vh'"
         [theme]="gridTheme()"
         [columnDefs]="messageColumns"
         [defaultColDef]="defaultColDef"
@@ -113,8 +112,7 @@
     @if (selected(); as call) {
       <div class="col-12 col-lg-5">
         <app-context-panel
-          class="overflow-auto"
-          [style.height]="'60vh'"
+          class="d-block overflow-auto ccsa-h-60vh"
           [pathId]="pathId()"
           [call]="call"
           (closed)="selected.set(null)"
@@ -129,9 +127,8 @@
       <div class="alert alert-warning" role="alert">The children could not be loaded.</div>
     }
     <ag-grid-angular
-      class="d-block w-100"
+      class="d-block w-100 ccsa-h-40vh"
       data-testid="grid-children"
-      [style.height]="'40vh'"
       [theme]="gridTheme()"
       [columnDefs]="childColumns"
       [defaultColDef]="defaultColDef"
@@ -178,9 +175,8 @@
     <div class="alert alert-warning" role="alert">The sessions could not be loaded.</div>
   }
   <ag-grid-angular
-    class="d-block w-100"
+    class="d-block w-100 ccsa-h-40vh"
     data-testid="grid-sessions"
-    [style.height]="'40vh'"
     [theme]="gridTheme()"
     [columnDefs]="sessionColumns"
     [defaultColDef]="defaultColDef"

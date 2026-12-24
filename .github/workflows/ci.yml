@@ -8,9 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  # Baseline: build, test, Spotless check and Error Prone compile.
-  # Separate jobs cover the ccsa-web Node build, nightly perf and nightly drift;
-  # keep each as its own job so they can be extended without touching this one.
+  # Baseline: build (the ccsa-web Node build included), test, Spotless check and Error Prone
+  # compile.
   verify:
     name: mvn verify (JDK 21)
     runs-on: ubuntu-latest

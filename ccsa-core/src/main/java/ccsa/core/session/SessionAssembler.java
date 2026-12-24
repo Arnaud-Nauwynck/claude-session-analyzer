@@ -2,6 +2,7 @@ package ccsa.core.session;
 
 import ccsa.core.model.ContentBlock;
 import ccsa.core.model.Entry;
+import ccsa.core.model.TextBlock;
 import ccsa.core.model.ToolResultBlock;
 import ccsa.core.model.UserEntry;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -19,6 +20,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Builds a {@link Session} from the parsed files that belong to it. A pure function: the same
@@ -438,21 +441,110 @@ public final class SessionAssembler {
     return memo;
   }
 
-  /** Whether an entry is a user prompt: a non-meta user entry that is not only tool results. */
+  /** Slash commands that Claude Code runs itself: they ask nothing of the model. */
+  private static final Set<String> LOCAL_COMMANDS =
+      Set.of(
+          "add-dir",
+          "agents",
+          "bashes",
+          "clear",
+          "color",
+          "compact",
+          "config",
+          "context",
+          "copy",
+          "cost",
+          "doctor",
+          "effort",
+          "exit",
+          "export",
+          "fast",
+          "help",
+          "hooks",
+          "ide",
+          "login",
+          "logout",
+          "mcp",
+          "memory",
+          "model",
+          "permissions",
+          "plugin",
+          "release-notes",
+          "reload-plugins",
+          "rename",
+          "resume",
+          "rewind",
+          "stats",
+          "status",
+          "statusline",
+          "tasks",
+          "terminal-setup",
+          "theme",
+          "upgrade",
+          "usage",
+          "vim");
+
+  private static final Pattern COMMAND_NAME =
+      Pattern.compile("<command-name>\\s*/?([^<]*?)\\s*</command-name>");
+
+  private static final Pattern COMMAND_ARGS =
+      Pattern.compile("<command-args>(.*?)</command-args>", Pattern.DOTALL);
+
+  /**
+   * Whether an entry is a user prompt: a non-meta user entry that is not only tool results, and not
+   * written by Claude Code itself (compaction summary, task notification, output or run of a local
+   * slash command). A custom slash command or skill is a prompt.
+   */
   public static boolean isPrompt(Entry e) {
-    if (!(e instanceof UserEntry u) || e.raw().path("isMeta").asBoolean(false)) {
+    if (!(e instanceof UserEntry u)
+        || e.raw().path("isMeta").asBoolean(false)
+        || e.raw().path("isCompactSummary").asBoolean(false)) {
       return false;
     }
     List<ContentBlock> content = u.message().content();
     if (content.isEmpty()) {
       return true;
     }
-    for (ContentBlock b : content) {
-      if (!(b instanceof ToolResultBlock)) {
-        return true;
+    if (content.stream().allMatch(ToolResultBlock.class::isInstance)) {
+      return false;
+    }
+    String text = textOf(u).strip();
+    if (text.startsWith("<task-notification>") || text.startsWith("<local-command-")) {
+      return false;
+    }
+    String command = commandName(text);
+    return command == null || !LOCAL_COMMANDS.contains(command);
+  }
+
+  /** The text of a prompt as the user typed it: {@code /name args} for a slash command. */
+  public static String promptText(UserEntry u) {
+    String text = textOf(u);
+    String command = commandName(text.strip());
+    if (command == null) {
+      return text;
+    }
+    Matcher args = COMMAND_ARGS.matcher(text);
+    String tail = args.find() ? args.group(1).strip() : "";
+    return tail.isEmpty() ? "/" + command : "/" + command + " " + tail;
+  }
+
+  private static String textOf(UserEntry u) {
+    StringBuilder sb = new StringBuilder();
+    for (ContentBlock b : u.message().content()) {
+      if (b instanceof TextBlock t && t.text() != null) {
+        sb.append(t.text());
       }
     }
-    return false;
+    return sb.toString();
+  }
+
+  /** The command of a slash command entry, without the slash, or null for other texts. */
+  private static String commandName(String text) {
+    if (!text.startsWith("<command-name>") && !text.startsWith("<command-message>")) {
+      return null;
+    }
+    Matcher m = COMMAND_NAME.matcher(text);
+    return m.find() ? m.group(1) : null;
   }
 
   /**

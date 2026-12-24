@@ -9,7 +9,7 @@
 - Resumed from: n/a
 - Subagents: 0 · Turns: 1 · User prompts: 1 · Tool calls: 0
 - Tokens: input 2, output 649, cache read 16795, cache creation 20085
-- Title: in ubuntu terminal, what is used (environement variable?) to display tab name ?
+- Title: Ubuntu terminal tab name variable
 
 ## Goal
 > in ubuntu terminal, what is used (environement variable?) to display tab name ?
@@ -27,6 +27,9 @@
 - none
 
 ## Tasks
+- none
+
+## Accepted plans
 - none
 
 ## Open items

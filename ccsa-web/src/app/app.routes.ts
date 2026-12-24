@@ -11,8 +11,7 @@ export function sessionMatcher(segments: UrlSegment[]): UrlMatchResult | null {
 }
 
 /**
- * Client routes. Each screen is a placeholder until its bead lands; the
- * route shape and parameter names are final. Titles come from route data.
+ * Client routes. Titles come from route data.
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'projects' },

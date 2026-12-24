@@ -3,11 +3,6 @@ app-message-viewer {
   border: 1px solid var(--ccsa-border);
   border-radius: 4px;
 
-  --mv-keyword: #8b1fa9;
-  --mv-string: #0b6b2b;
-  --mv-number: #9a4a00;
-  --mv-name: #1d4ed8;
-
   .mv-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -72,23 +67,23 @@ app-message-viewer {
   .tok-keyword,
   .tok-operator,
   .tok-bool {
-    color: var(--mv-keyword);
+    color: var(--ccsa-syntax-keyword);
   }
   .tok-string,
   .tok-inserted {
-    color: var(--mv-string);
+    color: var(--ccsa-syntax-string);
   }
   .tok-number,
   .tok-atom,
   .tok-deleted {
-    color: var(--mv-number);
+    color: var(--ccsa-syntax-number);
   }
   .tok-typeName,
   .tok-className,
   .tok-propertyName,
   .tok-heading,
   .tok-link {
-    color: var(--mv-name);
+    color: var(--ccsa-syntax-name);
   }
   .tok-comment,
   .tok-meta {
@@ -144,14 +139,7 @@ app-message-viewer {
     height: 60vh;
     border: 0;
     /* The previewed page brings its own colours, which assume a white canvas. */
-    background: #ffffff;
+    background: var(--bs-white);
     color-scheme: light;
   }
-}
-
-:root[data-theme='dark'] app-message-viewer {
-  --mv-keyword: #d8a6ff;
-  --mv-string: #86d99a;
-  --mv-number: #ffb870;
-  --mv-name: #93b4ff;
 }

@@ -10,9 +10,9 @@
   "durationMs" : 736858,
   "models" : [ "claude-sonnet-5-5" ],
   "turns" : 1,
-  "userPrompts" : 2,
+  "userPrompts" : 1,
   "toolCalls" : 0,
-  "title" : "<command-name>/clear</command-name>",
+  "title" : "when using local Open-WebUI, how to explore/download new models ?",
   "ccVersion" : "2.1.337",
   "ccVersions" : [ "2.1.337" ],
   "resumed" : false,
@@ -48,6 +48,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ ]
 }
 

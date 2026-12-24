@@ -10,9 +10,9 @@
   "durationMs" : 178566547,
   "models" : [ "claude-sonnet-5-5" ],
   "turns" : 1,
-  "userPrompts" : 2,
+  "userPrompts" : 1,
   "toolCalls" : 0,
-  "title" : "<command-name>/clear</command-name>",
+  "title" : "<pasted_content id=\"ae8c\">",
   "ccVersion" : "2.1.337",
   "ccVersions" : [ "2.1.335", "2.1.337" ],
   "resumed" : false,
@@ -48,6 +48,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ ]
 }
 

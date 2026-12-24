@@ -3,7 +3,9 @@ package ccsa.store;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ccsa.core.context.ExtractContext;
+import ccsa.core.extract.Extractor;
 import ccsa.core.extract.ExtractorRegistry;
+import ccsa.core.session.Session;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -16,6 +18,7 @@ import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -141,6 +144,70 @@ class IndexerRegressionTest {
     plain.index(config, false, line -> {});
 
     assertThat(plain.index(config, false, line -> {}).sessionsUnchanged()).isEqualTo(1);
+  }
+
+  /** The given extractor, failing with an Error on the session {@code bad}. */
+  private static <R extends Record> Extractor<R> failingOnBad(Extractor<R> delegate) {
+    return new Extractor<R>() {
+      @Override
+      public String id() {
+        return delegate.id();
+      }
+
+      @Override
+      public Class<R> rowType() {
+        return delegate.rowType();
+      }
+
+      @Override
+      public Stream<R> extract(Session session, ExtractContext ctx) {
+        if (session.id().equals("bad")) {
+          throw new StackOverflowError("too deep");
+        }
+        return delegate.extract(session, ctx);
+      }
+    };
+  }
+
+  @Test
+  void anErrorInOneSessionIsReportedForThatSessionOnly() throws Exception {
+    List<Extractor<?>> extractors = new ArrayList<>(ExtractorRegistry.load().all());
+    extractors.set(0, failingOnBad(extractors.get(0)));
+    Indexer failing =
+        new Indexer(
+            db,
+            ExtractorRegistry.of(extractors),
+            ExtractContext.of("/home/u", config.toString(), cwd -> cwd, Clock.systemUTC()));
+    write("p", "bad.jsonl", user("bad", "u1", null, 1, "go"));
+    write("p", "good.jsonl", user("good", "u2", null, 2, "go"));
+
+    Indexer.Report report = failing.index(config, false, line -> {});
+
+    assertThat(report.sessionsIndexed()).isEqualTo(1);
+    assertThat(report.errors())
+        .singleElement()
+        .asString()
+        .startsWith("bad: StackOverflowError: too deep");
+    assertThat(query("SELECT session_id FROM session")).containsExactly("good");
+  }
+
+  @Test
+  void overLongPathsAndCommandsAreCutNotRejected() throws Exception {
+    String path = "/w/" + "d".repeat(10_000) + "/x.java";
+    String command = "echo x > " + path;
+    write(
+        "p",
+        "s1.jsonl",
+        user("s1", "u1", null, 1, "go ".repeat(400)),
+        tool("s1", "a1", "u1", 2, "t1", "Write", "{\"file_path\":\"" + path + "\"}"),
+        tool("s1", "a2", "a1", 3, "t2", "Bash", "{\"command\":\"" + command + "\"}"),
+        result("s1", "r1", "a2", 4, "t1"),
+        result("s1", "r2", "r1", 5, "t2"));
+
+    assertThat(index(false).sessionsIndexed()).isEqualTo(1);
+
+    assertThat(query("SELECT COUNT(*) FROM tool_call")).containsExactly("2");
+    assertThat(query("SELECT MAX(LENGTH(abs_path)) FROM file_event")).containsExactly("4096");
   }
 
   /**

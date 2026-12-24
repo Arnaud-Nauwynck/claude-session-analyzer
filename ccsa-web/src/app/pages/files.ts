@@ -30,6 +30,7 @@ import { ProjectsService } from '../api/api/projects.service';
 import { counterColumn as counter, formatInstant } from '../grid/col-defs';
 import { resetState, restoreState, saveState } from '../grid/column-state';
 import type { Row } from '../grid/grid-model';
+import { opensRow } from '../grid/grid-shared';
 import '../grid/register-modules';
 import { TreeCell, TreeState } from '../grid/tree-cell';
 import { agGridTheme } from '../theme/ag-theme';
@@ -373,10 +374,7 @@ export class FilesPage {
   /** A click or Enter on a row opens its focus page; Ctrl (or ⌘) opens it in a new tab. */
   protected open(event: RowClickedEvent | CellKeyDownEvent): void {
     const dom = event.event;
-    if (!event.data || (dom instanceof KeyboardEvent && dom.key !== 'Enter')) {
-      return;
-    }
-    if (dom?.target instanceof Element && dom.target.closest('button, a')) {
+    if (!opensRow(event)) {
       return;
     }
     const target = this.router.createUrlTree(

@@ -12,7 +12,7 @@
   "turns" : 0,
   "userPrompts" : 2,
   "toolCalls" : 0,
-  "title" : "<command-message>next-bead-small</command-message>",
+  "title" : "/next-bead-small",
   "ccVersion" : "2.1.354",
   "ccVersions" : [ "2.1.354" ],
   "resumed" : false,
@@ -54,6 +54,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ ]
 }
 

@@ -9,7 +9,7 @@ import picocli.CommandLine.Command;
 @Command(
     name = "ccsa",
     mixinStandardHelpOptions = true,
-    version = "ccsa 0.1.0-SNAPSHOT",
+    versionProvider = BuildVersion.class,
     description = "Claude Session Analyzer",
     subcommands = {
       DriftCommand.class,

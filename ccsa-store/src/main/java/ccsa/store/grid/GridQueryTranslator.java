@@ -22,8 +22,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -53,8 +51,8 @@ import org.jooq.impl.DSL;
  *       case), and {@code count}. Sort keys must be group keys or those output names.
  * </ul>
  *
- * <p>Not implemented here: the keyset pagination used beyond 100k rows, and the {@code lastRow}
- * count cache (see {@link GridRowCounter}).
+ * <p>Paging uses OFFSET at every depth. The {@code lastRow} count can be cached with {@link
+ * GridRowCounter}.
  */
 public final class GridQueryTranslator {
 
@@ -540,11 +538,11 @@ public final class GridQueryTranslator {
       throw new BadGridRequestException("regex longer than " + MAX_REGEX_LENGTH + " characters");
     }
     try {
-      Pattern.compile(pattern);
-    } catch (PatternSyntaxException e) {
-      throw new BadGridRequestException("invalid regex: " + e.getDescription());
+      com.google.re2j.Pattern.compile(pattern);
+    } catch (com.google.re2j.PatternSyntaxException e) {
+      throw new BadGridRequestException("invalid regex (RE2 syntax): " + e.getDescription());
     }
-    return DSL.condition("REGEXP_LIKE({0}, {1})", value, DSL.val(pattern));
+    return DSL.condition("CCSA_REGEXP({0}, {1})", value, DSL.val(pattern));
   }
 
   private Condition number(GridColumn c, Filter f) {

@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
 class HookTest {
@@ -145,6 +146,35 @@ class HookTest {
     assertThat(Files.readString(home.resolve("capture/hook.log")))
         .contains("JsonParseException", "NoSuchFileException");
     assertThat(lines()).isEmpty();
+  }
+
+  /** {@code -Dccsa.hookbench=true}: the cost of one Bash call by number of dirty files. */
+  @Test
+  @EnabledIfSystemProperty(named = "ccsa.hookbench", matches = "true")
+  void measuresTheCostOfDirtyFiles() throws Exception {
+    initRepo();
+    String content = "x".repeat(10 << 10);
+    int written = 0;
+    for (int dirty : new int[] {0, 100, 1_000, 5_000}) {
+      for (; written < dirty; written++) {
+        write("many/f" + written + ".txt", content);
+      }
+      long pre = 0;
+      long post = 0;
+      for (int run = 0; run < 8; run++) {
+        long start = System.nanoTime();
+        hook("PreToolUse", "t" + run, repo);
+        long middle = System.nanoTime();
+        hook("PostToolUse", "t" + run, repo);
+        if (run >= 3) {
+          pre += middle - start;
+          post += System.nanoTime() - middle;
+        }
+      }
+      System.out.printf(
+          "HOOKBENCH dirty=%d x 10 KiB: pre=%d ms post=%d ms%n",
+          dirty, pre / 5_000_000, post / 5_000_000);
+    }
   }
 
   private void hook(String event, String toolUseId, Path cwd) throws IOException {

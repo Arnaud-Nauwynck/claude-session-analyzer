@@ -12,7 +12,7 @@
   "turns" : 48,
   "userPrompts" : 2,
   "toolCalls" : 50,
-  "title" : "<pasted_content id=\"b6f5\">",
+  "title" : "_user SUMMARY, ARCHITECTURE, FEATURES docs",
   "ccVersion" : "2.1.347",
   "ccVersions" : [ "2.1.347" ],
   "resumed" : true,
@@ -76,12 +76,12 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "grep -rnE 'build_pluck_with_history|build_split_with_history|bind_attempt_id|attempt_history::render|retrieval::render|deadline_notice\\(|PromptBuilder::(new|with_workspace)|with_learning_context_cap|with_global_learnings|with_cross_workspace_skills|with_legacy_learnings|with_experiment_state_dir|build_weave|build_pulse|build_mitosis|build_with_vars\\(|\\.validate\\(\\)' src --include=*.rs | grep -v '^src/prompt/mod.rs' | grep -v 'fn test\\|#\\[test' | head -50",
+      "command" : "grep -rnE 'build_pluck_with_history|build_split_with_history|bind_attempt_id|attempt_history::render|retrieval::render|deadline_notice\\(|PromptBuilder::(new|with_workspace)|with_learning_context_cap|w",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "grep -rnE 'build_pluck_with_history|build_split_with_history|bind_attempt_id|attempt_history::render|retrieval::render|deadline_notice|PromptBuilder::(new|with_workspace)|with_learning_context_cap|with_global_learnings|with_cross_workspace_skills|with_legacy_learnings|with_experiment_state_dir|build_weave|build_pulse|build_mitosis|\\.build_with_vars|prompt_builder\\.validate' src --include=*.rs | grep -vE '^src/(prompt/mod|resolve/mod).rs' | awk -F: '$2<99999' | grep -v '    fn \\|assert' | head -60",
+      "command" : "grep -rnE 'build_pluck_with_history|build_split_with_history|bind_attempt_id|attempt_history::render|retrieval::render|deadline_notice|PromptBuilder::(new|with_workspace)|with_learning_context_cap|wit",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -101,7 +101,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "grep -n 'async fn check_split_mode' -A40 src/worker/mod.rs | head -50; grep -n 'pub struct PromptConfig' -A40 src/config/mod.rs; grep -n 'pub struct VariantConfig' -A20 src/config/mod.rs; grep -n 'pub struct LearningConfig' -A50 src/config/mod.rs | grep -E 'pub |///' | head -40",
+      "command" : "grep -n 'async fn check_split_mode' -A40 src/worker/mod.rs | head -50; grep -n 'pub struct PromptConfig' -A40 src/config/mod.rs; grep -n 'pub struct VariantConfig' -A20 src/config/mod.rs; grep -n 'pub",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -116,7 +116,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "sed -n 22,72p src/retrieval.rs; sed -n 208,272p src/retrieval.rs; grep -n 'pub struct RetrievalConfig' -A30 src/config/mod.rs | grep -E 'pub |default' ; sed -n 85,130p src/skill/mod.rs; sed -n 190,250p src/skill/mod.rs",
+      "command" : "sed -n 22,72p src/retrieval.rs; sed -n 208,272p src/retrieval.rs; grep -n 'pub struct RetrievalConfig' -A30 src/config/mod.rs | grep -E 'pub |default' ; sed -n 85,130p src/skill/mod.rs; sed -n 190,250",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -131,17 +131,17 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "grep -nE 'fn (build|render|compose)_?[a-z_]*prompt|PromptBuilder|prompt_builder' src/strand/*.rs src/strand/weave/*.rs src/resolve/*.rs src/mitosis/mod.rs src/canary/mod.rs src/learning/mod.rs | grep -v '^\\S*:[0-9]*:\\s*//' | awk -F: '{print $1\": \"$3}' | sort | uniq | head -40; head -40 docs/productivity-policy.md; wc -c docs/productivity-policy.md",
+      "command" : "grep -nE 'fn (build|render|compose)_?[a-z_]*prompt|PromptBuilder|prompt_builder' src/strand/*.rs src/strand/weave/*.rs src/resolve/*.rs src/mitosis/mod.rs src/canary/mod.rs src/learning/mod.rs | grep ",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "for f in src/strand/analyze.rs src/strand/weave.rs src/strand/unravel.rs src/strand/pulse.rs src/strand/resolve.rs; do n=$(grep -n 'fn build_prompt' $f | grep -v async | head -1 | cut -d: -f1); echo \"== $f:$n\"; sed -n \"$n,$((n+30))p\" $f | grep -nE 'template|PRODUCTIVITY|format!|replace|include_str' | head -8; done; grep -n 'fn build_resolve\\|fn build_custom_prompt' -A6 src/resolve/mod.rs src/prompt/mod.rs | head -30; grep -rn 'productivity_policy\\|PRODUCTIVITY_POLICY' src --include=*.rs | grep -v '^src/prompt' | head",
+      "command" : "for f in src/strand/analyze.rs src/strand/weave.rs src/strand/unravel.rs src/strand/pulse.rs src/strand/resolve.rs; do n=$(grep -n 'fn build_prompt' $f | grep -v async | head -1 | cut -d: -f1); echo \"",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "grep -n 'pub struct Bead {' -A60 src/types/mod.rs | grep -E 'pub [a-z_]+:|serde\\(.*(alias|rename)' | head -30; grep -n 'prompt' src/config/mod.rs | grep -iE 'merge|workspace|\\.prompt\\b' | head -15; sed -n 513,560p src/prompt/mod.rs",
+      "command" : "grep -n 'pub struct Bead {' -A60 src/types/mod.rs | grep -E 'pub [a-z_]+:|serde\\(.*(alias|rename)' | head -30; grep -n 'prompt' src/config/mod.rs | grep -iE 'merge|workspace|\\.prompt\\b' | head -15; se",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -151,12 +151,12 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "for m in build_weave build_pulse build_unravel build_mitosis build_mitosis_timeout build_resolve build_split\\( ; do echo \"$m: $(grep -rn \"\\.$m\" src --include=*.rs | grep -v '^src/prompt/mod.rs' | grep -v 'tests\\|#\\[test' | wc -l)\"; done; grep -n 'fn write_prompt' -A8 src/trace/mod.rs | head -12; grep -n 'fn build_mitosis\\b\\|fn build_mitosis(' -A12 src/prompt/mod.rs | head -16",
+      "command" : "for m in build_weave build_pulse build_unravel build_mitosis build_mitosis_timeout build_resolve build_split\\( ; do echo \"$m: $(grep -rn \"\\.$m\" src --include=*.rs | grep -v '^src/prompt/mod.rs' | grep",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "grep -nE 'pub struct BuiltPrompt|pub struct PromptBuilder|pub fn with_workspace|pub fn with_legacy_learnings|pub fn with_learning_context_cap|pub fn with_cross_workspace_skills|pub fn with_global_learnings|pub fn build_pluck_with_history_for_attempt|pub fn build_split_with_history_for_attempt' src/prompt/mod.rs; grep -nE 'async fn do_build_inner|fn apply_learning_context_policy|^fn deadline_notice|async fn check_split_mode|PromptBuilder::bind_attempt_id\\(prompt|\"\\[needle:\\{\\}:\\{\\}:\\{\\}\\]' src/worker/mod.rs; grep -n 'fn assign_prompt_variant\\|pub fn is_stopped\\|pub fn default_state_dir' src/experiments.rs; grep -n 'mod.rs:519' /dev/null; grep -n 'build_mitosis(bead, workspace, \"mitosis\"' src/mitosis/mod.rs; grep -n 'pub fn is_degraded' src/gate_health.rs; grep -n 'pub struct Bead {' src/types/mod.rs; grep -n 'pub struct LearningConfig\\|pub struct RetrievalConfig\\|pub struct PromptConfig\\|pub struct VariantConfig\\|max_learning_context_bytes: usize\\|pub struct FailureHistoryConfig' src/config/mod.rs",
+      "command" : "grep -nE 'pub struct BuiltPrompt|pub struct PromptBuilder|pub fn with_workspace|pub fn with_legacy_learnings|pub fn with_learning_context_cap|pub fn with_cross_workspace_skills|pub fn with_global_lear",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -175,6 +175,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ ]
 }
 

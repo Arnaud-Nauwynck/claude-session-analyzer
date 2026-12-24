@@ -125,7 +125,7 @@ final class IndexCommand implements Callable<Integer> {
               Runtime.getRuntime().availableProcessors(),
               archive);
       if (watch) {
-        return watchLoop(indexer, cfg);
+        return watchLoop(indexer, cfg, Files.createDirectories(db.home().resolve("capture")));
       }
       Indexer.Report r = indexer.index(cfg, rebuild, System.out::println);
       printReport(r);
@@ -161,7 +161,7 @@ final class IndexCommand implements Callable<Integer> {
    * is registered before the first index, so a file changed during that index is not missed. The
    * index runs under one lock, so the first index and the batches never overlap.
    */
-  private int watchLoop(Indexer indexer, Path cfg) throws IOException {
+  private int watchLoop(Indexer indexer, Path cfg, Path captureDir) throws IOException {
     Object lock = new Object();
     SessionWatcher.Mode mode = poll ? SessionWatcher.Mode.POLLING : SessionWatcher.defaultMode();
     CountDownLatch stop = new CountDownLatch(1);
@@ -173,7 +173,7 @@ final class IndexCommand implements Callable<Integer> {
             WATCH_DEBOUNCE,
             WATCH_POLL_INTERVAL,
             batch -> reindex(indexer, cfg, lock, batch))) {
-      watcher.start();
+      watcher.alsoWatch(captureDir).start();
       Indexer.Report first;
       synchronized (lock) {
         first = indexer.index(cfg, rebuild, System.out::println);

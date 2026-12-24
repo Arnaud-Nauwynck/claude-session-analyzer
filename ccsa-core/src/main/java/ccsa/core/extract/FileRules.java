@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /**
  * Reads the user file-access rules of a pattern file (the {@code fileRules} list, E18) and applies
@@ -43,6 +42,9 @@ import java.util.regex.PatternSyntaxException;
  * whose specifier avoids such commands, or drop the path with a {@code filter}.
  */
 public final class FileRules {
+
+  /** The start of a {@code (?<name>} group, but not of a lookbehind. */
+  private static final Pattern NAMED_GROUP = Pattern.compile("\\(\\?<(?![=!])");
 
   private static final Set<String> RULE_KEYS =
       Set.of("pattern", "syntax", "kind", "from", "field", "parser", "regex", "filter");
@@ -96,7 +98,7 @@ public final class FileRules {
   }
 
   /** The paths a rule reads from the output text, with its parser. */
-  static List<String> outputPaths(String text, Parser parser, Pattern regex) {
+  static List<String> outputPaths(String text, Parser parser, com.google.re2j.Pattern regex) {
     List<String> out = new ArrayList<>();
     for (String line : text.split("\n")) {
       switch (parser) {
@@ -204,20 +206,22 @@ public final class FileRules {
       problems.add(at + ": parser is only for from output");
     }
 
-    Pattern regex = null;
+    com.google.re2j.Pattern regex = null;
     boolean regexParser = parser == Parser.REGEX;
     if (regexParser) {
       String r = node.has("regex") ? text(node, "regex", at, problems) : null;
       if (r == null) {
         problems.add(at + ": parser regex needs a regex with a path group");
       } else {
+        // RE2/J, which cannot backtrack; it only knows the (?P<name>...) form of named groups.
+        String re2 = NAMED_GROUP.matcher(r).replaceAll("(?P<");
         try {
-          regex = Pattern.compile(r);
-          if (!regex.namedGroups().containsKey("path")) {
+          regex = com.google.re2j.Pattern.compile(re2);
+          if (!re2.contains("(?P<path>")) {
             problems.add(at + ": regex has no path group, (?<path>...)");
           }
-        } catch (PatternSyntaxException e) {
-          problems.add(at + ": regex is not valid: " + e.getDescription());
+        } catch (com.google.re2j.PatternSyntaxException e) {
+          problems.add(at + ": regex is not valid (RE2 syntax): " + e.getDescription());
         }
       }
     } else if (node.has("regex")) {

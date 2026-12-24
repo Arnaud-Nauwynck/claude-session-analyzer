@@ -10,9 +10,9 @@
   "durationMs" : 529140,
   "models" : [ "claude-sonnet-5-5" ],
   "turns" : 12,
-  "userPrompts" : 4,
+  "userPrompts" : 2,
   "toolCalls" : 9,
-  "title" : "<command-name>/clear</command-name>",
+  "title" : "LlmGatewayCallLoopTest stream timeout penalty",
   "ccVersion" : "2.1.347",
   "ccVersions" : [ "2.1.347" ],
   "resumed" : false,
@@ -25,7 +25,7 @@
     "cacheCreation" : 33939
   },
   "goal" : "<pasted_content id=\"8f97\"> [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.llmate.filter.AuditLoggingFilterTest [INFO] [INFO] Results: [INFO] [ERROR] Failures: [ERROR] LlmGatewayCallLoopTest.streamTimeoutRecordsAPenaltyLatencySample:125 expected: 30000.0 but …",
-  "lastPrompts" : [ "commit this", "<task-notification> <task-id>bktt7u1vj</task-id> <tool-use-id>toolu_01QZHNTKSmXNvGnJ8CeUSyr7</tool-use-id> <output-file>/tmp/claude-1000/-mnt-a-4t-homeData-user-user-downloadTools-llm-Venumadhavmule-L…" ],
+  "lastPrompts" : [ "commit this" ],
   "filesChanged" : {
     "total" : 0,
     "shown" : [ ]
@@ -49,7 +49,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "grep -rn \"failureKind\" src/main --include=*.java | head; sed -n 215,236p src/main/java/com/llmate/gateway/StreamCallLoop.java; git log --oneline -3 -- src/main/java/com/llmate/gateway/StreamCallLoop.java",
+      "command" : "grep -rn \"failureKind\" src/main --include=*.java | head; sed -n 215,236p src/main/java/com/llmate/gateway/StreamCallLoop.java; git log --oneline -3 -- src/main/java/com/llmate/gateway/StreamCallLoop.j",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -59,7 +59,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "mvn -o test -Dtest=LlmGatewayCallLoopTest 2>&1 | grep -E \"Tests run|FAIL|ERROR\\]|expected|but was\" | head; grep -n \"streamTimeout\\|latencyTtl\\|maxSamples\" src/test/java/com/llmate/routing/*Rig*.java src/test/java/com/llmate/routing/LlmGatewayCallLoopTest.java | head",
+      "command" : "mvn -o test -Dtest=LlmGatewayCallLoopTest 2>&1 | grep -E \"Tests run|FAIL|ERROR\\]|expected|but was\" | head; grep -n \"streamTimeout\\|latencyTtl\\|maxSamples\" src/test/java/com/llmate/routing/*Rig*.java s",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -69,7 +69,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "python3 - <<'E'\np='src/test/java/com/llmate/routing/LlmGatewayCallLoopTest.java'\ns=open(p).read()\nold='''        assertThat(r.router.deployments().stats().latency(\"openai/gpt-4o\")).isEqualTo(30000.0);'''\nnew='''        // doFinally (which records the sample) runs after the error reaches the subscriber: wait for it\n        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();\n        while (r.router.deployments().stats().latency(\"openai/gpt-4o\") < 0 && System.nanoTime() < deadline) {\n            Thread.onSpinWait();\n        }\n        assertThat(r.router.deployments().stats().latency(\"openai/gpt-4o\")).isEqualTo(30000.0);'''\nassert s.count(old)==1\nopen(p,'w').write(s.replace(old,new))\nE\nmvn -o test 2>&1 | grep -E \"Tests run:.*Fail|ERROR\\]|BUILD\" | tail -5",
+      "command" : "python3 - <<'E'\np='src/test/java/com/llmate/routing/LlmGatewayCallLoopTest.java'\ns=open(p).read()\nold='''        assertThat(r.router.deployments().stats().latency(\"openai/gpt-4o\")).isEqualTo(30000.0);",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -93,6 +93,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ ]
 }
 

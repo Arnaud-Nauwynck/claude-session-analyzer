@@ -6,7 +6,8 @@ import type { Row } from '../../grid/grid-model';
 import { TrackedJob, percent } from './pattern-model';
 
 export interface EnableCellParams extends ICellRendererParams {
-  toggle: (pattern: Pattern, enabled: boolean) => void;
+  /** {@code revert} puts the switch back when the change fails. */
+  toggle: (pattern: Pattern, enabled: boolean, revert: () => void) => void;
 }
 
 /** The on/off switch of a pattern row; group rows have none. */
@@ -22,7 +23,7 @@ export interface EnableCellParams extends ICellRendererParams {
           class="form-check-input"
           [attr.aria-label]="'Enable ' + p.name"
           [checked]="p.enabled"
-          (change)="toggle(p, box.checked)"
+          (change)="toggle(p, box)"
         />
       </div>
     }
@@ -34,8 +35,9 @@ export class EnableCell extends Cell<EnableCellParams> {
     return (this.params()?.data as Row | undefined)?.['pattern'] as Pattern | undefined;
   }
 
-  protected toggle(pattern: Pattern, enabled: boolean): void {
-    this.params()?.toggle(pattern, enabled);
+  protected toggle(pattern: Pattern, box: HTMLInputElement): void {
+    // The binding does not change after a failure, so it would leave the box as clicked.
+    this.params()?.toggle(pattern, box.checked, () => (box.checked = !!pattern.enabled));
   }
 }
 

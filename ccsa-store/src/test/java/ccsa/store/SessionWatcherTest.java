@@ -151,6 +151,95 @@ class SessionWatcherTest {
   }
 
   @Test
+  void watchLimitSwitchesToPolling() throws Exception {
+    Path file = session("-work-demo", "s1");
+    SessionWatcher w =
+        new SessionWatcher(
+            cfg,
+            SessionWatcher.Mode.NATIVE,
+            DEBOUNCE,
+            POLL,
+            b -> {
+              synchronized (batches) {
+                batches.add(b);
+              }
+            });
+    w.registrar =
+        (dir, service) -> {
+          throw new IOException("User limit of inotify watches reached");
+        };
+    try (w) {
+      w.start();
+      await(() -> batchCount() > 0);
+      Files.writeString(file, "{\"type\":\"user\"}\n", StandardOpenOption.APPEND);
+
+      await(() -> reported(file));
+    }
+  }
+
+  @Test
+  void failingOverflowBatchDoesNotStopTheWatcher() throws Exception {
+    Path file = session("-work-demo", "s1");
+    SessionWatcher w =
+        new SessionWatcher(
+            cfg,
+            SessionWatcher.Mode.NATIVE,
+            DEBOUNCE,
+            POLL,
+            b -> {
+              synchronized (batches) {
+                batches.add(b);
+              }
+              if (b.fullRescan()) {
+                throw new IllegalStateException("boom");
+              }
+            });
+    java.util.concurrent.atomic.AtomicBoolean first =
+        new java.util.concurrent.atomic.AtomicBoolean(true);
+    SessionWatcher.Registrar real = w.registrar;
+    w.registrar =
+        (dir, service) -> {
+          if (dir.endsWith("-other") && first.getAndSet(false)) {
+            throw new java.nio.file.NoSuchFileException(dir.toString());
+          }
+          return real.register(dir, service);
+        };
+    session("-other", "s9");
+    try (w) {
+      w.start();
+      await(() -> batchCount() > 0);
+      Files.writeString(file, "{\"type\":\"user\"}\n", StandardOpenOption.APPEND);
+
+      await(() -> reported(file));
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(SessionWatcher.Mode.class)
+  void captureLogsAreReported(SessionWatcher.Mode mode) throws Exception {
+    Path capture = Files.createDirectories(cfg.resolve("home/capture"));
+    SessionWatcher w =
+        new SessionWatcher(
+                cfg,
+                mode,
+                DEBOUNCE,
+                POLL,
+                b -> {
+                  synchronized (batches) {
+                    batches.add(b);
+                  }
+                })
+            .alsoWatch(capture);
+    try (w) {
+      w.start();
+      Path log = capture.resolve("s1.jsonl");
+      Files.writeString(log, "{}\n");
+
+      await(() -> reported(log));
+    }
+  }
+
+  @Test
   void batchFilesAreImmutable() {
     SessionWatcher.Batch b = new SessionWatcher.Batch(Set.of(cfg), false);
     assertThat(b.files()).containsExactly(cfg);

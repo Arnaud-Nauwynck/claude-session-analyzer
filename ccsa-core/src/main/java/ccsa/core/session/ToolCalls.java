@@ -26,6 +26,8 @@ public final class ToolCalls {
   /** Text of a tool result when the user rejects the tool use. */
   public static final String REJECTED_TEXT = "The user doesn't want to proceed with this tool use";
 
+  private static final LastResult<List<ToolCall>> PAIRED = new LastResult<>();
+
   private ToolCalls() {}
 
   /**
@@ -33,6 +35,10 @@ public final class ToolCalls {
    * place of their entry). Pairing spans subagents: ids are matched within the whole session.
    */
   public static List<ToolCall> pair(Session session) {
+    return PAIRED.get(session, session, () -> pairAll(session));
+  }
+
+  private static List<ToolCall> pairAll(Session session) {
     List<ToolCall> out = new ArrayList<>();
     // toolUseId -> index in out, for calls still waiting for their result
     Map<String, Integer> pending = new LinkedHashMap<>();

@@ -12,7 +12,7 @@
   "turns" : 1,
   "userPrompts" : 1,
   "toolCalls" : 0,
-  "title" : "in ubuntu terminal, what is used (environement variable?) to display tab name ?",
+  "title" : "Ubuntu terminal tab name variable",
   "ccVersion" : "2.1.351",
   "ccVersions" : [ "2.1.351" ],
   "resumed" : false,
@@ -48,6 +48,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ ]
 }
 

@@ -171,6 +171,29 @@ describe('Tool patterns screen', { timeout: 20_000 }, () => {
     expect(jobs.has(4)).toBe(true);
   });
 
+  it('puts the switch and the match mode back when a change fails', async () => {
+    await open();
+    await until(() => expect(names()).toEqual(['ls', 'vcs', 'git']));
+    const failure = { status: 500, statusText: 'Server Error' };
+
+    const box = query<HTMLInputElement>('input[aria-label="Enable ls"]');
+    box.click();
+    (await take('PUT', `${API}/patterns/2`)).flush({}, failure);
+    (await take('GET', `${API}/patterns`)).flush([pattern(1, 'git', 'vcs'), pattern(2, 'ls')]);
+    await until(() =>
+      expect(query<HTMLInputElement>('input[aria-label="Enable ls"]').checked).toBe(true),
+    );
+
+    query<HTMLInputElement>('#match-mode-ALL').click();
+    harness.detectChanges();
+    (await take('PUT', `${API}/patterns/match-mode`)).flush({}, failure);
+    (await take('GET', `${API}/patterns/match-mode`)).flush({ mode: 'FIRST' });
+    await until(() => {
+      expect(query<HTMLInputElement>('#match-mode-FIRST').checked).toBe(true);
+      expect(query<HTMLInputElement>('#match-mode-ALL').checked).toBe(false);
+    });
+  });
+
   it('shows validation errors of the preview', async () => {
     await open();
     type('#pattern-expression', 'Bash(');

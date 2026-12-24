@@ -12,6 +12,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.WatchEvent;
@@ -97,9 +98,26 @@ public final class SessionWatcher implements AutoCloseable {
   /** A pending file: first and last time it was reported as changed, in nanoTime. */
   private record Pending(long first, long last) {}
 
+  /** Registers a directory with the watch service; replaced by tests. */
+  interface Registrar {
+    WatchKey register(Path dir, WatchService service) throws IOException;
+  }
+
   private final Path configDir;
   private final Path projects;
-  private final Mode mode;
+
+  /** Falls back to {@link Mode#POLLING} when the native watches run out. */
+  private Mode mode;
+
+  Registrar registrar =
+      (dir, watch) -> dir.register(watch, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE);
+
+  /** The capture directory of ccsa-hook, watched besides the session files; may be null. */
+  private Path captureDir;
+
+  /** Why the native watches cannot cover the tree; null while they do. */
+  private IOException watchFailure;
+
   private final long debounceNanos;
   private final long pollNanos;
   private final Consumer<Batch> onBatch;
@@ -149,6 +167,16 @@ public final class SessionWatcher implements AutoCloseable {
   }
 
   /**
+   * Also reports the {@code .jsonl} files of the capture directory of ccsa-hook, so that the
+   * changes a hook records are indexed without waiting for the transcript. Call before {@link
+   * #start()}; the directory must exist.
+   */
+  public SessionWatcher alsoWatch(Path dir) {
+    this.captureDir = dir.toAbsolutePath();
+    return this;
+  }
+
+  /**
    * Registers the watches (native) or takes the first snapshot (polling), then starts the watcher
    * thread. Changes made after this method returns are reported.
    *
@@ -163,6 +191,12 @@ public final class SessionWatcher implements AutoCloseable {
       service = FileSystems.getDefault().newWatchService();
       register(configDir);
       registerTree(projects);
+      if (captureDir != null) {
+        register(captureDir);
+      }
+      if (watchFailure != null) {
+        fallBackToPolling();
+      }
     } else {
       scan(false);
       nextPollAt = System.nanoTime() + pollNanos;
@@ -204,6 +238,9 @@ public final class SessionWatcher implements AutoCloseable {
       while (!closed) {
         if (mode == Mode.NATIVE) {
           pollNative();
+          if (watchFailure != null) {
+            fallBackToPolling();
+          }
         } else {
           long now = System.nanoTime();
           if (now >= nextPollAt) {
@@ -236,7 +273,7 @@ public final class SessionWatcher implements AutoCloseable {
         continue;
       }
       Path child = dir.resolve((Path) ev.context());
-      if (!child.startsWith(projects)) {
+      if (!child.startsWith(projects) && !dir.equals(captureDir)) {
         continue; // the config directory itself: only projects/ matters
       }
       if (ev.kind() == ENTRY_CREATE && Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)) {
@@ -276,11 +313,34 @@ public final class SessionWatcher implements AutoCloseable {
 
   private void register(Path dir) {
     try {
-      WatchKey key = dir.register(service, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE);
-      dirs.put(key, dir);
+      dirs.put(registrar.register(dir, service), dir);
+    } catch (NoSuchFileException e) {
+      // vanished meanwhile: the rescan covers it
+      overflow = true;
     } catch (IOException e) {
+      // such as the inotify watch limit: later changes below this directory would be missed
+      watchFailure = e;
       overflow = true;
     }
+  }
+
+  /** Replaces the native watches by polling, with a full rescan for what may have been missed. */
+  private void fallBackToPolling() {
+    System.err.println(
+        "ccsa watch: cannot watch every directory ("
+            + watchFailure.getMessage()
+            + "); switching to polling");
+    watchFailure = null;
+    mode = Mode.POLLING;
+    try {
+      service.close();
+    } catch (IOException e) {
+      // nothing else depends on it
+    }
+    dirs.clear();
+    scan(false);
+    nextPollAt = System.nanoTime() + pollNanos;
+    overflow = true;
   }
 
   /** Marks every session file under {@code dir} as changed (files that appeared unseen). */
@@ -293,7 +353,11 @@ public final class SessionWatcher implements AutoCloseable {
   /** Polling: compares the tree with the previous snapshot. */
   private void scan(boolean report) {
     Map<Path, Stamp> current = new HashMap<>();
-    for (Path f : sessionFilesUnder(projects)) {
+    Set<Path> files = sessionFilesUnder(projects);
+    if (captureDir != null) {
+      files.addAll(sessionFilesUnder(captureDir));
+    }
+    for (Path f : files) {
       try {
         BasicFileAttributes a = Files.readAttributes(f, BasicFileAttributes.class);
         current.put(f, new Stamp(a.size(), a.lastModifiedTime().toMillis()));
@@ -350,7 +414,7 @@ public final class SessionWatcher implements AutoCloseable {
     if (overflow) {
       overflow = false;
       pending.clear();
-      onBatch.accept(new Batch(Set.of(), true));
+      report(new Batch(Set.of(), true));
       return;
     }
     Set<Path> ready = new TreeSet<>();
@@ -368,12 +432,16 @@ public final class SessionWatcher implements AutoCloseable {
               return false;
             });
     if (!ready.isEmpty()) {
-      try {
-        onBatch.accept(new Batch(ready, false));
-      } catch (RuntimeException e) {
-        // The callback reports its own failures; a bad batch must not stop the watcher.
-        System.err.println("ccsa watch: " + e);
-      }
+      report(new Batch(ready, false));
+    }
+  }
+
+  private void report(Batch batch) {
+    try {
+      onBatch.accept(batch);
+    } catch (RuntimeException e) {
+      // The callback reports its own failures; a bad batch must not stop the watcher.
+      System.err.println("ccsa watch: " + e);
     }
   }
 }

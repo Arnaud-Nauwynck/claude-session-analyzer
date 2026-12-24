@@ -1,5 +1,6 @@
 package ccsa.store;
 
+import ccsa.store.grid.RegexFunctions;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
@@ -74,7 +75,7 @@ public final class Database implements AutoCloseable {
     if (env != null && !env.isBlank()) {
       return Path.of(env);
     }
-    return Path.of(System.getProperty("user.home"), Store.homeDirName());
+    return Path.of(System.getProperty("user.home"), "." + ccsa.core.Ccsa.name());
   }
 
   /** H2 database base path (without the {@code .mv.db} suffix) under the given home. */
@@ -143,6 +144,12 @@ public final class Database implements AutoCloseable {
     try {
       // The scripts are re-runnable, so a process killed mid-migration can migrate again.
       Migrations.migrate(ds);
+      try (Connection c = ds.getConnection()) {
+        RegexFunctions.register(c);
+      }
+    } catch (SQLException e) {
+      ds.close();
+      throw new IllegalStateException("cannot register the SQL functions", e);
     } catch (RuntimeException e) {
       ds.close();
       throw e;

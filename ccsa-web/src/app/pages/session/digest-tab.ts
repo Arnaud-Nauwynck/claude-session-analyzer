@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionsService } from '../../api/api/sessions.service';
+import { saveBlob } from '../../grid/grid-shared';
 import { LazyMessageViewer } from '../../viewer/lazy-message-viewer';
 
 /** The fact digest (E14): Markdown preview, copy, and download as Markdown or JSON. */
@@ -77,12 +78,7 @@ export class DigestTab {
           const blob = new Blob([text], {
             type: format === 'md' ? 'text/markdown' : 'application/json',
           });
-          const link = document.createElement('a');
-          link.href = URL.createObjectURL(blob);
-          link.download = `digest-${this.sessionId()}.${format}`;
-          link.click();
-          // Revoking at once can cancel the download in some browsers.
-          setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+          saveBlob(blob, `digest-${this.sessionId()}.${format}`);
         },
         error: () => this.message.set('The digest could not be downloaded.'),
       });

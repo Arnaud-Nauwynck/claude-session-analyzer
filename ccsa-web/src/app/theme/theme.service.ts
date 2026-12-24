@@ -50,6 +50,10 @@ export class ThemeService {
     root.style.setProperty('--ccsa-muted', palette.muted);
     root.style.setProperty('--ccsa-border', palette.border);
     root.style.setProperty('--ccsa-accent', palette.accent);
+    root.style.setProperty('--ccsa-syntax-keyword', palette.syntaxKeyword);
+    root.style.setProperty('--ccsa-syntax-string', palette.syntaxString);
+    root.style.setProperty('--ccsa-syntax-number', palette.syntaxNumber);
+    root.style.setProperty('--ccsa-syntax-name', palette.syntaxName);
   }
 
   private readStored(): ThemeMode | null {

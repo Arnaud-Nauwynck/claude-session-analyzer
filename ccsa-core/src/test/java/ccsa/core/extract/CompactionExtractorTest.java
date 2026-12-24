@@ -21,7 +21,7 @@ class CompactionExtractorTest {
     assertThat(r.sessionId()).isEqualTo("4c4314bf-4d10-47d6-a694-1d087eaf3a5a");
     assertThat(r.agentId()).isNull();
     assertThat(r.ts()).isNotNull();
-    assertThat(r.trigger()).isEqualTo("auto");
+    assertThat(r.compactTrigger()).isEqualTo("auto");
     assertThat(r.preTokens()).isEqualTo(205247L);
     assertThat(r.postTokens()).isNotNull().isPositive();
     assertThat(r.summaryText()).startsWith("This session is being continued");

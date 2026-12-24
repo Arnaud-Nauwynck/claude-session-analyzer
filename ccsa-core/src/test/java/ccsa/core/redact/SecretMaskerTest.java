@@ -135,6 +135,47 @@ class SecretMaskerTest {
   }
 
   @Test
+  void everySlackTokenKindIsMasked() {
+    for (String prefix : List.of("xoxa", "xoxb", "xoxe", "xoxo", "xoxp", "xoxr", "xoxs", "xapp")) {
+      assertThat(mask("t " + prefix + "-1234567890-abcdef t")).isEqualTo("t <REDACTED:token> t");
+    }
+    assertThat(mask("xoxz-1234567890-abcdef")).isEqualTo("xoxz-1234567890-abcdef");
+    assertThat(mask("xapp-short")).isEqualTo("xapp-short");
+  }
+
+  @Test
+  void temporaryAwsAccessKeyIsMasked() {
+    assertThat(mask("id ASIAABCDEFGHIJKLMNOP end")).isEqualTo("id <REDACTED:token> end");
+    assertThat(mask("ASIA is a continent")).isEqualTo("ASIA is a continent");
+    assertThat(mask("ABIAABCDEFGHIJKLMNOP")).isEqualTo("ABIAABCDEFGHIJKLMNOP");
+  }
+
+  @Test
+  void quotedEnvSecretsAreMasked() {
+    assertThat(mask("export DB_PASSWORD=\"hunter2 and more\""))
+        .isEqualTo("export DB_PASSWORD=\"<REDACTED:env>\"");
+    assertThat(mask("API_TOKEN='abc123xyz'")).isEqualTo("API_TOKEN='<REDACTED:env>'");
+    // As found in the raw JSON of a transcript line.
+    assertThat(mask("{\"command\":\"API_KEY=\\\"abc123xyz\\\" run\"}"))
+        .isEqualTo("{\"command\":\"API_KEY=\\\"<REDACTED:env>\\\" run\"}");
+    // Not secrets: a variable reference, an empty value, a lower case markup attribute.
+    assertThat(mask("API_TOKEN=\"$OTHER_TOKEN\"")).isEqualTo("API_TOKEN=\"$OTHER_TOKEN\"");
+    assertThat(mask("API_TOKEN=\"\"")).isEqualTo("API_TOKEN=\"\"");
+    assertThat(mask("<input key=\"userName\">")).isEqualTo("<input key=\"userName\">");
+  }
+
+  @Test
+  void extraPatternsCannotBacktrack() {
+    SecretMasker masker = SecretMasker.withExtraPatterns(List.of("(a+)+$"));
+
+    assertThat(masker.mask("a".repeat(10_000) + "b")).endsWith("b");
+    // RE2 has no lookahead.
+    assertThatThrownBy(() -> SecretRules.customRules(List.of("a(?=b)")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("RE2");
+  }
+
+  @Test
   void disabledBuiltInRuleIsNotApplied() {
     SecretMasker masker =
         SecretMasker.withOptions(List.of(), java.util.Set.of("anthropic-key", "sk-key"));

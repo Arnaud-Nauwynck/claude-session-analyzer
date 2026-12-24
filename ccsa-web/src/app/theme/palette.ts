@@ -18,6 +18,11 @@ export interface Palette {
   readonly border: string;
   /** Links, focus rings, active navigation. */
   readonly accent: string;
+  /** Syntax highlighting of the message viewer. */
+  readonly syntaxKeyword: string;
+  readonly syntaxString: string;
+  readonly syntaxNumber: string;
+  readonly syntaxName: string;
 }
 
 export const PALETTES: Readonly<Record<ThemeMode, Palette>> = {
@@ -28,6 +33,10 @@ export const PALETTES: Readonly<Record<ThemeMode, Palette>> = {
     muted: '#4b5563',
     border: '#7a8292',
     accent: '#1d4ed8',
+    syntaxKeyword: '#8b1fa9',
+    syntaxString: '#0b6b2b',
+    syntaxNumber: '#9a4a00',
+    syntaxName: '#1d4ed8',
   },
   dark: {
     background: '#14161b',
@@ -36,6 +45,10 @@ export const PALETTES: Readonly<Record<ThemeMode, Palette>> = {
     muted: '#9aa3b2',
     border: '#6b7385',
     accent: '#7aa7ff',
+    syntaxKeyword: '#d8a6ff',
+    syntaxString: '#86d99a',
+    syntaxNumber: '#ffb870',
+    syntaxName: '#93b4ff',
   },
 };
 
@@ -81,6 +94,10 @@ export function contrastChecks(palette: Palette): ContrastCheck[] {
     ['muted on surface', palette.muted, palette.surface],
     ['accent on background', palette.accent, palette.background],
     ['accent on surface', palette.accent, palette.surface],
+    ['syntax keyword on background', palette.syntaxKeyword, palette.background],
+    ['syntax string on background', palette.syntaxString, palette.background],
+    ['syntax number on background', palette.syntaxNumber, palette.background],
+    ['syntax name on background', palette.syntaxName, palette.background],
   ];
   const nonText: [string, string, string][] = [
     ['border on background', palette.border, palette.background],

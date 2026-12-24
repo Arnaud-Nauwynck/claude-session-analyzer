@@ -36,6 +36,11 @@ final class PathStore {
   /** The repo root as a repo-relative path. */
   static final String REPO_ROOT = ".";
 
+  /** Lengths of {@code path.rel_path} and {@code path.name}. */
+  private static final int MAX_REL_PATH = 4096;
+
+  private static final int MAX_NAME = 1024;
+
   /** Ids in one {@code IN (...)} list, to keep statements small. */
   private static final int IN_CHUNK = 500;
 
@@ -73,7 +78,7 @@ final class PathStore {
    * @param isDir whether the leaf is a directory; ancestors are always directories
    */
   long pathId(String relPath, boolean isDir) throws SQLException {
-    List<String> segments = segments(relPath);
+    List<String> segments = segments(ColumnLimits.cut(relPath, MAX_REL_PATH));
     boolean synthetic =
         !segments.isEmpty()
             && (segments.get(0).equals(CLAUDE_ROOT) || segments.get(0).equals(EXTERNAL_ROOT));
@@ -87,7 +92,7 @@ final class PathStore {
       prefix = prefix.isEmpty() ? seg : prefix + "/" + seg;
       boolean leaf = i == rest.size() - 1;
       int depth = (synthetic ? 1 : 0) + i + 1;
-      parent = find(prefix, parent, depth, seg, !leaf || isDir);
+      parent = find(prefix, parent, depth, ColumnLimits.cut(seg, MAX_NAME), !leaf || isDir);
     }
     return parent;
   }

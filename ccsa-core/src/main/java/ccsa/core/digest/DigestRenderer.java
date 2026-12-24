@@ -7,6 +7,8 @@ import ccsa.core.extract.ErrorEventExtractor;
 import ccsa.core.extract.ErrorEventRow;
 import ccsa.core.extract.ModifiedFileRow;
 import ccsa.core.extract.ModifiedFilesExtractor;
+import ccsa.core.extract.PlanExtractor;
+import ccsa.core.extract.PlanRow;
 import ccsa.core.extract.PromptExtractor;
 import ccsa.core.extract.PromptRow;
 import ccsa.core.extract.SessionSummaryExtractor;
@@ -18,6 +20,7 @@ import ccsa.core.extract.ToolCallExtractor;
 import ccsa.core.extract.ToolCallRow;
 import ccsa.core.session.Session;
 import ccsa.core.session.ToolCall;
+import ccsa.core.text.Texts;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -33,9 +36,9 @@ import java.util.Set;
  *
  * <p>Built from the rows of E01 (header), E08 (prompts), E04 (modified files), E06 (Bash commands),
  * E07 (errors and interrupts), E09 (final task states, and the {@code todos/} cross-check when the
- * context carries todo files) and E03 (tool calls, for open items). E11 (plans) is not available
- * yet, so its section is missing. Output is deterministic: no wall-clock time, stable ordering, and
- * fixed caps with "(+N more)" counts when a section is truncated.
+ * context carries todo files), E03 (tool calls, for open items) and E11 (accepted plans; a long one
+ * is given as its head and a reference). Output is deterministic: no wall-clock time, stable
+ * ordering, and fixed caps with "(+N more)" counts when a section is truncated.
  */
 public final class DigestRenderer {
 
@@ -57,6 +60,12 @@ public final class DigestRenderer {
   static final int FAILED_COMMANDS_CAP = 10;
   static final int ERRORS_CAP = 20;
   static final int TASKS_CAP = 30;
+  static final int PLANS_CAP = 3;
+
+  /** A longer plan is given as its first characters and a reference to the whole of it. */
+  static final int PLAN_MAX = 2000;
+
+  static final int PLAN_HEAD = 300;
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -94,7 +103,8 @@ public final class DigestRenderer {
       List<TaskEventRow> tasks,
       List<TodoCrossCheck.Mismatch> todoMismatches,
       String todoCheckError,
-      List<String> openItems) {
+      List<String> openItems,
+      List<PlanRow> plans) {
 
     static Digest build(Session session, ExtractContext ctx) {
       SessionSummaryRow header =
@@ -145,7 +155,8 @@ public final class DigestRenderer {
           finalTasks,
           mismatches,
           checkError,
-          openItems(calls));
+          openItems(calls),
+          new PlanExtractor().extract(session, ctx).filter(PlanRow::accepted).toList());
     }
 
     static boolean isUserPrompt(PromptRow p) {
@@ -343,6 +354,8 @@ public final class DigestRenderer {
             .append('\n');
       }
 
+      appendPlans(sb);
+
       sb.append("\n## Open items\n");
       if (openItems.isEmpty()) {
         sb.append("- none\n");
@@ -440,7 +453,7 @@ public final class DigestRenderer {
       List<Object> commandItems = new ArrayList<>();
       for (Command c : commands) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("command", c.command());
+        m.put("command", Texts.head(c.command(), COMMAND_MAX));
         m.put("count", c.count());
         m.put("failed", c.failed());
         m.put("agentId", c.agentId());
@@ -482,12 +495,63 @@ public final class DigestRenderer {
       }
       root.put("todoMismatches", section(todoMismatches.size(), mismatchItems));
       root.put("todoCheckError", todoCheckError);
+      root.put("plans", section(plans.size(), planItems()));
       root.put("openItems", openItems);
       try {
         return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(root);
       } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
         throw new IllegalStateException("digest JSON failed", e);
       }
+    }
+
+    /** The most recent accepted plans. */
+    private List<PlanRow> lastPlans() {
+      return plans.subList(Math.max(0, plans.size() - PLANS_CAP), plans.size());
+    }
+
+    private static boolean isShort(PlanRow p) {
+      return p.planText() != null && p.planText().length() <= PLAN_MAX;
+    }
+
+    /** Where to read the whole plan. */
+    private static String reference(PlanRow p) {
+      return p.planFile() != null ? p.planFile() : "entry " + p.entryUuid();
+    }
+
+    private void appendPlans(StringBuilder sb) {
+      sb.append("\n## Accepted plans\n");
+      if (plans.isEmpty()) {
+        sb.append("- none\n");
+      }
+      if (plans.size() > PLANS_CAP) {
+        sb.append("- (+").append(plans.size() - PLANS_CAP).append(" earlier)\n");
+      }
+      for (PlanRow p : lastPlans()) {
+        sb.append("- ").append(orNa(p.ts()));
+        if (isShort(p)) {
+          sb.append('\n');
+          p.planText().strip().lines().forEach(l -> sb.append("  > ").append(l).append('\n'));
+        } else {
+          if (p.planText() != null) {
+            sb.append(": ").append(head(p.planText(), PLAN_HEAD));
+          }
+          sb.append(" (full plan: ").append(reference(p)).append(")\n");
+        }
+      }
+    }
+
+    private List<Object> planItems() {
+      List<Object> items = new ArrayList<>();
+      for (PlanRow p : lastPlans()) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("ts", str(p.ts()));
+        m.put("agentId", p.agentId());
+        String text = p.planText();
+        m.put("text", text == null || isShort(p) ? text : head(text, PLAN_HEAD));
+        m.put("reference", isShort(p) ? null : reference(p));
+        items.add(m);
+      }
+      return items;
     }
 
     /** The task title, or its key when the title is unknown. */

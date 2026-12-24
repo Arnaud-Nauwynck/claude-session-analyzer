@@ -22,8 +22,8 @@ import java.util.List;
  * @param turns the assistant turns of the main agent
  * @param userPrompts the user prompts of the main agent
  * @param toolCalls the tool calls of all agents (orphan results excluded)
- * @param title the latest {@code summary} entry, else the first prompt's first line (at most 120
- *     characters), or null
+ * @param title the latest {@code summary} entry, else the latest {@code ai-title} entry, else the
+ *     first prompt's first line (at most 120 characters), or null
  * @param ccVersion the Claude Code version last seen on the main chain, or null
  * @param ccVersions the distinct Claude Code versions, sorted
  * @param isResumed true when the session was resumed or forked

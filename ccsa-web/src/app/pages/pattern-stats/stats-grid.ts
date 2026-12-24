@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,7 +8,6 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AgGridAngular } from 'ag-grid-angular';
 import type {
   CellKeyDownEvent,
@@ -19,7 +17,6 @@ import type {
   GridReadyEvent,
   ICellRendererParams,
   IDatasource,
-  IGetRowsParams,
   RowClickedEvent,
 } from 'ag-grid-community';
 import { PatternStatsService } from '../../api/api/pattern-stats.service';
@@ -33,9 +30,10 @@ import {
   MAX_BLOCKS_IN_CACHE,
   Row,
   RowsPage,
-  lastRowOf,
   toApiRequest,
 } from '../../grid/grid-model';
+import { infiniteDatasource, opensRow } from '../../grid/grid-shared';
+import type { Observable } from 'rxjs';
 import '../../grid/register-modules';
 import { SparklineCell } from '../../grid/sparkline-cell';
 import { agGridTheme } from '../../theme/ag-theme';
@@ -145,7 +143,7 @@ export function statsColumns(level: string, drill: (row: Row) => void): ColDef[]
     @for (view of [view()]; track view.key) {
       <ag-grid-angular
         data-testid="stats-grid"
-        style="height: 70vh"
+        class="d-block w-100 ccsa-h-70vh"
         [theme]="gridTheme()"
         [columnDefs]="view.columns"
         [defaultColDef]="defaultColDef"
@@ -206,30 +204,23 @@ export class StatsGrid {
   });
 
   private datasource(level: string, filters: FilterModel): IDatasource {
-    return {
-      getRows: (params: IGetRowsParams) => {
+    return infiniteDatasource({
+      fetch: (params) => {
         const request: GridRequest = {
           startRow: params.startRow,
           endRow: params.endRow,
           sortModel: params.sortModel.map(({ colId, sort }) => ({ colId, sort })),
           filterModel: filters,
         };
-        this.statsApi
-          .queryPatternStats({ groupBy: [level], gridRequest: toApiRequest(request) })
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (found) => {
-              const page = found as unknown as RowsPage;
-              this.loadError.set('');
-              params.successCallback(page.rows, lastRowOf(page, params.startRow, params.endRow));
-            },
-            error: (e: HttpErrorResponse) => {
-              this.loadError.set(`The statistics could not be loaded (${e.status}).`);
-              params.failCallback();
-            },
-          });
+        return this.statsApi.queryPatternStats({
+          groupBy: [level],
+          gridRequest: toApiRequest(request),
+        }) as unknown as Observable<RowsPage>;
       },
-    };
+      destroyRef: this.destroyRef,
+      loaded: () => this.loadError.set(''),
+      failed: (e) => this.loadError.set(`The statistics could not be loaded (${e.status}).`),
+    });
   }
 
   private get stateKey(): string {
@@ -253,14 +244,8 @@ export class StatsGrid {
   }
 
   protected onRowClicked(event: RowClickedEvent | CellKeyDownEvent): void {
-    const dom = event.event;
-    if (!event.data || (dom instanceof KeyboardEvent && dom.key !== 'Enter')) {
-      return;
+    if (opensRow(event)) {
+      this.rowSelected.emit(event.data as Row);
     }
-    // The key button has its own action.
-    if (dom?.target instanceof Element && dom.target.closest('button')) {
-      return;
-    }
-    this.rowSelected.emit(event.data as Row);
   }
 }

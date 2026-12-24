@@ -15,6 +15,7 @@ import type { Observable } from 'rxjs';
 import { IndexService } from '../../api/api/index.service';
 import { JobsService } from '../../api/api/jobs.service';
 import type { Job } from '../../api/model/job';
+import { formatInstant } from '../../grid/col-defs';
 import '../../grid/register-modules';
 import { agGridTheme } from '../../theme/ag-theme';
 import { ThemeService } from '../../theme/theme.service';
@@ -138,8 +139,7 @@ const number = (field: keyof IngestRun, headerName: string): ColDef<IngestRun> =
 
     <h2 class="h5 mt-3">Ingest runs</h2>
     <ag-grid-angular
-      class="d-block w-100"
-      style="height: 20rem"
+      class="d-block w-100 ccsa-h-20rem"
       data-testid="grid-runs"
       [theme]="gridTheme()"
       [columnDefs]="columns"
@@ -249,9 +249,9 @@ export class IndexStatusPage {
     number('id', 'Run'),
     {
       field: 'started',
-      headerName: 'Started',
+      headerName: 'Started (UTC)',
       minWidth: 180,
-      valueFormatter: (p) => (p.value ? new Date(p.value).toLocaleString() : ''),
+      valueFormatter: (p) => formatInstant(p.value),
     },
     number('files', 'Files'),
     number('entries', 'Entries'),

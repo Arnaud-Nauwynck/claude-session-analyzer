@@ -1,34 +1,44 @@
-<a class="skip-link" href="#main">Skip to content</a>
+<a
+  class="skip-link visually-hidden-focusable position-absolute top-0 start-0 m-2 p-2 bg-body z-3"
+  href="#main"
+  >Skip to content</a
+>
 
-<header class="topbar">
-  <span class="brand">ccsa</span>
+<header class="navbar justify-content-start gap-4 px-3 py-2 border-bottom">
+  <span class="navbar-brand fw-bold m-0">ccsa</span>
   <nav aria-label="Main">
-    <ul>
+    <ul class="nav nav-underline">
       @for (item of nav; track item.path) {
-        <li>
-          <a [routerLink]="item.path" routerLinkActive="active" [attr.aria-current]="null">{{
-            item.label
-          }}</a>
+        <li class="nav-item">
+          <a
+            class="nav-link py-1"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            [attr.aria-current]="null"
+            >{{ item.label }}</a
+          >
         </li>
       }
     </ul>
   </nav>
-  @if (tokens.token()) {
-    <button type="button" class="btn btn-sm btn-link ms-auto forget-token" (click)="tokens.forget()">
-      Forget token
+  <div class="d-flex gap-2 ms-auto">
+    @if (tokens.token()) {
+      <button type="button" class="btn btn-sm btn-link forget-token" (click)="tokens.forget()">
+        Forget token
+      </button>
+    }
+    <button
+      type="button"
+      class="theme-toggle btn btn-sm btn-outline-secondary"
+      [attr.aria-label]="theme.mode() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+      (click)="theme.toggle()"
+    >
+      {{ theme.mode() === 'dark' ? 'Light' : 'Dark' }}
     </button>
-  }
-  <button
-    type="button"
-    class="theme-toggle"
-    [attr.aria-label]="theme.mode() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-    (click)="theme.toggle()"
-  >
-    {{ theme.mode() === 'dark' ? 'Light' : 'Dark' }}
-  </button>
+  </div>
 </header>
 
-<main id="main" tabindex="-1">
+<main id="main" class="d-block px-3 py-4" tabindex="-1">
   @if (tokens.refused()) {
     <form
       class="alert alert-warning d-flex flex-wrap align-items-center gap-2"

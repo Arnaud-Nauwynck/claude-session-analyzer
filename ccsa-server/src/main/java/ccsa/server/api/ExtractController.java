@@ -77,7 +77,7 @@ public class ExtractController {
       @RequestBody(required = false) GridRequest request) {
     ExtractCatalog.Entry e = extracts.entry(extractId);
     RowsPage page =
-        extracts.query(e, ExtractService.withSubagentScope(e, request, includeSubagents));
+        extracts.block(e, ExtractService.withSubagentScope(e, request, includeSubagents));
     return redactionHeader().body(page);
   }
 

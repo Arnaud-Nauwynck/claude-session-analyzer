@@ -12,7 +12,7 @@
   "turns" : 5,
   "userPrompts" : 1,
   "toolCalls" : 4,
-  "title" : "<command-message>next-bead-small</command-message>",
+  "title" : "/next-bead-small",
   "ccVersion" : "2.1.354",
   "ccVersions" : [ "2.1.354" ],
   "resumed" : false,
@@ -86,6 +86,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ "Unresolved: Bash error — This command requires approval" ]
 }
 

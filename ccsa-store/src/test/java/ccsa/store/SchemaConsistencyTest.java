@@ -50,6 +50,7 @@ class SchemaConsistencyTest {
     m.put(FileEventRow.class, "file_event");
     m.put(TaskEventRow.class, "task_event");
     m.put(PlanRow.class, "plan");
+    m.put(ccsa.core.extract.CompactionRow.class, "compaction");
     m.put(AssistantTextRow.class, "assistant_text");
     return m;
   }

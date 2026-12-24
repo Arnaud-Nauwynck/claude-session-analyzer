@@ -3,6 +3,7 @@ package ccsa.store;
 import ccsa.core.pattern.MatchMode;
 import ccsa.core.pattern.PatternDef;
 import ccsa.core.pattern.PatternId;
+import ccsa.core.pattern.PatternLibrary;
 import ccsa.core.pattern.PatternSet;
 import ccsa.core.pattern.ResultFilter;
 import ccsa.core.pattern.Syntax;
@@ -142,66 +143,111 @@ public final class PatternCatalog {
 
   /** Inserts a pattern and returns its id. The name must be free. */
   public static long insert(Database db, PatternDef def) {
-    return db.write(
-        () -> {
-          try (Connection c = db.dataSource().getConnection();
-              PreparedStatement ps =
-                  c.prepareStatement(
-                      "INSERT INTO pattern (name, group_id, tool_glob, syntax, expression, field,"
-                          + " result_filter, priority, enabled, version) VALUES"
-                          + " (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                      new String[] {"ID"})) {
-            bind(c, ps, def);
-            ps.executeUpdate();
-            try (ResultSet keys = ps.getGeneratedKeys()) {
-              keys.next();
-              return keys.getLong(1);
-            }
-          }
-        });
+    return db.inTransaction(c -> insert(c, def, false));
   }
 
   /** Overwrites the pattern with the given id; an edited pattern is no longer built-in. */
   public static void update(Database db, long id, PatternDef def) {
-    db.write(
-        () -> {
-          try (Connection c = db.dataSource().getConnection();
-              PreparedStatement ps =
-                  c.prepareStatement(
-                      "UPDATE pattern SET name = ?, group_id = ?, tool_glob = ?, syntax = ?,"
-                          + " expression = ?, field = ?, result_filter = ?, priority = ?,"
-                          + " enabled = ?, version = ?, builtin = FALSE WHERE id = ?")) {
-            bind(c, ps, def);
-            ps.setLong(11, id);
-            return ps.executeUpdate();
+    db.inTransaction(c -> update(c, id, def, false));
+  }
+
+  /**
+   * Writes several changes in one transaction, so that an import is all or nothing. A pattern of
+   * {@code inserts} or {@code updates} equal to a built-in one, whatever its version, is built-in.
+   * The patterns of {@code deletions} are disabled and marked; {@link #delete} removes them once
+   * their calls are re-matched.
+   */
+  public static void apply(
+      Database db, List<PatternDef> inserts, Map<Long, PatternDef> updates, List<Long> deletions) {
+    Map<String, PatternDef> builtin = new HashMap<>();
+    PatternLibrary.builtinFile().patterns().forEach(d -> builtin.put(d.name(), d));
+    db.inTransaction(
+        c -> {
+          for (PatternDef d : inserts) {
+            insert(c, d, isBuiltin(d, builtin));
           }
+          for (Map.Entry<Long, PatternDef> u : updates.entrySet()) {
+            update(c, u.getKey(), u.getValue(), isBuiltin(u.getValue(), builtin));
+          }
+          try (PreparedStatement ps =
+              c.prepareStatement(
+                  "UPDATE pattern SET enabled = FALSE, deleting = TRUE WHERE id = ?")) {
+            for (long id : deletions) {
+              ps.setLong(1, id);
+              ps.executeUpdate();
+            }
+          }
+          return null;
         });
+  }
+
+  private static boolean isBuiltin(PatternDef d, Map<String, PatternDef> builtin) {
+    PatternDef b = builtin.get(d.name());
+    return b != null && withoutVersion(d).equals(withoutVersion(b));
+  }
+
+  private static PatternDef withoutVersion(PatternDef d) {
+    return new PatternDef(
+        d.name(),
+        d.group(),
+        d.tool(),
+        d.syntax(),
+        d.expression(),
+        d.field(),
+        d.resultFilter(),
+        d.priority(),
+        d.enabled(),
+        1);
+  }
+
+  /** The patterns marked for deletion that are still there. */
+  public static List<Stored> pendingDeletions(Database db) {
+    return query(db, SELECT + " WHERE p.deleting ORDER BY p.name", null);
+  }
+
+  private static long insert(Connection c, PatternDef def, boolean builtin) throws SQLException {
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "INSERT INTO pattern (name, group_id, tool_glob, syntax, expression, field,"
+                + " result_filter, priority, enabled, version, builtin) VALUES"
+                + " (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            new String[] {"ID"})) {
+      bind(c, ps, def);
+      ps.setBoolean(11, builtin);
+      ps.executeUpdate();
+      try (ResultSet keys = ps.getGeneratedKeys()) {
+        keys.next();
+        return keys.getLong(1);
+      }
+    }
+  }
+
+  private static int update(Connection c, long id, PatternDef def, boolean builtin)
+      throws SQLException {
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "UPDATE pattern SET name = ?, group_id = ?, tool_glob = ?, syntax = ?,"
+                + " expression = ?, field = ?, result_filter = ?, priority = ?,"
+                + " enabled = ?, version = ?, builtin = ? WHERE id = ?")) {
+      bind(c, ps, def);
+      ps.setBoolean(11, builtin);
+      ps.setLong(12, id);
+      return ps.executeUpdate();
+    }
   }
 
   /** Removes a pattern with its matches and statistics. */
   public static void delete(Database db, long id) {
-    db.write(
-        () -> {
-          try (Connection c = db.dataSource().getConnection()) {
-            boolean autoCommit = c.getAutoCommit();
-            c.setAutoCommit(false);
-            try {
-              for (String sql :
-                  List.of(
-                      "DELETE FROM tool_call_match WHERE pattern_id = ?",
-                      "DELETE FROM pattern_stat_day WHERE pattern_id = ?",
-                      "DELETE FROM pattern WHERE id = ?")) {
-                try (PreparedStatement ps = c.prepareStatement(sql)) {
-                  ps.setLong(1, id);
-                  ps.executeUpdate();
-                }
-              }
-              c.commit();
-            } catch (SQLException | RuntimeException e) {
-              c.rollback();
-              throw e;
-            } finally {
-              c.setAutoCommit(autoCommit);
+    db.inTransaction(
+        c -> {
+          for (String sql :
+              List.of(
+                  "DELETE FROM tool_call_match WHERE pattern_id = ?",
+                  "DELETE FROM pattern_stat_day WHERE pattern_id = ?",
+                  "DELETE FROM pattern WHERE id = ?")) {
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+              ps.setLong(1, id);
+              ps.executeUpdate();
             }
           }
           return null;

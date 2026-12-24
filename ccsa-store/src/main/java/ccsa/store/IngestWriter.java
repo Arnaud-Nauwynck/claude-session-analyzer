@@ -6,6 +6,7 @@ import ccsa.core.extract.AssistantTexts;
 import ccsa.core.extract.AssistantTurnRow;
 import ccsa.core.extract.BashCallRow;
 import ccsa.core.extract.BashSideEffectRow;
+import ccsa.core.extract.CompactionRow;
 import ccsa.core.extract.ErrorEventRow;
 import ccsa.core.extract.Extractor;
 import ccsa.core.extract.ExtractorRegistry;
@@ -17,7 +18,9 @@ import ccsa.core.extract.SessionSummaryRow;
 import ccsa.core.extract.SubagentRow;
 import ccsa.core.extract.TaskEventRow;
 import ccsa.core.extract.ToolCallRow;
+import ccsa.core.pattern.MatchMode;
 import ccsa.core.pattern.PatternCompiler;
+import ccsa.core.pattern.PatternDef;
 import ccsa.core.pattern.PatternSet;
 import ccsa.core.schema.ColumnDef;
 import ccsa.core.schema.RowSchema;
@@ -70,7 +73,7 @@ public final class IngestWriter {
    * extractor, or what is stored of it, changes: the next index then reads the older sessions
    * again.
    */
-  public static final int EXTRACTOR_VERSION = 1;
+  public static final int EXTRACTOR_VERSION = 2;
 
   /** Extract row type to the table that stores its rows, in insert order (parents first). */
   static final Map<Class<? extends Record>, String> TABLE_OF_ROW = tableOfRow();
@@ -81,6 +84,7 @@ public final class IngestWriter {
           "error_event",
           "task_event",
           "plan",
+          "compaction",
           "file_event",
           "bash_side_effect",
           "bash_cmd",
@@ -94,6 +98,18 @@ public final class IngestWriter {
   private static final Map<Class<?>, Map<String, Method>> ACCESSORS = new ConcurrentHashMap<>();
 
   private final Database db;
+
+  // The stored patterns of the last session written, compiled: they rarely change in a run.
+  private static volatile PatternSet lastCompiled;
+
+  private static PatternSet compiled(List<PatternDef> defs, MatchMode mode) {
+    PatternSet set = lastCompiled;
+    if (set == null || set.mode() != mode || !set.definitions().equals(defs)) {
+      set = PatternCompiler.compile(defs, mode);
+      lastCompiled = set;
+    }
+    return set;
+  }
 
   public IngestWriter(Database db) {
     this.db = db;
@@ -112,6 +128,7 @@ public final class IngestWriter {
     m.put(TaskEventRow.class, "task_event");
     m.put(SubagentRow.class, "agent");
     m.put(PlanRow.class, "plan");
+    m.put(CompactionRow.class, "compaction");
     m.put(AssistantTextRow.class, "assistant_text");
     return m;
   }
@@ -251,26 +268,14 @@ public final class IngestWriter {
    * @throws RuntimeException when the transaction fails; it is rolled back
    */
   public List<IngestStats> writeBatch(List<PreparedSession> batch) {
-    return db.write(
-        () -> {
-          try (Connection c = db.dataSource().getConnection()) {
-            boolean autoCommit = c.getAutoCommit();
-            c.setAutoCommit(false);
-            try {
-              Map<Long, PathStore> paths = new HashMap<>();
-              List<IngestStats> stats = new ArrayList<>(batch.size());
-              for (PreparedSession p : batch) {
-                stats.add(writeOne(c, p, paths));
-              }
-              c.commit();
-              return stats;
-            } catch (SQLException | RuntimeException e) {
-              c.rollback();
-              throw e;
-            } finally {
-              c.setAutoCommit(autoCommit);
-            }
+    return db.inTransaction(
+        c -> {
+          Map<Long, PathStore> paths = new HashMap<>();
+          List<IngestStats> stats = new ArrayList<>(batch.size());
+          for (PreparedSession p : batch) {
+            stats.add(writeOne(c, p, paths));
           }
+          return stats;
         });
   }
 
@@ -279,38 +284,28 @@ public final class IngestWriter {
    * by an earlier run that did not finish, and clears the record, in one transaction.
    */
   void refreshDirtyDirStats() {
-    db.write(
-        () -> {
-          try (Connection c = db.dataSource().getConnection()) {
-            boolean autoCommit = c.getAutoCommit();
-            c.setAutoCommit(false);
-            try (Statement st = c.createStatement()) {
-              List<Long> dirty = new ArrayList<>();
-              try (ResultSet rs = st.executeQuery("SELECT path_id FROM dir_dirty")) {
-                while (rs.next()) {
-                  dirty.add(rs.getLong(1));
-                }
+    db.inTransaction(
+        c -> {
+          try (Statement st = c.createStatement()) {
+            List<Long> dirty = new ArrayList<>();
+            try (ResultSet rs = st.executeQuery("SELECT path_id FROM dir_dirty")) {
+              while (rs.next()) {
+                dirty.add(rs.getLong(1));
               }
-              long paths;
-              try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM path")) {
-                rs.next();
-                paths = rs.getLong(1);
-              }
-              // Each chunk of a partial refresh reads much of file_event, so when a large part of
-              // the tree is stale, as on a first index, one pass over everything is cheaper.
-              if (dirty.size() > paths / 10) {
-                PathStore.refreshAllDirStats(c);
-              } else {
-                PathStore.refreshDirStats(c, dirty);
-              }
-              st.executeUpdate("DELETE FROM dir_dirty");
-              c.commit();
-            } catch (SQLException | RuntimeException e) {
-              c.rollback();
-              throw e;
-            } finally {
-              c.setAutoCommit(autoCommit);
             }
+            long paths;
+            try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM path")) {
+              rs.next();
+              paths = rs.getLong(1);
+            }
+            // Each chunk of a partial refresh reads much of file_event, so when a large part of
+            // the tree is stale, as on a first index, one pass over everything is cheaper.
+            if (dirty.size() > paths / 10) {
+              PathStore.refreshAllDirStats(c);
+            } else {
+              PathStore.refreshDirStats(c, dirty);
+            }
+            st.executeUpdate("DELETE FROM dir_dirty");
           }
           return null;
         });
@@ -488,7 +483,7 @@ public final class IngestWriter {
       // The table holds the synced definitions too, so it is the whole set from here on.
       List<PatternCatalog.Stored> stored = PatternCatalog.listEnabled(c);
       classifier =
-          PatternCompiler.compile(
+          compiled(
               stored.stream().map(PatternCatalog.Stored::def).toList(),
               PatternCatalog.matchMode(c).orElse(patterns.mode()));
       patternIds = new HashMap<>();
@@ -607,10 +602,11 @@ public final class IngestWriter {
         c.prepareStatement(
             "MERGE INTO project (encoded_dir, cwd, repo_root, display_name)"
                 + " KEY (encoded_dir) VALUES (?, ?, ?, ?)")) {
+      ColumnLimits limits = ColumnLimits.of(c, "project");
       ps.setString(1, encoded);
-      ps.setString(2, cwd);
-      ps.setString(3, repoRoot);
-      ps.setString(4, session.displayName());
+      bind(ps, 2, limits.fit("cwd", cwd), c);
+      bind(ps, 3, limits.fit("repo_root", repoRoot), c);
+      bind(ps, 4, limits.fit("display_name", session.displayName()), c);
       ps.executeUpdate();
     }
     try (PreparedStatement ps =
@@ -709,12 +705,13 @@ public final class IngestWriter {
             + ") VALUES ("
             + "?, ".repeat(columns.size() - 1)
             + "?)";
+    ColumnLimits limits = ColumnLimits.of(c, table);
     try (PreparedStatement ps = c.prepareStatement(sql)) {
       int n = 0;
       for (Map<String, Object> row : rows) {
         int i = 1;
         for (String col : columns) {
-          bind(ps, i++, row.get(col), c);
+          bind(ps, i++, limits.fit(col, row.get(col)), c);
         }
         ps.addBatch();
         n++;

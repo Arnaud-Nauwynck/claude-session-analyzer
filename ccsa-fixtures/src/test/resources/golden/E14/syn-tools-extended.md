@@ -32,6 +32,9 @@
 - [pending] write tests (todo_write)
 - [completed] Phase 0 (task_update)
 
+## Accepted plans
+- none
+
 ## Open items
 - none
 

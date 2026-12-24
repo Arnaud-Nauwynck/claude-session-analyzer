@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -41,10 +43,9 @@ import java.util.function.LongConsumer;
  * a full re-index.
  *
  * <p>Cost: the result body is not stored, so each affected call reads its result line back with
- * {@link BodyReader}. From a live file that is one seek per call; from an archive copy the file is
- * decompressed up to the line for every call, which is quadratic in the size of an archived
- * session. A call whose body can no longer be read keeps its old events and is counted as
- * unreadable.
+ * {@link BodyReader}. The calls of a session are read in file and offset order, so a live file is
+ * one seek per call and an archive copy is decompressed once. A call whose body can no longer be
+ * read keeps its old events and is counted as unreadable.
  */
 public final class FileRuleRematch {
 
@@ -108,18 +109,7 @@ public final class FileRuleRematch {
       Database db, String sessionId, ExtractContext ctx, Collection<FileRule> changed)
       throws SQLException {
     try (Connection c = db.dataSource().getConnection()) {
-      boolean autoCommit = c.getAutoCommit();
-      c.setAutoCommit(false);
-      try {
-        Stats stats = redetect(c, sessionId, ctx, changed);
-        c.commit();
-        return stats;
-      } catch (SQLException | RuntimeException e) {
-        c.rollback();
-        throw e;
-      } finally {
-        c.setAutoCommit(autoCommit);
-      }
+      return Database.transaction(c, tx -> redetect(tx, sessionId, ctx, changed));
     }
   }
 
@@ -183,12 +173,17 @@ public final class FileRuleRematch {
     // Hook events come from the capture log, not from the call: they stay, and still replace the
     // heuristic events they replaced at ingest.
     Set<List<String>> hooked = hookEventsOf(c, sessionId);
-    try (PreparedStatement del =
-        c.prepareStatement(
-            "DELETE FROM file_event WHERE session_id = ? AND tool_use_id = ?"
-                + " AND source <> 'HOOK'")) {
+    try (BodyReader.Sequential bodies = new BodyReader.Sequential();
+        PreparedStatement del =
+            c.prepareStatement(
+                "DELETE FROM file_event WHERE session_id = ? AND tool_use_id = ?"
+                    + " AND source <> 'HOOK'")) {
+      // By position in the files, not by call: see BodyReader.Sequential.
+      affected.sort(
+          Comparator.comparing(Affected::resultFile, Comparator.nullsFirst(String::compareTo))
+              .thenComparingLong(Affected::offset));
       for (Affected a : affected) {
-        ToolResultBlock result = readResult(a, sources.get(a.resultFile()));
+        ToolResultBlock result = readResult(a, sources.get(a.resultFile()), bodies);
         if (result == null) {
           unreadable++;
           continue;
@@ -222,6 +217,9 @@ public final class FileRuleRematch {
         }
       }
       del.executeBatch();
+    } catch (IOException e) {
+      // Only closing an archive can throw here.
+      throw new UncheckedIOException(e);
     }
     IngestWriter.insertRows(c, "file_event", rows);
     ancestors.addAll(PathStore.ancestorsOf(c, touched));
@@ -313,13 +311,22 @@ public final class FileRuleRematch {
 
   /** The tool_result block of a call, read back from its source line, or null when unreadable. */
   static ToolResultBlock readResult(Affected a, Source source) {
+    return readResult(a, source, null);
+  }
+
+  /** As {@link #readResult(Affected, Source)}, through a reader of many positions when given. */
+  private static ToolResultBlock readResult(
+      Affected a, Source source, BodyReader.Sequential bodies) {
     if (source == null || a.offset() < 0 || a.length() < 0) {
       return null;
     }
     try {
       byte[] line =
-          BodyReader.read(
-              source.path(), source.headHash(), source.archived(), a.offset(), a.length());
+          bodies == null
+              ? BodyReader.read(
+                  source.path(), source.headHash(), source.archived(), a.offset(), a.length())
+              : bodies.read(
+                  source.path(), source.headHash(), source.archived(), a.offset(), a.length());
       if (!(JSON.readTree(line) instanceof ObjectNode raw)) {
         return null;
       }

@@ -62,4 +62,4 @@ See the [README](../README.md) to install and run.
 - ccsa indexes one machine's `~/.claude`. It does not read other agents' logs or claude.ai chats.
 - Saved grid views on the server and the hook that captures Bash side effects are not in this
   release. Grid column state is kept in the browser.
-- The build still carries the version number `0.1.0-SNAPSHOT`, which `ccsa --version` shows.
+- The build still carries the version number `0.1.0-SNAPSHOT`, which `ccsa --version` shows (it is taken from the Maven build).

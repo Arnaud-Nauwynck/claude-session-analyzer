@@ -57,8 +57,56 @@ public final class SecretMasker {
     return out;
   }
 
-  private static String apply(String text, Rule rule, Map<String, Integer> matchCounts) {
+  /** The successive matches of one rule in one text. */
+  private interface Matches {
+    boolean find();
+
+    int start(int group);
+
+    int end(int group);
+  }
+
+  private static Matches matches(Rule rule, String text) {
+    if (rule.linear() != null) {
+      com.google.re2j.Matcher m = rule.linear().matcher(text);
+      return new Matches() {
+        @Override
+        public boolean find() {
+          return m.find();
+        }
+
+        @Override
+        public int start(int group) {
+          return m.start(group);
+        }
+
+        @Override
+        public int end(int group) {
+          return m.end(group);
+        }
+      };
+    }
     Matcher m = rule.pattern().matcher(text);
+    return new Matches() {
+      @Override
+      public boolean find() {
+        return m.find();
+      }
+
+      @Override
+      public int start(int group) {
+        return m.start(group);
+      }
+
+      @Override
+      public int end(int group) {
+        return m.end(group);
+      }
+    };
+  }
+
+  private static String apply(String text, Rule rule, Map<String, Integer> matchCounts) {
+    Matches m = matches(rule, text);
     StringBuilder sb = null;
     int last = 0;
     int matches = 0;

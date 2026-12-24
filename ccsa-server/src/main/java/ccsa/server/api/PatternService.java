@@ -22,6 +22,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -175,8 +177,24 @@ public class PatternService {
     lock.lock();
     try {
       Stored old = get(id);
-      disable(old);
+      PatternCatalog.apply(db, List.of(), Map.of(), List.of(id));
       return rematch(List.of(old.def().name()), List.of(id)).id();
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /** Finishes the deletions that a stopped server left behind. */
+  @EventListener(ApplicationReadyEvent.class)
+  void resumeDeletions() {
+    lock.lock();
+    try {
+      List<Stored> pending = PatternCatalog.pendingDeletions(db);
+      if (!pending.isEmpty()) {
+        rematch(
+            pending.stream().map(s -> s.def().name()).toList(),
+            pending.stream().map(Stored::id).toList());
+      }
     } finally {
       lock.unlock();
     }
@@ -222,52 +240,32 @@ public class PatternService {
       Map<String, Stored> existing = new LinkedHashMap<>();
       list().forEach(s -> existing.put(s.def().name(), s));
       List<String> changed = new ArrayList<>();
-      int created = 0;
-      int updated = 0;
+      List<PatternDef> inserts = new ArrayList<>();
+      Map<Long, PatternDef> updates = new LinkedHashMap<>();
       for (PatternDef d : wanted) {
         Stored old = existing.remove(d.name());
         if (old == null) {
-          PatternCatalog.insert(db, d);
-          created++;
+          inserts.add(d);
         } else if (sameButVersion(old.def(), d)) {
           continue;
         } else {
-          PatternCatalog.update(db, old.id(), withVersion(d, old.def().version() + 1));
-          updated++;
+          updates.put(old.id(), withVersion(d, old.def().version() + 1));
         }
         changed.add(d.name());
       }
       List<Long> removed = new ArrayList<>();
       if (mode == ImportMode.replace) {
         for (Stored s : existing.values()) {
-          disable(s);
           changed.add(s.def().name());
           removed.add(s.id());
         }
       }
+      PatternCatalog.apply(db, inserts, updates, removed);
       Long jobId = changed.isEmpty() ? null : rematch(changed, removed).id();
-      return new ImportResult(created, updated, removed.size(), jobId);
+      return new ImportResult(inserts.size(), updates.size(), removed.size(), jobId);
     } finally {
       lock.unlock();
     }
-  }
-
-  private void disable(Stored s) {
-    PatternDef d = s.def();
-    PatternCatalog.update(
-        db,
-        s.id(),
-        new PatternDef(
-            d.name(),
-            d.group(),
-            d.tool(),
-            d.syntax(),
-            d.expression(),
-            d.field(),
-            d.resultFilter(),
-            d.priority(),
-            false,
-            d.version()));
   }
 
   private Job rematch(List<String> names, List<Long> removedIds) {

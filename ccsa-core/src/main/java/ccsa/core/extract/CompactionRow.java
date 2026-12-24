@@ -1,5 +1,6 @@
 package ccsa.core.extract;
 
+import ccsa.core.schema.Column;
 import java.time.Instant;
 
 /**
@@ -9,7 +10,8 @@ import java.time.Instant;
  * @param agentId the subagent id, or null for the main agent
  * @param entryUuid the uuid of the {@code compact_boundary} entry
  * @param ts the timestamp of the boundary, or null
- * @param trigger {@code compactMetadata.trigger}, e.g. {@code manual} or {@code auto}; or null
+ * @param compactTrigger {@code compactMetadata.trigger}, e.g. {@code manual} or {@code auto}; or
+ *     null
  * @param preTokens {@code compactMetadata.preTokens}: the context size before the compaction; or
  *     null
  * @param postTokens the context tokens of the next assistant turn of the same agent (the context
@@ -22,7 +24,7 @@ public record CompactionRow(
     String agentId,
     String entryUuid,
     Instant ts,
-    String trigger,
+    String compactTrigger,
     Long preTokens,
     Long postTokens,
-    String summaryText) {}
+    @Column(text = true) String summaryText) {}

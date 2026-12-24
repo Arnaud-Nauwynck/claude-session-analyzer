@@ -1,6 +1,6 @@
 /**
- * Entry used only by `scripts/check-bundle.mjs`: an app that shows the lazy viewer. No screen of
- * the real app uses the viewer yet, so checking the real main bundle alone would prove nothing.
+ * Entry used only by `scripts/check-bundle.mjs`: an app that shows the lazy viewer alone, to
+ * check that the viewer stays out of the main bundle whatever the screens do with it.
  * The samples also make it a page to try the viewer in a browser.
  */
 import { ChangeDetectionStrategy, Component } from '@angular/core';

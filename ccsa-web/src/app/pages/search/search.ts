@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,7 +8,6 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
   NgbNav,
@@ -23,12 +21,13 @@ import type {
   CellKeyDownEvent,
   ColDef,
   IDatasource,
-  IGetRowsParams,
   RowClickedEvent,
 } from 'ag-grid-community';
 import { SearchService } from '../../api/api/search.service';
 import { formatInstant } from '../../grid/col-defs';
-import { CACHE_BLOCK_SIZE, MAX_BLOCKS_IN_CACHE, lastRowOf } from '../../grid/grid-model';
+import { CACHE_BLOCK_SIZE, MAX_BLOCKS_IN_CACHE } from '../../grid/grid-model';
+import { infiniteDatasource } from '../../grid/grid-shared';
+import type { Observable } from 'rxjs';
 import '../../grid/register-modules';
 import { agGridTheme } from '../../theme/ag-theme';
 import { ThemeService } from '../../theme/theme.service';
@@ -109,7 +108,7 @@ const KINDS: Readonly<Record<SearchHit['kind'], string>> = {
           @for (run of [source()]; track run) {
             @if (run) {
               <ag-grid-angular
-                style="height: 70vh"
+                class="d-block w-100 ccsa-h-70vh"
                 data-testid="search-hits"
                 [theme]="gridTheme()"
                 [columnDefs]="columns"
@@ -217,29 +216,21 @@ export class SearchPage {
   }
 
   private datasource(q: string): IDatasource {
-    return {
-      getRows: (params: IGetRowsParams) => {
-        const { startRow, endRow } = params;
-        this.searchApi
-          .search({ q, startRow, endRow })
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (found) => {
-              const page = found as { rows: SearchHit[]; lastRow: number };
-              const lastRow = lastRowOf(page, startRow, endRow);
-              this.error.set('');
-              if (lastRow !== undefined && lastRow >= 0) {
-                this.total.set(lastRow);
-              }
-              params.successCallback(page.rows, lastRow);
-            },
-            error: (e: HttpErrorResponse) => {
-              this.error.set(`The search failed (${e.status}).`);
-              params.failCallback();
-            },
-          });
+    return infiniteDatasource({
+      fetch: ({ startRow, endRow }) =>
+        this.searchApi.search({ q, startRow, endRow }) as Observable<{
+          rows: SearchHit[];
+          lastRow: number;
+        }>,
+      destroyRef: this.destroyRef,
+      loaded: (lastRow) => {
+        this.error.set('');
+        if (lastRow !== undefined && lastRow >= 0) {
+          this.total.set(lastRow);
+        }
       },
-    };
+      failed: (e) => this.error.set(`The search failed (${e.status}).`),
+    });
   }
 
   protected open(event: RowClickedEvent<SearchHit> | CellKeyDownEvent<SearchHit>): void {

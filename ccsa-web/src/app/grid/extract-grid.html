@@ -1,8 +1,8 @@
-<div class="toolbar">
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
   @if (clientSide()) {
     <input
       type="search"
-      class="quick-filter"
+      class="quick-filter form-control form-control-sm w-auto"
       placeholder="Quick filter"
       aria-label="Quick filter"
       [value]="quickFilter()"
@@ -11,26 +11,35 @@
   }
   <!-- Every row of a tree is a subagent: there is nothing to leave out. -->
   @if (hasAgent() && !tree()) {
-    <label>
+    <label class="form-check mb-0">
       <input
         type="checkbox"
-        class="subagents"
+        class="subagents form-check-input"
         [checked]="includeSubagents()"
         (change)="includeSubagents.set($any($event.target).checked)"
       />
-      Include subagents
+      <span class="form-check-label">Include subagents</span>
     </label>
   }
-  <span class="spacer"></span>
+  <span class="flex-grow-1"></span>
   <app-grid-views
     [gridId]="gridId()"
     [capture]="captureView"
     (applied)="applyView($event)"
     (defaultLoaded)="applyDefaultView($event)"
   />
-  <button type="button" class="reset" (click)="reset()">Reset columns</button>
-  <button type="button" class="export-loaded" (click)="exportLoaded()">CSV (loaded rows)</button>
+  <button type="button" class="reset btn btn-sm btn-outline-secondary" (click)="reset()">
+    Reset columns
+  </button>
+  <button
+    type="button"
+    class="export-loaded btn btn-sm btn-outline-secondary"
+    (click)="exportLoaded()"
+  >
+    CSV (loaded rows)
+  </button>
   <select
+    class="form-select form-select-sm w-auto"
     aria-label="Export format"
     [value]="format()"
     (change)="format.set($any($event.target).value)"
@@ -39,17 +48,23 @@
     <option value="xlsx">XLSX</option>
     <option value="json">JSON</option>
   </select>
-  <button type="button" class="export-all" (click)="exportAll()">Export all</button>
+  <button type="button" class="export-all btn btn-sm btn-outline-secondary" (click)="exportAll()">
+    Export all
+  </button>
 </div>
 
 @if (unredacted()) {
-  <p class="warning">Secret redaction is not active: exports may contain credentials.</p>
+  <p class="warning alert alert-warning py-1 mb-2">
+    Secret redaction is not active: exports may contain credentials.
+  </p>
 }
 @if (truncated()) {
-  <p class="warning">Only the first rows of this session are shown; "Export all" has every row.</p>
+  <p class="warning alert alert-warning py-1 mb-2">
+    Only the first rows of this session are shown; "Export all" has every row.
+  </p>
 }
 @if (error()) {
-  <p class="warning" role="alert">{{ error() }}</p>
+  <p class="warning alert alert-warning py-1 mb-2" role="alert">{{ error() }}</p>
 }
 
 @for (key of [instance()]; track key) {

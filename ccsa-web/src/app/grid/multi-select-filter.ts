@@ -41,26 +41,41 @@ type Params = IFilterParams & MultiSelectFilterParams;
   template: `
     <input
       #search
+      class="form-control form-control-sm"
       type="search"
       placeholder="Search values"
       aria-label="Search values"
       [value]="query()"
       (input)="onSearch(search.value)"
     />
-    <div class="actions">
-      <button type="button" class="all" [disabled]="!values().length" (click)="selectAll()">
+    <div class="d-flex flex-wrap gap-1">
+      <button
+        type="button"
+        class="all btn btn-sm btn-outline-secondary"
+        [disabled]="!values().length"
+        (click)="selectAll()"
+      >
         Select all
       </button>
-      <button type="button" class="none" [disabled]="!selected().size" (click)="selectNone()">
+      <button
+        type="button"
+        class="none btn btn-sm btn-outline-secondary"
+        [disabled]="!selected().size"
+        (click)="selectNone()"
+      >
         Select none
       </button>
     </div>
     @if (selected().size) {
-      <ul class="chips" aria-label="Selected values">
+      <ul
+        class="chips list-unstyled d-flex flex-wrap gap-1 overflow-auto mb-0"
+        aria-label="Selected values"
+      >
         @for (value of chips(); track value) {
           <li>
             <button
               type="button"
+              class="btn btn-sm btn-outline-secondary rounded-pill text-break"
               [attr.aria-label]="'Remove ' + label(value)"
               (click)="toggle(value, false)"
             >
@@ -71,17 +86,18 @@ type Params = IFilterParams & MultiSelectFilterParams;
       </ul>
     }
     @if (failed()) {
-      <p role="alert">The values could not be loaded.</p>
+      <p class="mb-0 text-body-secondary" role="alert">The values could not be loaded.</p>
     } @else if (loading()) {
-      <p role="status">Loading…</p>
+      <p class="mb-0 text-body-secondary" role="status">Loading…</p>
     } @else if (!values().length) {
-      <p role="status">No values</p>
+      <p class="mb-0 text-body-secondary" role="status">No values</p>
     }
-    <ul class="values" aria-label="Values">
+    <ul class="values list-unstyled overflow-auto mb-0" aria-label="Values">
       @for (value of values(); track value) {
         <li>
-          <label>
+          <label class="d-flex align-items-baseline gap-2 text-break">
             <input
+              class="form-check-input flex-shrink-0"
               type="checkbox"
               [value]="value"
               [checked]="selected().has(value)"
@@ -93,54 +109,23 @@ type Params = IFilterParams & MultiSelectFilterParams;
       }
     </ul>
     @if (truncated()) {
-      <p>Only the first 1,000 values are listed; search to narrow them.</p>
+      <p class="mb-0 text-body-secondary">
+        Only the first 1,000 values are listed; search to narrow them.
+      </p>
     }
   `,
   styles: `
     :host {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
       width: 16rem;
-      padding: 0.5rem;
-    }
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      overflow: auto;
-    }
-    p {
-      margin: 0;
-      color: var(--ccsa-muted);
-    }
-    .actions,
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.25rem;
     }
     .chips {
       max-height: 5rem;
     }
-    .chips button {
-      border: 1px solid var(--ccsa-border);
-      border-radius: 1rem;
-      background: var(--ccsa-surface);
-      color: inherit;
-      overflow-wrap: anywhere;
-      cursor: pointer;
-    }
     .values {
       max-height: 14rem;
     }
-    label {
-      display: flex;
-      align-items: baseline;
-      gap: 0.4rem;
-      overflow-wrap: anywhere;
-    }
   `,
+  host: { class: 'd-flex flex-column gap-2 p-2' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MultiSelectFilter implements IFilterAngularComp {

@@ -7,7 +7,6 @@ import ccsa.core.model.Entry;
 import ccsa.core.model.SourcePos;
 import ccsa.core.model.ToolResultBlock;
 import ccsa.core.session.Session;
-import ccsa.core.session.SessionAssembler;
 import ccsa.core.session.SessionEntry;
 import ccsa.core.session.ToolCall;
 import ccsa.core.session.ToolCalls;
@@ -89,20 +88,13 @@ public final class ToolCallExtractor implements Extractor<ToolCallRow> {
     return ToolCalls.pair(s).stream().map(c -> row(s, c, promptByEntry, ctx));
   }
 
-  /** For each assistant entry uuid: the uuid of the last prompt of its agent before it. */
-  static Map<String, String> promptsByEntry(Session s) {
+  /** For each assistant entry uuid: the nearest prompt on its parent chain. */
+  private static Map<String, String> promptsByEntry(Session s) {
     Map<String, String> out = new HashMap<>();
-    Map<String, String> lastPrompt = new HashMap<>();
     for (SessionEntry se : s.entries()) {
-      String agentKey = se.agentId() == null ? "" : se.agentId();
       Entry e = se.entry();
-      if (SessionAssembler.isPrompt(e)) {
-        lastPrompt.put(agentKey, e.uuid());
-      } else if (e instanceof AssistantEntry && e.uuid() != null) {
-        String p = lastPrompt.get(agentKey);
-        if (p != null) {
-          out.put(e.uuid(), p);
-        }
+      if (e instanceof AssistantEntry && e.uuid() != null && se.promptUuid() != null) {
+        out.put(e.uuid(), se.promptUuid());
       }
     }
     return out;

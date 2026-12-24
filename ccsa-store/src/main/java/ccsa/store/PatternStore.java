@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,19 +106,35 @@ public final class PatternStore {
    */
   static Map<String, Long> seedPatterns(Connection c, Collection<PatternDef> defs)
       throws SQLException {
-    Map<String, PatternDef> builtin = builtinDefs();
+    // This runs for every session written: after the first, two queries and no insert.
+    Set<String> seeded = new HashSet<>();
+    try (PreparedStatement ps = c.prepareStatement("SELECT name FROM pattern_seeded");
+        ResultSet rs = ps.executeQuery()) {
+      while (rs.next()) {
+        seeded.add(rs.getString(1));
+      }
+    }
+    Map<String, PatternDef> builtin = null;
     for (PatternDef d : defs) {
-      if (isSeeded(c, d.name())) {
+      if (seeded.contains(d.name())) {
         continue;
       }
       if (findId(c, d.name()) == null) {
+        builtin = builtin == null ? builtinDefs() : builtin;
         mergePattern(c, d, builtin);
       }
       markSeeded(c, d.name());
     }
+    Map<String, Long> stored = new HashMap<>();
+    try (PreparedStatement ps = c.prepareStatement("SELECT name, id FROM pattern");
+        ResultSet rs = ps.executeQuery()) {
+      while (rs.next()) {
+        stored.put(rs.getString(1), rs.getLong(2));
+      }
+    }
     Map<String, Long> ids = new HashMap<>();
     for (PatternDef d : defs) {
-      Long id = findId(c, d.name());
+      Long id = stored.get(d.name());
       if (id != null) {
         ids.put(d.name(), id);
       }
@@ -148,15 +165,6 @@ public final class PatternStore {
     }
   }
 
-  private static boolean isSeeded(Connection c, String name) throws SQLException {
-    try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM pattern_seeded WHERE name = ?")) {
-      ps.setString(1, name);
-      try (ResultSet rs = ps.executeQuery()) {
-        return rs.next();
-      }
-    }
-  }
-
   private static void markSeeded(Connection c, String name) throws SQLException {
     try (PreparedStatement ps =
         c.prepareStatement("MERGE INTO pattern_seeded (name) KEY (name) VALUES (?)")) {
@@ -171,21 +179,9 @@ public final class PatternStore {
    */
   public static void seedBuiltins(Database db) {
     List<PatternDef> defs = PatternLibrary.builtinFile().patterns();
-    db.write(
-        () -> {
-          try (Connection c = db.dataSource().getConnection()) {
-            boolean autoCommit = c.getAutoCommit();
-            c.setAutoCommit(false);
-            try {
-              seedPatterns(c, defs);
-              c.commit();
-            } catch (SQLException | RuntimeException e) {
-              c.rollback();
-              throw e;
-            } finally {
-              c.setAutoCommit(autoCommit);
-            }
-          }
+    db.inTransaction(
+        c -> {
+          seedPatterns(c, defs);
           return null;
         });
   }
@@ -518,42 +514,38 @@ public final class PatternStore {
         .toList()
         .forEach(
             part -> part.forEach((k, v) -> stats.computeIfAbsent(k, x -> new DayStat()).merge(v)));
-    try (Connection c = db.dataSource().getConnection()) {
-      boolean autoCommit = c.getAutoCommit();
-      c.setAutoCommit(false);
-      try (PreparedStatement del =
-              c.prepareStatement("DELETE FROM pattern_stat_day WHERE pattern_id = ?");
-          PreparedStatement ins =
-              c.prepareStatement(
-                  "INSERT INTO pattern_stat_day (pattern_id, project_id, \"day\", calls, errors,"
-                      + " p50, p95, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
-        for (Long id : patternIds) {
-          del.setLong(1, id);
-          del.executeUpdate();
-        }
-        for (Map.Entry<StatKey, DayStat> e : stats.entrySet()) {
-          DayStat stat = e.getValue();
-          Arrays.sort(stat.latencies, 0, stat.size);
-          ins.setLong(1, e.getKey().patternId());
-          ins.setLong(2, e.getKey().projectId());
-          ins.setObject(3, e.getKey().day());
-          ins.setLong(4, stat.calls);
-          ins.setLong(5, stat.errors);
-          ins.setObject(6, stat.percentile("0.5"));
-          ins.setObject(7, stat.percentile("0.95"));
-          ins.setLong(8, stat.bytes);
-          ins.addBatch();
-        }
-        ins.executeBatch();
-        c.commit();
-      } catch (SQLException | RuntimeException e) {
-        c.rollback();
-        throw e;
-      } finally {
-        c.setAutoCommit(autoCommit);
-      }
+    try (Connection connection = db.dataSource().getConnection()) {
+      return Database.transaction(
+          connection,
+          c -> {
+            try (PreparedStatement del =
+                    c.prepareStatement("DELETE FROM pattern_stat_day WHERE pattern_id = ?");
+                PreparedStatement ins =
+                    c.prepareStatement(
+                        "INSERT INTO pattern_stat_day (pattern_id, project_id, \"day\", calls,"
+                            + " errors, p50, p95, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+              for (Long id : patternIds) {
+                del.setLong(1, id);
+                del.executeUpdate();
+              }
+              for (Map.Entry<StatKey, DayStat> e : stats.entrySet()) {
+                DayStat stat = e.getValue();
+                Arrays.sort(stat.latencies, 0, stat.size);
+                ins.setLong(1, e.getKey().patternId());
+                ins.setLong(2, e.getKey().projectId());
+                ins.setObject(3, e.getKey().day());
+                ins.setLong(4, stat.calls);
+                ins.setLong(5, stat.errors);
+                ins.setObject(6, stat.percentile("0.5"));
+                ins.setObject(7, stat.percentile("0.95"));
+                ins.setLong(8, stat.bytes);
+                ins.addBatch();
+              }
+              ins.executeBatch();
+            }
+            return null;
+          });
     }
-    return null;
   }
 
   private static Map<String, Long> sessionProjects(Database db) throws SQLException {
@@ -630,56 +622,39 @@ public final class PatternStore {
   /** Replaces the match rows of each call in one transaction on the writer thread. */
   private static Void replaceMatches(Database db, Map<Long, Map<Long, Integer>> rows)
       throws SQLException {
-    try (Connection c = db.dataSource().getConnection()) {
-      boolean autoCommit = c.getAutoCommit();
-      c.setAutoCommit(false);
-      try {
-        // The calls were read outside this transaction: an ingest may have replaced some since.
-        try (PreparedStatement del =
-                c.prepareStatement("DELETE FROM tool_call_match WHERE tool_call_id = ?");
-            PreparedStatement ins =
-                c.prepareStatement(
-                    "INSERT INTO tool_call_match (tool_call_id, pattern_id, pattern_version)"
-                        + " SELECT id, CAST(? AS BIGINT), CAST(? AS INTEGER) FROM tool_call"
-                        + " WHERE id = ?")) {
-          for (Map.Entry<Long, Map<Long, Integer>> e : rows.entrySet()) {
-            del.setLong(1, e.getKey());
-            del.addBatch();
-            for (Map.Entry<Long, Integer> m : e.getValue().entrySet()) {
-              ins.setLong(1, m.getKey());
-              ins.setInt(2, m.getValue());
-              ins.setLong(3, e.getKey());
-              ins.addBatch();
+    try (Connection connection = db.dataSource().getConnection()) {
+      return Database.transaction(
+          connection,
+          c -> {
+            // The calls were read outside this transaction: an ingest may have replaced some since.
+            try (PreparedStatement del =
+                    c.prepareStatement("DELETE FROM tool_call_match WHERE tool_call_id = ?");
+                PreparedStatement ins =
+                    c.prepareStatement(
+                        "INSERT INTO tool_call_match (tool_call_id, pattern_id, pattern_version)"
+                            + " SELECT id, CAST(? AS BIGINT), CAST(? AS INTEGER) FROM tool_call"
+                            + " WHERE id = ?")) {
+              for (Map.Entry<Long, Map<Long, Integer>> e : rows.entrySet()) {
+                del.setLong(1, e.getKey());
+                del.addBatch();
+                for (Map.Entry<Long, Integer> m : e.getValue().entrySet()) {
+                  ins.setLong(1, m.getKey());
+                  ins.setInt(2, m.getValue());
+                  ins.setLong(3, e.getKey());
+                  ins.addBatch();
+                }
+              }
+              del.executeBatch();
+              ins.executeBatch();
             }
-          }
-          del.executeBatch();
-          ins.executeBatch();
-        }
-        c.commit();
-      } catch (SQLException | RuntimeException e) {
-        c.rollback();
-        throw e;
-      } finally {
-        c.setAutoCommit(autoCommit);
-      }
+            return null;
+          });
     }
-    return null;
   }
 
   private static Map<String, Long> syncInWriteTx(Database db, PatternSet full) throws SQLException {
     try (Connection c = db.dataSource().getConnection()) {
-      boolean autoCommit = c.getAutoCommit();
-      c.setAutoCommit(false);
-      try {
-        Map<String, Long> ids = syncPatterns(c, full.definitions());
-        c.commit();
-        return ids;
-      } catch (SQLException | RuntimeException e) {
-        c.rollback();
-        throw e;
-      } finally {
-        c.setAutoCommit(autoCommit);
-      }
+      return Database.transaction(c, tx -> syncPatterns(tx, full.definitions()));
     }
   }
 

@@ -3,6 +3,7 @@ package ccsa.server.api;
 import ccsa.core.extract.AssistantTurnRow;
 import ccsa.core.extract.BashCallRow;
 import ccsa.core.extract.BashSideEffectRow;
+import ccsa.core.extract.CompactionRow;
 import ccsa.core.extract.ErrorEventRow;
 import ccsa.core.extract.FileEventRow;
 import ccsa.core.extract.PlanRow;
@@ -114,6 +115,7 @@ public final class ExtractCatalog {
           // Inserted in tree order, so the default sort by id keeps it.
           new Entry("E10", "Subagent tree", SubagentRow.class, "agent", List.of("id")),
           new Entry("E11", "Plans", PlanRow.class, "plan", List.of("id"), PLAN_FILE_CONTENT),
+          new Entry("E12", "Compaction events", CompactionRow.class, "compaction", List.of("id")),
           new Entry(
               "E15",
               "Bash side-effect files",

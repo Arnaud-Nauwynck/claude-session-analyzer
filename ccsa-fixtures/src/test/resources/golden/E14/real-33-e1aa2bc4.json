@@ -10,9 +10,9 @@
   "durationMs" : 927530,
   "models" : [ "claude-haiku-5-5" ],
   "turns" : 25,
-  "userPrompts" : 5,
+  "userPrompts" : 2,
   "toolCalls" : 23,
-  "title" : "<command-name>/clear</command-name>",
+  "title" : "Next bead execution",
   "ccVersion" : "2.1.353",
   "ccVersions" : [ "2.1.353" ],
   "resumed" : false,
@@ -83,22 +83,22 @@
       "failed" : true,
       "agentId" : null
     }, {
-      "command" : "cat /home/user/.claude/projects/-mnt-a-4t-homeData-user-user-downloadTools-llm-qxoticai-qxotic/memory/bench-matrix-host-no-graalvm.md; ls /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/ 2>&1; ls /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/_user 2>&1 | head",
+      "command" : "cat /home/user/.claude/projects/-mnt-a-4t-homeData-user-user-downloadTools-llm-qxoticai-qxotic/memory/bench-matrix-host-no-graalvm.md; ls /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/ 2>&1;",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models && ls stablehlo-exports/qwen4/ | head -80; echo ---; cat stablehlo-exports/qwen4/run-7on5.sh 2>/dev/null | head -60; echo ---; ls -d /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/* | head -30",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models && ls stablehlo-exports/qwen4/ | head -80; echo ---; cat stablehlo-exports/qwen4/run-7on5.sh 2>/dev/null | head -60; echo ---; ls -d /",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && ls out/ | head -40; echo ---; ls out/qwen4-35b-q4km-7on5b 2>&1 | head; echo ---; tr ':' '\\n' < classpath-7on5b | head -5; echo; tr ':' '\\n' < classpath-7on5b | while read j; do [ -e \"$j\" ] || echo MISSING $j; done | head; echo ---; uptime; systemctl --user list-units --type=service --state=running 2>/dev/null | head -5",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && ls out/ | head -40; echo ---; ls out/qwen4-35b-q4km-7on5b 2>&1 | head; echo ---; tr ':' '\\n' < classpath-7o",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports && ls -d */ | grep -i 35 | head; ls qwen35-veq 2>/dev/null | head; ls qwen4/ | grep -i veq; ps -eo pid,pcpu,etime,args --sort=-pcpu | head -8 | cut -c1-180",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports && ls -d */ | grep -i 35 | head; ls qwen35-veq 2>/dev/null | head; ls qwen4/ | grep -i veq; ps -eo pid,pcpu,etime,ar",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -108,27 +108,27 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "f=$(grep -rl \"class HloBenchTool\" --include=*.java jinfer | head -1); echo $f; grep -rn \"jinfer.hlo.cache\\|JOTA_XLA_PLUGIN\" --include=*.java jinfer jota 2>/dev/null | head -8; ls ~/.local/share/jinfer-stablehlo/pjrt/; cat ~/.local/share/jinfer-stablehlo/pjrt/build-plugin.sh; tail -3 ~/.local/share/jinfer-stablehlo/pjrt/build-ff57b29f.log",
+      "command" : "f=$(grep -rl \"class HloBenchTool\" --include=*.java jinfer | head -1); echo $f; grep -rn \"jinfer.hlo.cache\\|JOTA_XLA_PLUGIN\" --include=*.java jinfer jota 2>/dev/null | head -8; ls ~/.local/share/jinfer",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && bash -n run-1t8-ab.sh && echo SYNTAX_OK; ls ../../hf.co/ggml-org/Qwen4-35B-A3B-GGUF-old/Qwen4-35B-A3B-Q4_K_M.gguf ../../hf.co/unsloth/Qwen3.5-35B-A3B-GGUF/Qwen3.5-35B-A3B-Q4_K_M.gguf ../qwen35-veq/out/qwen35-35b-veq/program.vhlo.bc out/qwen4-35b-q4km-7on5b/program.vhlo.bc && echo FILES_OK; which systemd-run systemd-inhibit",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && bash -n run-1t8-ab.sh && echo SYNTAX_OK; ls ../../hf.co/ggml-org/Qwen4-35B-A3B-GGUF-old/Qwen4-35B-A3B-Q4_K_",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "systemd-run --user --unit=1t8-ab --collect --working-directory=/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 systemd-inhibit --what=sleep:idle --why=bench-1t8-ab bash /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/run-1t8-ab.sh && sleep 5 && systemctl --user is-active 1t8-ab; tail -3 /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/logs/1t8/summary.log 2>/dev/null",
+      "command" : "systemd-run --user --unit=1t8-ab --collect --working-directory=/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 systemd-inhibit --what=sleep:idle --why=bench-1t8-",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "systemctl --user is-active 1t8-ab; cat /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/logs/1t8/summary.log; bd list --status=in_progress 2>&1 | head; bd ready --json | python3 -c \"import json,sys; [print(i['id'],i.get('priority'),i['title'][:100]) for i in json.load(sys.stdin)]\"",
+      "command" : "systemctl --user is-active 1t8-ab; cat /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/logs/1t8/summary.log; bd list --status=in_progress 2>&1 | head; bd ready -",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/logs/1t8 && ls; grep -v \"^\\s\" qwen4-a7d89a18-1.log | head -30; echo ...; grep -iE \"exception|error|caused\" qwen4-a7d89a18-1.log | head -10",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/logs/1t8 && ls; grep -v \"^\\s\" qwen4-a7d89a18-1.log | head -30; echo ...; grep -iE \"exception|error|caused\" qwe",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -170,6 +170,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ "Unresolved: Bash error — Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Destructive or Unwanted Actions]. If you have other tasks that don't depend on this action, continue working on …" ]
 }
 
@@ -185,9 +189,9 @@
   "durationMs" : 3505788,
   "models" : [ "claude-haiku-5-5", "claude-sonnet-5-5" ],
   "turns" : 92,
-  "userPrompts" : 11,
+  "userPrompts" : 6,
   "toolCalls" : 89,
-  "title" : "<command-name>/clear</command-name>",
+  "title" : "Next bead execution",
   "ccVersion" : "2.1.353",
   "ccVersions" : [ "2.1.353" ],
   "resumed" : true,
@@ -246,27 +250,27 @@
       "failed" : true,
       "agentId" : null
     }, {
-      "command" : "python3 - <<'EOF'\np='src/test/java/com/qxotic/jinfer/stablehlo/nn/QuantXlaFormatBench.java'\ns=open(p).read()\ns=s.replace('''                        if (expected[i] != 0f\n                                && Math.abs(expected[i]) < Float.MIN_NORMAL\n                                && actual[i] == 0f) {''','''                        if (expected[i] != 0f && actual[i] == 0f) {''')\ns=s.replace('\"fmt-check %s mismatches=%d subnormal-flushed-to-zero=%d other=%d%n\"','\"fmt-check %s mismatches=%d nonzero-to-zero=%d other=%d%n\"')\nopen(p,'w').write(s)\nEOF\nexport JAVA_HOME=/mnt/a_4t/homeData/user/devtools/jdk/jdk-25.0.4.1+1 PATH=/mnt/a_4t/homeData/user/devtools/jdk/jdk-25.0.4.1+1/bin:$PATH; M2=/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/m2-1t8; export JINFER_HLO_BENCH=1 JOTA_XLA_PLUGIN=$HOME/.local/share/jinfer-stablehlo/pjrt/pjrt_c_api_cpu_plugin-ff57b29f.so; taskset -c 0-7 mvn -o test -Dtest=QuantXlaFormatBench -Dspotless.check.skip=true -Dmaven.repo.local=$M2 -Dmaven.repo.local.tail=$HOME/.m2/repository > $M2/fmt-ff4.log 2>&1; grep -E \"fmt-check MXFP4|BUILD\" $M2/fmt-ff4.log",
+      "command" : "python3 - <<'EOF'\np='src/test/java/com/qxotic/jinfer/stablehlo/nn/QuantXlaFormatBench.java'\ns=open(p).read()\ns=s.replace('''                        if (expected[i] != 0f\n                              ",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "M2=/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/m2-1t8; for f in Q8_0 Q4_0 Q4_1 Q5_0 Q5_1 MXFP4 NVFP4 Q1_0 Q2_0 PQ2_0 PTQ1_0 TQ1_0 TQ2_0 Q4_K Q5_K Q6_K; do o=$(grep \"^fmt-time $f \" $M2/fmt-old.log | sed 's/.*gemv=//'); n=$(grep \"^fmt-time $f \" $M2/fmt-ff.log | sed 's/.*gemv=//'); printf \"%-7s gemv old %-7s new %s\\n\" $f \"$o\" \"$n\"; done; grep -c \"fmt-check\" $M2/fmt-ff.log $M2/fmt-old.log; cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic && git status --short && bd ready --json | python3 -c \"import json,sys; print(len(json.load(sys.stdin)))\"",
+      "command" : "M2=/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/m2-1t8; for f in Q8_0 Q4_0 Q4_1 Q5_0 Q5_1 MXFP4 NVFP4 Q1_0 Q2_0 PQ2_0 PTQ1_0 TQ1_0 TQ2_0 Q4_K Q5_K Q6_K; do o=",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/jinfer/jinfer-stablehlo && export JAVA_HOME=/mnt/a_4t/homeData/user/devtools/jdk/jdk-25.0.4.1+1 PATH=/mnt/a_4t/homeData/user/devtools/jdk/jdk-25.0.4.1+1/bin:$PATH; Q=/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4; M2=$Q/m2-1t8; export JINFER_HLO_BENCH=1; for pl in a7d89a18 ff57b29f; do rm -rf $M2/fdump-$pl; JOTA_XLA_PLUGIN=$HOME/.local/share/jinfer-stablehlo/pjrt/pjrt_c_api_cpu_plugin-$pl.so XLA_FLAGS=\"--xla_dump_to=$M2/fdump-$pl --xla_dump_hlo_as_text\" taskset -c 0-7 mvn -o test -Dtest=QuantXlaFormatBench -Dspotless.check.skip=true -Dmaven.repo.local=$M2 -Dmaven.repo.local.tail=$HOME/.m2/repository > $M2/fdump-$pl.log 2>&1; grep BUILD $M2/fdump-$pl.log; done; cd $M2 && for pl in a7d89a18 ff57b29f; do echo \"== $pl\"; for f in fdump-$pl/*after_optimizations.txt; do l=$(sed -n 1p $f | grep -o 'entry_computation_layout={([^)]*)->[^}]*}' | cut -c1-120); y=$(grep -c 'ynn_fusion\\|__ynn' $f); echo \"$(basename $f | cut -c1-12) ynn=$y | $l\"; done | head -80; done 2>&1 | head -120",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/jinfer/jinfer-stablehlo && export JAVA_HOME=/mnt/a_4t/homeData/user/devtools/jdk/jdk-25.0.4.1+1 PATH=/mnt/a_4t/homeData/user/devtools/",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/m2-1t8 && python3 - <<'EOF'\nimport glob,re,os\nfor pl in ['a7d89a18','ff57b29f']:\n    print('==',pl)\n    for f in sorted(glob.glob(f'fdump-{pl}/*after_optimizations.txt')):\n        s=open(f).read().split('\\n')\n        head=s[0]\n        if '->f32[1,9216]' not in head: continue\n        entry=s.index(next(l for l in s if l.startswith('ENTRY')))\n        body=s[entry:]\n        kinds={k:sum(1 for l in body if f'kind={k}' in l) for k in ['kLoop','kOutput','kCustom']}\n        dot_in=[l.split('=')[0].strip() for l in body if ' dot(' in l or 'ynn' in l]\n        ops=re.findall(r'backend_config=\\{\"fusion_config\":\\{\"kind\":\"([^\"]+)\"',\"\\n\".join(body))\n        tag=re.search(r'\\{(s8|u8|bf16|f32)\\[[0-9,]+\\]',head)\n        st=re.search(r'\\((s8\\[[0-9,]+\\])',head).group(1)\n        print(f\"{st:24} loop={kinds['kLoop']} out={kinds['kOutput']} custom={kinds['kCustom']} kinds={sorted(set(ops)) or '-'}\")\nEOF",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/m2-1t8 && python3 - <<'EOF'\nimport glob,re,os\nfor pl in ['a7d89a18','ff57b29f']:\n    print('==',pl)\n    for f ",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "bd update qxotic-1t8.6 --append-notes \"RESULT (2026-12-19; QuantXlaFormatBench, 9216x2560, CPUs 0-7, one run per plugin, load ~2; both plugins: a7d89a18 = old, ff57b29f = new).\nParity vs Java Convert.copyToF32 (bitwise, all 16 block formats): 0 mismatches on BOTH plugins for Q8_0 Q4_0 Q4_1 Q5_0 Q5_1 NVFP4 Q1_0 Q2_0 PQ2_0 PTQ1_0 TQ1_0 TQ2_0 Q4_K Q5_K Q6_K. MXFP4: 162837 mismatches on BOTH plugins (identical count): every mismatch is a Java nonzero value that XLA returns as 0 (nonzero-to-zero=162837). Cause: the E8M0 scale is bitcast from 0x200000<<e for e<2 (subnormal f32); XLA CPU flushes it to zero, zeroing the block. The interpreter (QuantTest.dequantIsBitExact, MXFP4) passes bit-exact, so the program is right and XLA's denormal handling differs. No program change made: see follow-up bead.\nGEMV time ms, old / new (decode column NOT usable: it includes a 94 MB device-to-host copy): Q8_0 33.5/30.4, Q4_0 23.2/30.0, Q4_1 24.8/32.4, Q5_0 22.8/33.4, Q5_1 26.9/34.2, MXFP4 24.9/30.2, NVFP4 23.9/31.5, Q1_0 22.4/27.7, Q2_0 22.7/29.8, PQ2_0 23.3/31.5, PTQ1_0 58.3/38.4, TQ1_0 59.5/67.1, TQ2_0 21.8/28.1, Q4_K 21.7/30.7, Q5_K 23.4/32.7, Q6_K 26.6/33.9.\nFusion kind (XLA dumps, every GEMV module, both plugins): all decode and dot pieces are native kLoop fusions; 0 kCustom/__ynn_fusion, 0 kOutput. So the YNN removal shows no structural change in these forms; the new plugin is ~25-40% slower on the GEMV for most formats (matches 1t8.4 and 1t8.2 findings) except PTQ1_0 and Q8_0 (faster).\nStep 1 gap: no per-format __ynn dump on the OLD plugin existed in the old QuantXlaBench form; the only ynn fusion seen was a reduce-form on ff57b29f (earlier dump). Single rounds only; no 2-round repeat.\nProgram change: none needed for parity except MXFP4 (decision bead filed). Bench: jinfer-stablehlo src/test/.../nn/QuantXlaFormatBench.java (opt-in JINFER_HLO_BENCH=1, uses JOTA_XLA_PLUGIN).\" >/dev/null && N=$(bd create \"MXFP4 on XLA: E8M0 subnormal scale is flushed to zero, zeroing blocks (162837 mismatches vs Java, both plugins)\" --type bug --priority 2 --silent --description \"Found by qxotic-1t8.6 (QuantXlaFormatBench). Quant.mxfp4 bitcasts 0x200000<<e (subnormal f32, e<2) for the E8M0 scale; XLA CPU flushes denormals, so every element of those blocks becomes 0 where Java gives a nonzero value. Interpreter passes bit-exact. Decide: (a) accept as documented XLA FTZ deviation (values ~1e-38, below any dot-product significance), or (b) rescale without subnormals (e.g. bitcast normal (e+K) and multiply by 2^-K), which changes the Java-exact output only where Java itself is subnormal. Measure with QuantXlaFormatBench on both plugins.\" ) && bd dep add $N qxotic-1t8.6 --type discovered-from >/dev/null && bd close qxotic-1t8.6 --reason \"Per-format parity (16 formats, both plugins): all bit-exact except MXFP4 (XLA FTZ of subnormal E8M0 scale, both plugins, follow-up bead); GEMV timing and fusion kinds per format recorded; no program change\" --json >/dev/null && echo \"closed; follow-up $N\" && git add jinfer/jinfer-stablehlo/src/test/java/com/qxotic/jinfer/stablehlo/nn/QuantXlaFormatBench.java && git commit -q -m \"jinfer-stablehlo: QuantXlaFormatBench, per-format XLA decode parity and GEMV time (qxotic-1t8.6)\n\nCo-Authored-By: Claude Haiku 5.5 <<REDACTED:email:2>>\" && git log --oneline -1 && git status --short && bd ready --json | python3 -c \"import json,sys; [print(i['id'],i.get('priority'),i['title'][:80]) for i in json.load(sys.stdin)]\" | head -6",
+      "command" : "bd update qxotic-1t8.6 --append-notes \"RESULT (2026-12-19; QuantXlaFormatBench, 9216x2560, CPUs 0-7, one run per plugin, load ~2; both plugins: a7d89a18 = old, ff57b29f = new).\nParity vs Java Convert.",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -281,7 +285,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "bd update qxotic-1t8.7 --claim >/dev/null && echo CLAIMED; cd ../models/stablehlo-exports/qwen4 && ls jit-perf* 2>/dev/null; ls ../jit-perf* ; which perf; cat /proc/sys/kernel/perf_event_paranoid /proc/sys/kernel/ptrace_scope; uptime; ls out/qwen4-35b-q4km-7on5b; ls logs | grep -i \"jit\\|perf\" | head",
+      "command" : "bd update qxotic-1t8.7 --claim >/dev/null && echo CLAIMED; cd ../models/stablehlo-exports/qwen4 && ls jit-perf* 2>/dev/null; ls ../jit-perf* ; which perf; cat /proc/sys/kernel/perf_event_paranoid /pro",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -291,17 +295,17 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && for pl in a7d89a18 ff57b29f; do echo \"$pl: $(nm ~/.local/share/jinfer-stablehlo/pjrt/pjrt_c_api_cpu_plugin-$pl.so | grep -c ' __jit_debug_descriptor$')\"; done; cat run-7on5-perf.sh",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && for pl in a7d89a18 ff57b29f; do echo \"$pl: $(nm ~/.local/share/jinfer-stablehlo/pjrt/pjrt_c_api_cpu_plugin-",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && cat > run-1t8-7-perf.sh <<'EOF'\n#!/bin/bash\n# qxotic-1t8.7: perf profile of 40 decodes of the Qwen4-35B 7on5b package on XLA, old (a7d89a18)\n# then new (ff57b29f) plugin, same load, JIT kernels named via jit-perf.py. Run detached:\n#   systemd-run --user --unit=1t8-7-perf systemd-inhibit --what=sleep:idle bash run-1t8-7-perf.sh\nset -uo pipefail\nO=$(cd \"$(dirname \"$0\")\" && pwd)\nD=$O/../../hf.co/ggml-org/Qwen4-35B-A3B-GGUF-old\nMODEL=$D/Qwen4-35B-A3B-Q4_K_M.gguf MTP=$D/mtp-Qwen4-35B-A3B-Q4_K_M.gguf\nJAVA=/mnt/a_4t/homeData/user/devtools/jdk/jdk-25.0.4.1+1/bin/java\nJH=$(dirname \"$(dirname \"$(readlink -f \"$JAVA\")\")\")\nPD=$HOME/.local/share/jinfer-stablehlo/pjrt\nCP=$(cat $O/classpath-7on5b)\nSUM=$O/logs/1t8-7-perf/summary.log\nmkdir -p $O/logs/1t8-7-perf\nfor pl in a7d89a18 ff57b29f; do\n  OUT=$O/logs/1t8-7-perf/$pl\n  rm -rf $OUT\n  echo \"== perf $pl: $(date -Is) load $(cut -d' ' -f1-3 /proc/loadavg)\" | tee -a $SUM\n  cat $MODEL $MTP > /dev/null\n  JOTA_XLA_PLUGIN=$PD/pjrt_c_api_cpu_plugin-$pl.so \\\n  python3 -I $O/jit-perf.py --out $OUT --marker \"starting at position\" --delay 4 --seconds 45 \\\n    --plugin $PD/pjrt_c_api_cpu_plugin-$pl.so -- \\\n    taskset -c 0-7 env JOTA_XLA_PLUGIN=$PD/pjrt_c_api_cpu_plugin-$pl.so LD_PRELOAD=$JH/lib/libjsig.so \"$JAVA\" -Xmx16g -Djinfer.hlo.cache=none \\\n    --add-modules jdk.incubator.vector --enable-native-access=ALL-UNNAMED \\\n    -cp \"$CP\" com.qxotic.jinfer.stablehlo.serve.HloBenchTool $O/out/qwen4-35b-q4km-7on5b $MODEL --mtp $MTP \\\n    --backend xla --prefill 0 --decode 40 --warmup 2\n  st=$?\n  echo \"   exit $st, $(grep -E 'jit-perf|^.{11}decode:|opened in' $OUT/child.log | cut -c1-140 | tr '\\n' ';') load $(cut -d' ' -f1-3 /proc/loadavg)\" | tee -a $SUM\ndone\necho \"== done $(date -Is)\" | tee -a $SUM\nEOF\nbash -n run-1t8-7-perf.sh && systemd-run --user --unit=1t8-7-perf --collect --working-directory=$PWD systemd-inhibit --what=sleep:idle --why=perf-1t8-7 bash $PWD/run-1t8-7-perf.sh && sleep 20 && systemctl --user is-active 1t8-7-perf; cat logs/1t8-7-perf/summary.log 2>/dev/null; tail -3 logs/1t8-7-perf/a7d89a18/child.log 2>/dev/null | cut -c1-200",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && cat > run-1t8-7-perf.sh <<'EOF'\n#!/bin/bash\n# qxotic-1t8.7: perf profile of 40 decodes of the Qwen4-35B 7on",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "for i in $(seq 1 58); do systemctl --user is-active 1t8-7-perf >/dev/null 2>&1 || break; sleep 10; done; systemctl --user is-active 1t8-7-perf; cut -c1-400 /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/logs/1t8-7-perf/summary.log",
+      "command" : "for i in $(seq 1 58); do systemctl --user is-active 1t8-7-perf >/dev/null 2>&1 || break; sleep 10; done; systemctl --user is-active 1t8-7-perf; cut -c1-400 /mnt/a_4t/homeData/user/user/downloadTools/l",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -311,17 +315,17 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && for pl in a7d89a18 ff57b29f; do echo \"=================== $pl\"; python3 -I jit-perf-report.py logs/1t8-7-perf/$pl 25 2>&1 | sed -n '1,80p'; done",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && for pl in a7d89a18 ff57b29f; do echo \"=================== $pl\"; python3 -I jit-perf-report.py logs/1t8-7-pe",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && printf '%s\\t%s\\n' 'subtract_bitcast' 'dequant: subtract/bitcast fusion (scale-offset decode)' 'multiply_bitcast' 'scale: multiply/bitcast fusion' 'JIT call' 'call kernels (tile loop bodies)' 'dot_fp32' 'YNN dot kernel' 'wrapped_dot|JIT dot' 'XLA dot fusion' 'gemv' 'XLA GEMV kernel' 'transpose' 'transpose/copy' 'broadcast|slice|concatenate|dynamic|select|multiply_add|multiply_add' 'elementwise/slice glue' 'Eigen|tsl::|ThreadPool' 'Eigen thread pool' 'unknown' 'unknown' > logs/1t8-7-perf/categories.tsv && for pl in a7d89a18 ff57b29f; do echo \"=== $pl\"; python3 -I jit-perf-wall.py logs/1t8-7-perf/$pl logs/1t8-7-perf/categories.tsv 2>&1 | head -22; done",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4 && printf '%s\\t%s\\n' 'subtract_bitcast' 'dequant: subtract/bitcast fusion (scale-offset decode)' 'multiply_bit",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "bd show qxotic-1t8.3 2>/dev/null | sed -n 1,3p; bd update qxotic-1t8.7 --append-notes \"RESULT (2026-12-19, perf over 40 decodes of 7on5b, CPUs 0-7, one run per plugin, same load ~2-3; jit-perf.py / jit-perf-wall.py, categories logs/1t8-7-perf/categories.tsv). Descriptor found in both plugins (step 1: no adaptation needed). Decode median: old 1121 ms/tok (1878 JIT objects), new 1186 ms/tok (1526 objects). Logs: models/stablehlo-exports/qwen4/logs/1t8-7-perf/{a7d89a18,ff57b29f}/.\nWALL % (CPU % / avg parallelism):\n category                       old a7d89a18        new ff57b29f\n call kernels (tile loops)      44.3 (18.5 / 1.1)   50.8 (21.8 / 1.1)\n dequant subtract/bitcast        12.5 (26.2 / 5.6)   12.6 (23.8 / 5.0)\n YNN dot kernel                  10.0 (20.0 / 5.3)   10.4 (19.1 / 4.9)\n XLA dot fusion (wrapped_dot)     7.1  (6.9 / 2.6)    9.2 (11.2 / 3.2)\n scale multiply/bitcast           6.0 (12.0 / 5.3)    6.2 (11.0 / 4.7)\n XLA GEMV kernel                  6.0  (2.5 / 1.1)     -\n unknown                          7.3  (5.9 / 2.1)    3.4 (4.6 / 3.6)\n elementwise/slice glue           2.4  (2.0 / 2.2)    3.1 (2.4 / 2.0)\n Eigen thread pool                1.4  (2.2 / 4.2)    1.4 (2.2 / 4.2)\n transpose/copy                   1.3  (1.4 / 3.0)    1.4 (1.7 / 3.3)\nTop 5 hotspots: (1) tile-loop call kernels at parallelism ~1.1 = 44-51% of wall (single-threaded loop bodies; same question as 1t8.3, numbers appended there); (2) dequant subtract/bitcast fusion 12.5%; (3) YNN dot kernel dot_fp32_8x1x8 10%; (4) scale multiply/bitcast 6%; (5) XLA wrapped_dot fusion 7%->9%: on the new plugin the GEMV moved from the YNN dot into XLA's own dot fusion, and the GEMV kernel (6%) disappeared. Follow-up beads filed for (2) and (3)+(5); (1) appended to 1t8.3.\" >/dev/null && echo NOTED && N1=$(bd create \"XLA ff57b29f decode: dequant subtract/bitcast and scale multiply fusions are ~19% of wall at ~5-wide parallelism; cheaper decode formulation\" --type task --priority 2 --silent --description \"From qxotic-1t8.7 (perf, 40 decodes of Qwen4-35B 7on5b, both plugins): dequant subtract/bitcast fusion 12.5% and scale multiply/bitcast 6% of wall on both plugins, parallel ~5. Try: fewer converts and offset folding in Quant decode (e.g. fold the -32 / -min offset into the dot or the scale, avoid bitcast-then-multiply chains), measure decode ms/token and QuantXlaFormatBench on both plugins, and keep the bit-exact QuantTest parity.\") && N2=$(bd create \"XLA ff57b29f: GEMV dots split between YNN dot (10%) and XLA wrapped_dot fusion (7%->9%); pick one path for decode\" --type task --priority 3 --silent --description \"From qxotic-1t8.7: on ff57b29f the decode GEMV moved from the ynn dot_fp32 kernel into XLA's own wrapped_dot fusion (dot fusion 7%->9% wall, GEMV kernel 6% gone). Find why (dot_op_emitter strategy / ynn_matcher change in ff57b29f) and whether forcing one path via XLA flags is faster on the 35B decode.\") && bd dep add $N1 qxotic-1t8.7 --type discovered-from >/dev/null && bd dep add $N2 qxotic-1t8.7 --type discovered-from >/dev/null && bd update qxotic-1t8.3 --append-notes \"From qxotic-1t8.7 (perf wall-time, 40 decodes of 7on5b, both plugins): JIT 'call.N_kernel' tile-loop bodies take 44% of wall on a7d89a18 and 51% on ff57b29f at average parallelism 1.1 (CPU 18-22%). This is the single-threaded tile loop cost; table in qxotic-1t8.7 notes.\" >/dev/null && bd close qxotic-1t8.7 --reason \"Perf wall-time table for both plugins (7on5b decode); top hotspots named: tile-loop call kernels at ~1.1 parallelism 44-51% (noted in 1t8.3), dequant/scale fusions and dot-path split filed\" --json >/dev/null && echo \"closed 1t8.7; new $N1 $N2\" && git status --short && bd ready --json | python3 -c \"import json,sys; [print(i['id'],i.get('priority'),i['title'][:90]) for i in json.load(sys.stdin)]\" | head -12)",
+      "command" : "bd show qxotic-1t8.3 2>/dev/null | sed -n 1,3p; bd update qxotic-1t8.7 --append-notes \"RESULT (2026-12-19, perf over 40 decodes of 7on5b, CPUs 0-7, one run per plugin, same load ~2-3; jit-perf.py / ji",
       "count" : 1,
       "failed" : true,
       "agentId" : null
@@ -331,7 +335,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "D=/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/logs/1t8-7-perf && cat > $D/notes.txt <<'EOF'\nRESULT (2026-12-19): perf over 40 decodes of Qwen4-35B 7on5b, CPUs 0-7, one run per plugin, load ~2-3. jit-perf.py + jit-perf-wall.py; categories in logs/1t8-7-perf/categories.tsv. GDB descriptor present in both plugins (step 1: no change needed). Decode median: old a7d89a18 1121 ms/token (1878 JIT objects), new ff57b29f 1186 ms/token (1526 objects). Logs: models/stablehlo-exports/qwen4/logs/1t8-7-perf/.\n\nWALL % (CPU % / avg parallelism)\ncategory                     old a7d89a18        new ff57b29f\ncall kernels (tile loops)    44.3 (18.5 / 1.1)   50.8 (21.8 / 1.1)\ndequant subtract/bitcast     12.5 (26.2 / 5.6)   12.6 (23.8 / 5.0)\nYNN dot kernel               10.0 (20.0 / 5.3)   10.4 (19.1 / 4.9)\nXLA dot fusion (wrapped_dot)  7.1 ( 6.9 / 2.6)    9.2 (11.2 / 3.2)\nscale multiply/bitcast        6.0 (12.0 / 5.3)    6.2 (11.0 / 4.7)\nXLA GEMV kernel               6.0 ( 2.5 / 1.1)    -\nunknown                       7.3 ( 5.9 / 2.1)    3.4 ( 4.6 / 3.6)\nelementwise/slice glue        2.4 ( 2.0 / 2.2)    3.1 ( 2.4 / 2.0)\nEigen thread pool             1.4 ( 2.2 / 4.2)    1.4 ( 2.2 / 4.2)\ntranspose/copy               1.3 ( 1.4 / 3.0)    1.4 ( 1.7 / 3.3)\n\nTOP 5 HOTSPOTS\n1. Tile-loop call kernels at parallelism ~1.1: 44-51% of wall. Single-threaded loop bodies; same question as 1t8.3 (numbers appended there).\n2. Dequant subtract/bitcast fusion: 12.5% on both plugins. Filed as a follow-up bead.\n3. YNN dot kernel dot_fp32_8x1x8: 10%. Filed with 5 as a follow-up bead.\n4. Scale multiply/bitcast: 6%. Filed with 2.\n5. XLA wrapped_dot fusion 7% -> 9%: on ff57b29f the GEMV moved from the YNN dot into XLA's own dot fusion (GEMV kernel 6% gone). Filed with 3.\nEOF\ncat > $D/b1.txt <<'EOF'\nFrom qxotic-1t8.7 (perf, 40 decodes of Qwen4-35B 7on5b, both plugins): dequant subtract/bitcast fusion 12.5% and scale multiply/bitcast 6% of wall on both plugins, average parallelism ~5. Try fewer converts and folding the offset into the dot or the scale; avoid bitcast-then-multiply chains. Measure decode ms/token and QuantXlaFormatBench on both plugins, and keep QuantTest bit-exact parity.\nEOF\ncat > $D/b2.txt <<'EOF'\nFrom qxotic-1t8.7: on ff57b29f the decode GEMV moved from the ynn dot_fp32 kernel into XLA's own wrapped_dot fusion (dot fusion 7% -> 9% of wall, GEMV kernel 6% gone). Find why (dot_op_emitter strategy or ynn_matcher change in ff57b29f) and whether forcing one path with XLA flags is faster on the 35B decode.\nEOF\ncat > $D/b3.txt <<'EOF'\nFrom qxotic-1t8.7 (perf wall-time): JIT call.N_kernel tile-loop bodies take 44% of wall on a7d89a18 and 51% on ff57b29f at average parallelism 1.1 (CPU 18-22%). That is the single-threaded tile loop cost. Full table in qxotic-1t8.7 notes; logs in models/stablehlo-exports/qwen4/logs/1t8-7-perf/.\nEOF\nN1=$(bd create \"XLA ff57b29f decode: dequant subtract/bitcast and scale multiply fusions are ~19% of wall at ~5-wide parallelism; cheaper decode formulation\" --type task --priority 2 --silent --description \"$(cat $D/b1.txt)\") && N2=$(bd create \"XLA ff57b29f: GEMV dots split between YNN dot (10%) and XLA wrapped_dot fusion (7% -> 9%); pick one path for decode\" --type task --priority 3 --silent --description \"$(cat $D/b2.txt)\") && bd dep add $N1 qxotic-1t8.7 --type discovered-from >/dev/null && bd dep add $N2 qxotic-1t8.7 --type discovered-from >/dev/null && bd update qxotic-1t8.3 --append-notes \"$(cat $D/b3.txt)\" >/dev/null && bd update qxotic-1t8.7 --append-notes \"$(cat $D/notes.txt)\" >/dev/null && bd close qxotic-1t8.7 --reason \"Perf wall-time table for both plugins on the 7on5b decode; hotspots named: tile-loop call kernels (noted in 1t8.3), dequant/scale fusions and dot-path split filed\" --json >/dev/null && echo \"closed 1t8.7; new $N1 $N2\" && git status --short && bd ready --json | python3 -c \"import json,sys; [print(i['id'],i.get('priority'),i['title'][:90]) for i in json.load(sys.stdin)]\" | head -12",
+      "command" : "D=/mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/models/stablehlo-exports/qwen4/logs/1t8-7-perf && cat > $D/notes.txt <<'EOF'\nRESULT (2026-12-19): perf over 40 decodes of Qwen4-35B 7on5b, CPU",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -374,6 +378,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ ]
 }
 

@@ -5,6 +5,7 @@ import {
   DestroyRef,
   computed,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -26,6 +27,7 @@ import type { Pattern } from '../../api/model/pattern';
 import type { SavedPattern } from '../../api/model/saved-pattern';
 import type { Unclassified } from '../../api/model/unclassified';
 import type { Row } from '../../grid/grid-model';
+import { opensRow, saveBlob } from '../../grid/grid-shared';
 import '../../grid/register-modules';
 import { TreeCell, TreeState } from '../../grid/tree-cell';
 import { agGridTheme } from '../../theme/ag-theme';
@@ -89,6 +91,11 @@ export class PatternsPage {
     stream: () => this.patternsApi.getMatchMode(),
   });
 
+  /** The mode the radio buttons show: the server's, or the one being saved. */
+  protected readonly shownMode = linkedSignal(() =>
+    this.matchMode.hasValue() ? this.matchMode.value()!.mode : undefined,
+  );
+
   private readonly patternList = computed(() =>
     this.patterns.hasValue() ? this.patterns.value()! : [],
   );
@@ -135,7 +142,8 @@ export class PatternsPage {
       width: 80,
       cellRenderer: EnableCell,
       cellRendererParams: {
-        toggle: (pattern: Pattern, enabled: boolean) => this.toggle(pattern, enabled),
+        toggle: (pattern: Pattern, enabled: boolean, revert: () => void) =>
+          this.toggle(pattern, enabled, revert),
       },
     },
     { colId: 'job', field: 'job', headerName: 'Re-match', width: 140, cellRenderer: JobCell },
@@ -157,9 +165,8 @@ export class PatternsPage {
   }
 
   protected select(event: RowClickedEvent): void {
-    const target = event.event?.target;
     const pattern = (event.data as Row | undefined)?.['pattern'] as Pattern | undefined;
-    if (pattern && !(target instanceof Element && target.closest('button, input'))) {
+    if (pattern && opensRow(event)) {
       this.seed.set(draftOf(pattern));
     }
   }
@@ -182,7 +189,7 @@ export class PatternsPage {
     this.track(jobId, `Deleting “${name}”`, id);
   }
 
-  private toggle(pattern: Pattern, enabled: boolean): void {
+  private toggle(pattern: Pattern, enabled: boolean, revert: () => void): void {
     this.errors.set([]);
     this.patternsApi
       .updatePattern({
@@ -205,12 +212,15 @@ export class PatternsPage {
         },
         error: (error) => {
           this.errors.set(errorMessages(error));
-          this.patterns.reload(); // puts the switch back
+          revert();
+          this.patterns.reload();
         },
       });
   }
 
   protected setMatchMode(mode: MatchModeSetting.ModeEnum): void {
+    const before = this.shownMode();
+    this.shownMode.set(mode);
     this.errors.set([]);
     this.patternsApi
       .setMatchMode({ matchModeSetting: { mode } })
@@ -224,6 +234,7 @@ export class PatternsPage {
         },
         error: (error) => {
           this.errors.set(errorMessages(error));
+          this.shownMode.set(before);
           this.matchMode.reload();
         },
       });
@@ -263,13 +274,7 @@ export class PatternsPage {
     (this.patternsApi.exportPatterns() as unknown as Observable<Blob>)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (yaml) => {
-          const link = document.createElement('a');
-          link.href = URL.createObjectURL(yaml);
-          link.download = 'patterns.yaml';
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-        },
+        next: (yaml) => saveBlob(yaml, 'patterns.yaml'),
         error: () => this.errors.set(['The patterns could not be exported.']),
       });
   }

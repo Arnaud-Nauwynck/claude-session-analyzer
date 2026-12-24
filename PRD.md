@@ -194,9 +194,10 @@ Each event records `source` (tool, bash-heuristic, hook) and `confidence` (exact
 | pattern | an E17 pattern (or inline rule) | `Bash(rg*)` |
 | kind | scanned \| read \| written \| deleted | scanned |
 | from | `input` (JSONPath to a field or array) \| `command-args` (shell-tokenized, positional or after a flag) \| `output` (tool\_result text) | `output` |
-| parser (for output) | `lines` \| `grep-prefix` (`path:line:`) \| `regex` with a `path` group | `grep-prefix` |
+| parser (for output) | `lines` \| `grep-prefix` (`path:line:`) \| `regex` (RE2 syntax) with a `path` group | `grep-prefix` |
 | filter | path glob to keep or drop | `!**/node_modules/**` |
 
+- A Bash command that ran and failed (`Exit code N`) still gives its `written` and `deleted` events, not its reads or scans. `git apply` and `patch` name their files only for a heredoc patch, a `patch` argument, or `git apply -v` output; a patch read from a file is otherwise unknown (the hook capture records it).
 - Shell commands are split into pipeline stages and tokenized (quotes, `&&`, `;`, `|`, redirects) before rules apply. `cd` inside a command updates the base directory for relative paths.
 - `command-args` with a `Bash(spec)` pattern reads only the stages whose program matches the spec (and whose further words match its subcommand words): `Bash(mytool*)` on `mytool cfg/a.yaml && echo done` gives `cfg/a.yaml`, not `done`. The spec's own words (such as `commit` in `git commit:*`) are not paths. Flag values are not recognised: `-o NAME` gives `NAME` as a positional path; use a `filter` or a narrower pattern to drop them.
 - Relative paths are resolved against the tool call’s `cwd`, then stored repo-relative. Paths outside the repo go under a synthetic `(external)` root; `~/.claude` paths go under `(claude)`.
@@ -408,14 +409,14 @@ The server (`ccsa-server`) is Spring Boot on Java 21 with virtual threads enable
 }
 ```
 
-The response is `{ "rows": [...], "lastRow": 1234 }`. `lastRow` comes from a `COUNT(*)` cached per filter hash for 30 s; it is -1 while the count is still running, which the infinite model handles. `multi` is ccsa’s own filter type, produced by the custom multi-select filter component.
+The response is `{ "rows": [...], "lastRow": 1234 }`. For the extract grids, a block that is not full gives `lastRow` directly; otherwise it comes from a `COUNT(*)` cached per filter hash for 30 s, and is -1 while the count is still running, which the infinite model handles. `multi` is ccsa’s own filter type, produced by the custom multi-select filter component.
 
 **Translator rules**
 
 - Columns are whitelisted from `RowSchema`. Unknown `colId` or `groupBy` values are rejected with 400, and no SQL is ever built from raw strings.
-- Filter types: Community `text`, `number` and `date` (including combined `AND`/`OR` conditions), regex as a text-filter extension, and `multi` for value lists.
+- Filter types: Community `text`, `number` and `date` (including combined `AND`/`OR` conditions), regex (RE2 syntax) as a text-filter extension, and `multi` for value lists.
 - `groupBy`: an ordered list of groupable columns. The server runs `GROUP BY` with the extract’s declared aggregations (sum, avg, min, max, count, p95) and returns flat rows. Opening a group in the UI is a drill-down: a new query with the group’s keys added as filters.
-- Deep pages beyond 100k rows switch to keyset pagination internally; this is not exposed to clients.
+- Pages are read with OFFSET at every depth. Keyset pagination beyond 100k rows was dropped (decided 2026-12-24): the infinite row model asks for blocks by row number, in any sort order, and can jump to any of them, which a keyset cursor cannot serve. Deep pages can therefore be slow on a large corpus: the last benchmarked 5 GB run took 16 s for the deepest page (`docs/perf.md`).
 
 **Cross-cutting.** OpenAPI 3 at `/v3/api-docs` generates the Angular client. Problem Details (RFC 9457) for errors. Actuator health and metrics. A bearer-token filter when bound to a non-loopback address.
 

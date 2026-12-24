@@ -10,9 +10,9 @@
   "durationMs" : 262600,
   "models" : [ "claude-sonnet-5-5" ],
   "turns" : 4,
-  "userPrompts" : 2,
+  "userPrompts" : 1,
   "toolCalls" : 3,
-  "title" : "<command-name>/clear</command-name>",
+  "title" : "README.md test configuration setup",
   "ccVersion" : "2.1.337",
   "ccVersions" : [ "2.1.337" ],
   "resumed" : false,
@@ -67,6 +67,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ ]
 }
 

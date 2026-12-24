@@ -2,7 +2,7 @@
 
 Angular 21 UI for ccsa (standalone components, signals, new control flow, strict TypeScript) with
 AG Grid Community and AG Charts Community. Routes and their parameters are listed in
-`src/app/app.routes.ts`; each screen is a placeholder until its bead lands.
+`src/app/app.routes.ts`.
 
 ## Build
 

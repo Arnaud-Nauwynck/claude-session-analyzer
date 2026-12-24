@@ -139,17 +139,17 @@ public final class BashExtractor implements Extractor<BashCallRow> {
     }
     List<Token> args = cmd.subList(1, cmd.size());
     List<String> positional = new ArrayList<>();
-    List<String> options = new ArrayList<>();
     for (Token t : args) {
       String v = t.text();
-      if (v.startsWith("-") && !v.equals("-") && !t.quoted()) {
-        options.add(v);
-      } else {
+      if (!v.startsWith("-") || v.equals("-") || t.quoted()) {
         positional.add(v);
       }
     }
     return switch (program(cmd.get(0).text())) {
-      case "sed" -> sedTargets(options, positional);
+      case "sed" -> {
+        SedArgs sed = sedArgs(args.stream().map(Token::text).toList());
+        yield sed.inPlace() ? sed.files() : List.of();
+      }
       case "tee", "rm" -> positional;
       case "mv", "cp" ->
           positional.size() >= 2 ? List.of(positional.get(positional.size() - 1)) : List.of();
@@ -157,30 +157,53 @@ public final class BashExtractor implements Extractor<BashCallRow> {
     };
   }
 
-  /** {@code sed -i}: the files after the script, which is skipped unless -e or -f was given. */
-  private static List<String> sedTargets(List<String> options, List<String> positional) {
+  /** What the arguments of a {@code sed} command say: whether it edits, and which files. */
+  record SedArgs(boolean inPlace, List<String> files) {}
+
+  /**
+   * The files of a {@code sed} command are its words after the script; when {@code -e} or {@code
+   * -f} gives the script, every word is a file.
+   */
+  static SedArgs sedArgs(List<String> args) {
     boolean inPlace = false;
-    // The script is the first positional word, unless it is attached to -e or -f (as in -es/a/b/
-    // or --expression=...), in which case every positional word is a file.
-    boolean scriptAttached = false;
-    for (String o : options) {
-      if (o.startsWith("--in-place")) {
-        inPlace = true;
-      } else if (o.startsWith("--expression=") || o.startsWith("--file=")) {
-        scriptAttached = true;
-      } else if (!o.startsWith("--")) {
-        if (o.indexOf('i') > 0) {
-          inPlace = true;
+    boolean scriptGiven = false;
+    List<String> words = new ArrayList<>();
+    for (int i = 0; i < args.size(); i++) {
+      String a = args.get(i);
+      if (a.equals("--")) {
+        words.addAll(args.subList(i + 1, args.size()));
+        break;
+      }
+      if (a.startsWith("--")) {
+        inPlace |= a.startsWith("--in-place");
+        scriptGiven |= a.startsWith("--expression") || a.startsWith("--file");
+        if (a.equals("--expression") || a.equals("--file")) {
+          i++;
         }
-        if (o.length() > 2 && (o.indexOf('e') > 0 || o.indexOf('f') > 0)) {
-          scriptAttached = true;
+      } else if (a.length() > 1 && a.startsWith("-")) {
+        // a cluster such as -ne; what follows i, e, f or l in it belongs to that option
+        for (int k = 1; k < a.length(); k++) {
+          char o = a.charAt(k);
+          if (o == 'i') {
+            inPlace = true;
+            break;
+          }
+          if (o == 'e' || o == 'f' || o == 'l') {
+            scriptGiven |= o != 'l';
+            if (k == a.length() - 1) {
+              i++;
+            }
+            break;
+          }
         }
+      } else if (!a.isEmpty()) {
+        words.add(a);
       }
     }
-    if (!inPlace || positional.isEmpty()) {
-      return List.of();
+    if (!scriptGiven && !words.isEmpty()) {
+      words.remove(0);
     }
-    return scriptAttached ? positional : positional.subList(1, positional.size());
+    return new SedArgs(inPlace, words);
   }
 
   /** The width of {@code bash_cmd.first_program}; a file name is at most 255 bytes anyway. */

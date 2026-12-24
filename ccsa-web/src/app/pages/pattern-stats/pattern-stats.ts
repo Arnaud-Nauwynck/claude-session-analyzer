@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { headerName } from '../../grid/col-defs';
 import { ExtractGrid } from '../../grid/extract-grid';
 import type { FilterModel, Row } from '../../grid/grid-model';
@@ -13,6 +13,7 @@ import {
   keepDrill,
   parseGroupState,
 } from '../../grid/group-state';
+import { Crumb, GroupCrumbs } from '../../grid/group-crumbs';
 import { EntryRef, RawEntryPanel } from '../../grid/raw-entry-panel';
 import { SeriesPanel } from './series-panel';
 import { StatsGrid, keyText } from './stats-grid';
@@ -42,11 +43,6 @@ const CALL_COLUMNS = [
   'entryUuid',
 ];
 
-interface Crumb {
-  readonly label: string;
-  readonly params: Record<string, string | null>;
-}
-
 /**
  * Statistics per pattern (E17). The chosen dimensions are the drill-down levels; below the last one
  * the tool calls (E03) of the opened groups are listed, and a call opens its raw entry. The URL
@@ -54,7 +50,7 @@ interface Crumb {
  */
 @Component({
   selector: 'app-pattern-stats',
-  imports: [ExtractGrid, GroupByChips, RawEntryPanel, RouterLink, SeriesPanel, StatsGrid],
+  imports: [ExtractGrid, GroupByChips, GroupCrumbs, RawEntryPanel, SeriesPanel, StatsGrid],
   template: `
     <h1>Pattern stats</h1>
     <app-group-by-chips
@@ -63,23 +59,7 @@ interface Crumb {
       [selected]="state().groupBy"
       (selectedChange)="choose($event)"
     />
-    @if (crumbs().length > 1) {
-      <nav aria-label="Opened groups">
-        <ol class="breadcrumb mb-2">
-          @for (crumb of crumbs(); track $index) {
-            @if ($last) {
-              <li class="breadcrumb-item active" aria-current="page">{{ crumb.label }}</li>
-            } @else {
-              <li class="breadcrumb-item">
-                <a [routerLink]="[]" [queryParams]="crumb.params" queryParamsHandling="merge">{{
-                  crumb.label
-                }}</a>
-              </li>
-            }
-          }
-        </ol>
-      </nav>
-    }
+    <app-group-crumbs [crumbs]="crumbs()" />
     @if (level(); as column) {
       <div class="row g-3">
         <div class="col-xl-8">

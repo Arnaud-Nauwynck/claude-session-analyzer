@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { headerName } from './col-defs';
 import { ExtractGrid } from './extract-grid';
 import type { ColumnDef, FilterModel, Row } from './grid-model';
@@ -21,11 +21,7 @@ import {
   keepDrill,
   parseGroupState,
 } from './group-state';
-
-interface Crumb {
-  readonly label: string;
-  readonly params: Record<string, string | null>;
-}
+import { Crumb, GroupCrumbs } from './group-crumbs';
 
 /**
  * An extract grid with server-side grouping, in place of Enterprise row grouping: the chosen
@@ -34,7 +30,7 @@ interface Crumb {
  */
 @Component({
   selector: 'app-grouped-grid',
-  imports: [ExtractGrid, GroupByChips, RouterLink],
+  imports: [ExtractGrid, GroupByChips, GroupCrumbs],
   template: `
     <app-group-by-chips
       class="d-block mb-2"
@@ -42,23 +38,7 @@ interface Crumb {
       [selected]="state().groupBy"
       (selectedChange)="choose($event)"
     />
-    @if (crumbs().length > 1) {
-      <nav aria-label="Opened groups">
-        <ol class="breadcrumb mb-2">
-          @for (crumb of crumbs(); track $index) {
-            @if ($last) {
-              <li class="breadcrumb-item active" aria-current="page">{{ crumb.label }}</li>
-            } @else {
-              <li class="breadcrumb-item">
-                <a [routerLink]="[]" [queryParams]="crumb.params" queryParamsHandling="merge">{{
-                  crumb.label
-                }}</a>
-              </li>
-            }
-          }
-        </ol>
-      </nav>
-    }
+    <app-group-crumbs [crumbs]="crumbs()" />
     <app-extract-grid
       [gridId]="gridId()"
       [endpoint]="endpoint()"

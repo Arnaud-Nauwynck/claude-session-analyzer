@@ -76,7 +76,11 @@ export function toServerFilterModel(user: object | null, fixed: FilterModel = {}
  * What the grid is told about the total: the server's count, or, while the server is still
  * counting (-1), the end of the data if this block came back short, else unknown.
  */
-export function lastRowOf(page: RowsPage, startRow: number, endRow: number): number | undefined {
+export function lastRowOf(
+  page: { readonly rows: readonly unknown[]; readonly lastRow: number },
+  startRow: number,
+  endRow: number,
+): number | undefined {
   if (page.lastRow >= 0) {
     return page.lastRow;
   }

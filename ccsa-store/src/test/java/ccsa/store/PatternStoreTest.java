@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -175,7 +176,7 @@ class PatternStoreTest {
   }
 
   @Test
-  void backgroundRematchJobTracksProgressAndEqualsFullReindex() throws Exception {
+  void rematchOfOnePatternReportsProgressAndEqualsFullReindex() throws Exception {
     Session session = session();
     ExtractorRegistry registry = ExtractorRegistry.load();
     PatternDef any = def("any", "*", 0);
@@ -184,18 +185,13 @@ class PatternStoreTest {
     try (Database job = Database.open(dir.resolve("job"));
         Database full = Database.open(dir.resolve("job-full"))) {
       new IngestWriter(job).ingest(session, registry, context(), List.of(), set(any));
-      RematchJobs.Started<PatternStore.RematchStats> started =
-          RematchJobs.start(job, set(any, bash), "bash");
-      PatternStore.RematchStats stats = started.result().get();
+      AtomicLong scanned = new AtomicLong();
+      PatternStore.RematchStats stats =
+          PatternStore.rematch(job, set(any, bash), "bash", scanned::set);
 
       new IngestWriter(full).ingest(session, registry, context(), List.of(), set(any, bash));
 
-      RematchJobs.JobStatus status = RematchJobs.status(job, started.jobId()).orElseThrow();
-      assertThat(status.kind()).isEqualTo(RematchJobs.KIND);
-      assertThat(status.state()).isEqualTo(RematchJobs.DONE);
-      assertThat(status.total()).isEqualTo(2);
-      assertThat(status.progress()).isEqualTo(stats.callsScanned()).isEqualTo(2);
-      assertThat(status.error()).isNull();
+      assertThat(scanned.get()).isEqualTo(stats.callsScanned()).isEqualTo(2);
       assertThat(rows(job, MATCHES_SQL))
           .containsExactly("t1|bash|1", "t2|any|1")
           .isEqualTo(rows(full, MATCHES_SQL));
@@ -308,9 +304,8 @@ class PatternStoreTest {
       new IngestWriter(none).ingest(session, registry, without, files);
       assertThat(rows(full, events)).isNotEqualTo(rows(none, events));
 
-      RematchJobs.Started<FileRuleRematch.Stats> started =
-          RematchJobs.startFileRules(db, with, rules);
-      assertThat(started.result().get()).isEqualTo(new FileRuleRematch.Stats(2, 1, 0));
+      assertThat(FileRuleRematch.rematch(db, with, rules, n -> {}))
+          .isEqualTo(new FileRuleRematch.Stats(2, 1, 0));
       assertThat(rows(db, events)).isEqualTo(rows(full, events));
       assertThat(rows(db, dirs)).isEqualTo(rows(full, dirs));
 

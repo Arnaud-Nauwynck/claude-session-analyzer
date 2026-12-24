@@ -7,6 +7,8 @@ import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -53,6 +55,67 @@ public final class BodyReader {
   }
 
   /**
+   * Reads many positions while checking each live file once and decompressing each archive once, as
+   * long as the positions of one file are asked for together and by ascending offset. Not
+   * thread-safe.
+   */
+  static final class Sequential implements AutoCloseable {
+    private final Map<Path, Boolean> live = new HashMap<>();
+    private Path open;
+    private DataInputStream stream;
+    private long position;
+
+    /** As {@link BodyReader#read}. */
+    byte[] read(Path file, String headHash, Path archived, long offset, int length)
+        throws IOException {
+      if (offset < 0 || length < 0) {
+        throw new IllegalArgumentException("negative offset or length");
+      }
+      Boolean matches = live.get(file);
+      if (matches == null) {
+        matches = liveMatches(file, headHash);
+        live.put(file, matches);
+      }
+      if (matches) {
+        try {
+          return readLive(file, offset, length);
+        } catch (IOException | RuntimeException e) {
+          // The file changed or vanished since the check: fall back to the archive.
+        }
+      }
+      if (archived == null) {
+        throw new IOException("no live file or archive for " + file);
+      }
+      if (!archived.equals(open) || offset < position) {
+        close();
+        stream = new DataInputStream(Archive.open(archived));
+        open = archived;
+      }
+      try {
+        skipFully(stream, offset - position);
+        byte[] out = new byte[length];
+        stream.readFully(out);
+        position = offset + length;
+        return out;
+      } catch (IOException e) {
+        close();
+        throw e;
+      }
+    }
+
+    @Override
+    public void close() throws IOException {
+      InputStream in = stream;
+      stream = null;
+      open = null;
+      position = 0;
+      if (in != null) {
+        in.close();
+      }
+    }
+  }
+
+  /**
    * Reads a body by its file path, looking the file up in {@code session_file}.
    *
    * @param db the database holding {@code session_file}
@@ -90,7 +153,7 @@ public final class BodyReader {
     if (headHash == null) {
       return true;
     }
-    return headHash.equals(Indexer.headHash(file, Files.size(file)));
+    return headHash.equals(DirtyCheck.headHash(file, Files.size(file)));
   }
 
   private static byte[] readLive(Path file, long offset, int length) throws IOException {

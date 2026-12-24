@@ -42,32 +42,19 @@ export interface PathCellParams extends ICellRendererParams {
   selector: 'app-path-cell',
   template: `
     @if (shown()) {
-      <span class="text" [title]="absolute()">{{ shown() }}</span>
-      <button type="button" title="Copy path" aria-label="Copy path" (click)="copy($event)">
+      <span class="text text-truncate" [title]="absolute()">{{ shown() }}</span>
+      <button
+        type="button"
+        class="btn btn-link ccsa-cell-button text-decoration-none border-0 p-0 ms-auto"
+        title="Copy path"
+        aria-label="Copy path"
+        (click)="copy($event)"
+      >
         {{ copied() ? '✓' : '⧉' }}
       </button>
     }
   `,
-  styles: `
-    :host {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-      min-width: 0;
-    }
-    .text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    button {
-      margin-left: auto;
-      border: 0;
-      background: none;
-      color: inherit;
-      cursor: pointer;
-    }
-  `,
+  host: { class: 'd-flex align-items-center gap-1 min-w-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PathCell extends Cell<PathCellParams> {
@@ -110,16 +97,16 @@ export class PathCell extends Cell<PathCellParams> {
       white-space: nowrap;
     }
     .chip[data-status='ok'] {
-      --chip: #16a34a;
+      --chip: var(--bs-success);
     }
     .chip[data-status='error'] {
-      --chip: #dc2626;
+      --chip: var(--bs-danger);
     }
     .chip[data-status='interrupted'] {
-      --chip: #d97706;
+      --chip: var(--bs-warning);
     }
     .chip[data-status='orphan'] {
-      --chip: #9333ea;
+      --chip: var(--bs-purple);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -129,16 +116,7 @@ export class StatusCell extends Cell {}
 /** A shell command: monospace, one line, the whole text in the tooltip. */
 @Component({
   selector: 'app-command-cell',
-  template: `<code [title]="text()">{{ text() }}</code>`,
-  styles: `
-    code {
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-family: ui-monospace, monospace;
-    }
-  `,
+  template: `<code class="d-block text-truncate" [title]="text()">{{ text() }}</code>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommandCell extends Cell {}
@@ -152,20 +130,14 @@ export interface RawEntryCellParams extends ICellRendererParams {
   selector: 'app-raw-entry-cell',
   template: `
     @if (text() && field('sessionId')) {
-      <button type="button" [title]="'Show raw entry ' + text()" (click)="open($event)">
+      <button
+        type="button"
+        class="btn btn-link ccsa-cell-button ccsa-cell-link border-0 p-0 font-monospace"
+        [title]="'Show raw entry ' + text()"
+        (click)="open($event)"
+      >
         {{ text().slice(0, 8) }}
       </button>
-    }
-  `,
-  styles: `
-    button {
-      border: 0;
-      padding: 0;
-      background: none;
-      color: var(--ccsa-accent);
-      text-decoration: underline;
-      font-family: ui-monospace, monospace;
-      cursor: pointer;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

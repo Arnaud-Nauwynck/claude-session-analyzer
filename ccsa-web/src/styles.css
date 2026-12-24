@@ -9,6 +9,39 @@
   color-scheme: light;
 }
 
+/* Fixed viewport heights of grids, which need one to scroll. */
+.ccsa-h-20rem {
+  height: 20rem;
+}
+.ccsa-h-40vh {
+  height: 40vh;
+}
+.ccsa-h-60vh {
+  height: 60vh;
+}
+.ccsa-h-65vh {
+  height: 65vh;
+}
+.ccsa-h-70vh {
+  height: 70vh;
+}
+
+/* A button inside a grid cell, in the text size and colour of the cell. */
+.btn.ccsa-cell-button {
+  --bs-btn-font-size: inherit;
+  --bs-btn-line-height: inherit;
+  --bs-btn-color: inherit;
+  --bs-btn-hover-color: inherit;
+  --bs-btn-active-color: inherit;
+}
+
+/* A button that reads as a link, in the theme's link colour. */
+.btn.ccsa-cell-link {
+  --bs-btn-color: var(--ccsa-accent);
+  --bs-btn-hover-color: var(--ccsa-accent);
+  --bs-btn-active-color: var(--ccsa-accent);
+}
+
 *,
 *::before,
 *::after {

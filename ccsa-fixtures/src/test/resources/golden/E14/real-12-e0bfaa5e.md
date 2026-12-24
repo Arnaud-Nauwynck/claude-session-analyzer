@@ -9,7 +9,7 @@
 - Resumed from: n/a
 - Subagents: 0 · Turns: 0 · User prompts: 2 · Tool calls: 0
 - Tokens: input 0, output 0, cache read 0, cache creation 0
-- Title: <command-message>next-bead-small</command-message>
+- Title: /next-bead-small
 
 ## Goal
 > [Request interrupted by user]
@@ -27,6 +27,9 @@
 - USER_INTERRUPT @ 2026-12-21T19:52:56.477Z: [Request interrupted by user]
 
 ## Tasks
+- none
+
+## Accepted plans
 - none
 
 ## Open items

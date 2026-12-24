@@ -67,7 +67,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "grep -h \"8ffb9d77\" /mnt/nvme970/arn/clause-session-analyzer/.beads/checkpoint/objects/7cef0aee6b57d05e780a2233a787dfb53ae37f5f5118d91bdf043137bea8ba9f.jsonl /mnt/nvme970/arn/clause-session-analyzer/.beads/checkpoint/objects/3a7c51e33b43726998ce0fd541108928054d781f457b6df93f362752c900a312.jsonl | cut -c1-3000",
+      "command" : "grep -h \"8ffb9d77\" /mnt/nvme970/arn/clause-session-analyzer/.beads/checkpoint/objects/7cef0aee6b57d05e780a2233a787dfb53ae37f5f5118d91bdf043137bea8ba9f.jsonl /mnt/nvme970/arn/clause-session-analyzer/.b",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -97,7 +97,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cat ccsa-core/src/main/java/ccsa/core/pattern/PatternFile.java; grep -rn \"PatternFiles\\.\\|new PatternFile(\" --include=*.java . | grep -v /target/; sed -n 1,60p ccsa-core/src/test/java/ccsa/core/pattern/PatternFileTest.java",
+      "command" : "cat ccsa-core/src/main/java/ccsa/core/pattern/PatternFile.java; grep -rn \"PatternFiles\\.\\|new PatternFile(\" --include=*.java . | grep -v /target/; sed -n 1,60p ccsa-core/src/test/java/ccsa/core/patter",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -107,7 +107,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "bead release bead-8ffb9d77 --reason 'Blocked: permission to edit ccsa-core PatternFile.java/PatternFiles.java and to run the bead CLI was not granted, so the fileRules change could not be applied or tested.'",
+      "command" : "bead release bead-8ffb9d77 --reason 'Blocked: permission to edit ccsa-core PatternFile.java/PatternFiles.java and to run the bead CLI was not granted, so the fileRules change could not be applied or t",
       "count" : 1,
       "failed" : true,
       "agentId" : null
@@ -174,6 +174,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ "Unresolved: Bash error — This command requires approval" ]
 }
 

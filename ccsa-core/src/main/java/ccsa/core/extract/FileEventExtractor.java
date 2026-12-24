@@ -6,6 +6,7 @@ import ccsa.core.context.NormalizedPath;
 import ccsa.core.extract.FileEventRow.Confidence;
 import ccsa.core.extract.FileEventRow.Kind;
 import ccsa.core.extract.FileEventRow.Source;
+import ccsa.core.session.LastResult;
 import ccsa.core.session.Session;
 import ccsa.core.session.ToolCall;
 import ccsa.core.session.ToolCalls;
@@ -52,6 +53,16 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       Pattern.compile(
           "No (files|matches) found|Found \\d+ (files?|total occurrences?)\\b.*"
               + "|\\(Results are truncated.*\\)|\\[(Showing|Results) .*\\]");
+
+  private static final Set<String> PATCH_WITH_ARG =
+      Set.of("-p", "-i", "-o", "-d", "-D", "-B", "-r", "-F", "-g", "-V", "-Y", "-z");
+
+  /** Options with which {@code git apply} only reports. */
+  private static final Set<String> GIT_APPLY_DRY =
+      Set.of("--check", "--stat", "--numstat", "--summary", "--cached");
+
+  /** A line of {@code git apply -v}. */
+  private static final Pattern APPLIED = Pattern.compile("(?m)^Applied patch (\\S+) cleanly\\.$");
 
   private static final Pattern EXTENSION = Pattern.compile(".*\\.[A-Za-z][A-Za-z0-9]{0,9}$");
 
@@ -162,6 +173,8 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
           .thenComparing(FileEventRow::absPath)
           .thenComparing(FileEventRow::kind);
 
+  private static final LastResult<List<FileEventRow>> EVENTS = new LastResult<>();
+
   @Override
   public String id() {
     return ID;
@@ -174,8 +187,13 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
 
   @Override
   public Stream<FileEventRow> extract(Session s, ExtractContext ctx) {
+    // E04, E05 and the digest ask for these events again: detect the files once.
+    return EVENTS.get(s, ctx, () -> events(s, ctx)).stream();
+  }
+
+  private static List<FileEventRow> events(Session s, ExtractContext ctx) {
     if (s.cwd() == null) {
-      return Stream.empty();
+      return List.of();
     }
     List<FileEventRow> out = new ArrayList<>();
     Map<String, Set<String>> indexes = new HashMap<>();
@@ -186,7 +204,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
     }
     mergeCapture(out, calls, s, ctx);
     out.sort(ORDER);
-    return out.stream();
+    return List.copyOf(out);
   }
 
   /**
@@ -257,7 +275,10 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       ToolCall c,
       ExtractContext ctx,
       Map<String, Set<String>> indexes) {
-    if (c.name() == null || c.input() == null || c.status() != ToolCall.Status.OK) {
+    boolean failedCommand = failedCommand(c);
+    if (c.name() == null
+        || c.input() == null
+        || c.status() != ToolCall.Status.OK && !failedCommand) {
       return List.of();
     }
     CallEvents events = new CallEvents(sessionId, cwd, c.cwdOr(cwd), c, ctx, indexes);
@@ -267,7 +288,20 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
         events.applyRule(rule);
       }
     }
-    return events.rows();
+    List<FileEventRow> rows = events.rows();
+    if (failedCommand) {
+      // what it read or listed is unsure, but it may well have changed files before failing
+      rows.removeIf(e -> e.kind() != Kind.WRITTEN && e.kind() != Kind.DELETED);
+    }
+    return rows;
+  }
+
+  /** A Bash command that ran and ended with a non-zero exit code. */
+  private static boolean failedCommand(ToolCall c) {
+    return "Bash".equals(c.name())
+        && c.status() == ToolCall.Status.ERROR
+        && c.result() != null
+        && ToolCallExtractor.payloadText(c.result().content()).startsWith("Exit code");
   }
 
   /** The events of one tool call, de-duplicated by kind and path (the first wins). */
@@ -555,15 +589,11 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       List<String> pos = positional(args);
       switch (name) {
         case "sed" -> {
-          if (inPlace(args)) {
-            for (String p : BashExtractor.commandTargets(stage)) {
-              bashAdd(p, stage.cwd(), Kind.WRITTEN);
-            }
-          } else {
-            bashAll(pos.size() > 1 ? pos.subList(1, pos.size()) : List.of(), stage, Kind.READ);
-          }
+          BashExtractor.SedArgs sed = BashExtractor.sedArgs(args);
+          bashAll(sed.files(), stage, sed.inPlace() ? Kind.WRITTEN : Kind.READ);
         }
-        case "tee", "touch", "patch" -> bashAll(pos, stage, Kind.WRITTEN);
+        case "tee", "touch" -> bashAll(pos, stage, Kind.WRITTEN);
+        case "patch" -> patch(args, stage);
         case "cp" -> bashLast(pos, stage, Kind.WRITTEN);
         case "mv" -> {
           bashAll(pos.isEmpty() ? List.of() : pos.subList(0, pos.size() - 1), stage, Kind.DELETED);
@@ -576,6 +606,8 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
           } else if (!args.isEmpty()
               && (args.get(0).equals("ls-files") || args.get(0).equals("grep"))) {
             scanStage(lastOfPipeline, stage, false);
+          } else if (!args.isEmpty() && args.get(0).equals("apply")) {
+            gitApply(args.subList(1, args.size()), stage);
           }
         }
         case "cat", "bat", "less", "wc", "diff" -> bashAll(pos, stage, Kind.READ);
@@ -586,6 +618,105 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
         case "ls" -> scanStage(lastOfPipeline, stage, true);
         default -> {}
       }
+    }
+
+    /**
+     * {@code patch [options] [original [patchfile]]}: the original is written, the patch file is
+     * read. Without an original, the files are those named by a heredoc patch.
+     */
+    private void patch(List<String> args, Stage stage) {
+      List<String> words = new ArrayList<>();
+      String patchFile = null;
+      String output = null;
+      int strip = -1;
+      for (int i = 0; i < args.size(); i++) {
+        String a = args.get(i);
+        if (a.equals("--dry-run")) {
+          return;
+        }
+        if (PATCH_WITH_ARG.contains(a) && i + 1 < args.size()) {
+          String value = args.get(++i);
+          if (a.equals("-o")) {
+            output = value;
+          } else if (a.equals("-i")) {
+            patchFile = value;
+          } else if (a.equals("-p")) {
+            strip = number(value);
+          }
+        } else if (a.startsWith("-p")) {
+          strip = number(a.substring(2));
+        } else if (!a.startsWith("-")) {
+          words.add(a);
+        }
+      }
+      if (patchFile == null && words.size() > 1) {
+        patchFile = words.get(1);
+      }
+      if (patchFile != null) {
+        bashAdd(patchFile, stage.cwd(), Kind.READ);
+      }
+      if (output != null) {
+        bashAdd(output, stage.cwd(), Kind.WRITTEN);
+      } else if (!words.isEmpty()) {
+        bashAdd(words.get(0), stage.cwd(), Kind.WRITTEN);
+      } else {
+        patchedFiles(stage, strip, stage.cwd());
+      }
+    }
+
+    /**
+     * {@code git apply}: the patch is usually a file whose content the transcript does not hold, so
+     * the files are known only from a heredoc patch or from the output of {@code -v}. Their paths
+     * start at the repo root.
+     */
+    private void gitApply(List<String> args, Stage stage) {
+      boolean writes = args.stream().noneMatch(GIT_APPLY_DRY::contains) || args.contains("--apply");
+      if (!writes) {
+        return;
+      }
+      String root = ctx.repoRoots().repoRoot(sessionCwd);
+      patchedFiles(stage, 1, root);
+      Matcher m = APPLIED.matcher(resultText);
+      while (m.find()) {
+        bashAdd(m.group(1), root, Kind.WRITTEN);
+      }
+    }
+
+    /** The files of a unified diff given as a heredoc, with {@code strip} leading dirs removed. */
+    private void patchedFiles(Stage stage, int strip, String base) {
+      for (Redirect rd : stage.redirects()) {
+        if (rd.heredocBody() == null) {
+          continue;
+        }
+        String old = null;
+        for (String line : rd.heredocBody().split("\n")) {
+          if (line.startsWith("--- ")) {
+            old = line.substring(4).split("\t")[0];
+          } else if (line.startsWith("+++ ") && old != null) {
+            String name = line.substring(4).split("\t")[0];
+            boolean deleted = name.equals("/dev/null");
+            String path = stripDirs(deleted ? old : name, strip);
+            bashAdd(path, base, deleted ? Kind.DELETED : Kind.WRITTEN);
+            old = null;
+          }
+        }
+      }
+    }
+
+    /** As {@code -pN}; without it, {@code patch} keeps the base name only. */
+    private static String stripDirs(String path, int strip) {
+      if (strip < 0) {
+        return path.startsWith("a/") || path.startsWith("b/") ? path.substring(2) : path;
+      }
+      String out = path;
+      for (int i = 0; i < strip && out.indexOf('/') >= 0; i++) {
+        out = out.substring(out.indexOf('/') + 1);
+      }
+      return out;
+    }
+
+    private static int number(String s) {
+      return s.matches("\\d{1,3}") ? Integer.parseInt(s) : -1;
     }
 
     /** Scanner output of a command that ends its pipeline: one path per line, or per token. */
@@ -712,16 +843,6 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
               partial,
               c.timestamp(),
               c.entryUuid()));
-    }
-
-    private static boolean inPlace(List<String> args) {
-      for (String a : args) {
-        boolean shortFlagWithI = a.startsWith("-") && !a.startsWith("--") && a.indexOf('i') > 0;
-        if (a.startsWith("--in-place") || shortFlagWithI) {
-          return true;
-        }
-      }
-      return false;
     }
 
     /** Head and tail skip the numbers that follow {@code -n} and {@code -c}. */

@@ -10,7 +10,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { NgbNavModule } from '@ng-bootstrap/ng-bootstrap/nav';
-import { AgGridAngular, ICellRendererAngularComp } from 'ag-grid-angular';
+import { AgGridAngular } from 'ag-grid-angular';
 import type {
   CellKeyDownEvent,
   ColDef,
@@ -25,6 +25,8 @@ import { PatternStatsService } from '../api/api/pattern-stats.service';
 import { ProjectsService } from '../api/api/projects.service';
 import { compareDay, formatCount, formatInstant } from '../grid/col-defs';
 import { resetState, restoreState, saveState } from '../grid/column-state';
+import { Cell } from '../grid/cell-renderers';
+import { opensRow } from '../grid/grid-shared';
 import '../grid/register-modules';
 import { agGridTheme } from '../theme/ag-theme';
 import { ThemeService } from '../theme/theme.service';
@@ -67,18 +69,7 @@ interface ActionsParams extends ICellRendererParams<ProjectRow> {
   host: { class: 'd-flex align-items-center gap-3 h-100' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ProjectActionsCell implements ICellRendererAngularComp {
-  protected readonly params = signal<ActionsParams | null>(null);
-
-  agInit(params: ActionsParams): void {
-    this.params.set(params);
-  }
-
-  refresh(params: ActionsParams): boolean {
-    this.params.set(params);
-    return true;
-  }
-
+export class ProjectActionsCell extends Cell<ActionsParams> {
   protected memory(): void {
     const params = this.params();
     if (params?.data) {
@@ -107,9 +98,8 @@ export class ProjectActionsCell implements ICellRendererAngularComp {
     }
 
     <ag-grid-angular
-      class="d-block w-100"
+      class="d-block w-100 ccsa-h-60vh"
       data-testid="grid-projects"
-      [style.height]="'60vh'"
       [theme]="gridTheme()"
       [columnDefs]="columnDefs"
       [defaultColDef]="defaultColDef"
@@ -154,7 +144,7 @@ export class ProjectActionsCell implements ICellRendererAngularComp {
               <app-lazy-message-viewer [content]="f.content" kind="memory" [filePath]="f.name" />
             }
           } @else {
-            <p class="mb-0 muted">No memory is available for this project.</p>
+            <p class="mb-0 text-body-secondary">No memory is available for this project.</p>
           }
         </div>
       </section>
@@ -293,15 +283,11 @@ export class ProjectsPage {
 
   /** A click or Enter on a row, outside its links, opens the sessions of the project. */
   protected open(event: RowClickedEvent<ProjectRow> | CellKeyDownEvent<ProjectRow>): void {
-    const dom = event.event;
-    if (!event.data || (dom instanceof KeyboardEvent && dom.key !== 'Enter')) {
-      return;
-    }
-    if (dom?.target instanceof Element && dom.target.closest('button, a')) {
+    if (!opensRow(event)) {
       return;
     }
     void this.router.navigate(['/sessions'], {
-      queryParams: { project: event.data.encodedDir },
+      queryParams: { project: event.data!.encodedDir },
     });
   }
 }

@@ -14,11 +14,8 @@ import ccsa.core.session.SessionAssembler;
 import ccsa.core.session.SourceFile;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -28,12 +25,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,9 +50,9 @@ import java.util.function.Consumer;
  *       projects/<enc>/<sessionId>/subagents/agent-<agentId>.jsonl}. Only files are read; nothing
  *       under the config directory is written. The capture log of a session, {@code
  *       capture/<sessionId>.jsonl} of the ccsa home (ccsa-hook), is a further source of it.
- *   <li><b>Change detection</b> against {@code session_file} (path, size, mtime, head hash). A
- *       session is unchanged when every file matches its row and no row of the session lacks a
- *       file. Any other case makes the session dirty.
+ *   <li><b>Change detection</b> ({@link DirtyCheck}) against {@code session_file}. A session is
+ *       unchanged when every file matches its row and no row of the session lacks a file. Any other
+ *       case makes the session dirty.
  *   <li><b>Parse, assemble and extract</b> every dirty session on a virtual thread, bounded by a
  *       semaphore (default: number of processors). The whole session is re-parsed, not only the
  *       appended lines: the parser can resume at {@code last_offset}, but assembly needs every
@@ -82,9 +76,6 @@ public final class Indexer {
 
   /** Project directory used for an archived session that no indexed row names. */
   static final String ARCHIVED_PROJECT = "archived";
-
-  /** Bytes hashed for the head hash of a file. */
-  static final int HEAD_HASH_BYTES = 4096;
 
   /** Tables deleted by {@code --rebuild}, children before parents. */
   static final List<String> REBUILD_DELETE_ORDER =
@@ -293,7 +284,7 @@ public final class Indexer {
     Objects.requireNonNull(progress, "progress");
     Objects.requireNonNull(count, "count");
     // A first index and a rebuild load everything: the full-text index is built once, at the end.
-    boolean bulk = rebuild || storedFiles().isEmpty();
+    boolean bulk = rebuild || DirtyCheck.storedFiles(db).isEmpty();
     try (FullTextIndex fullText = FullTextIndex.suspendIf(db, bulk)) {
       return index(configDir, rebuild, progress, count, fullText);
     }
@@ -333,11 +324,11 @@ public final class Indexer {
           SessionDiscovery.withArchived(
               configDir, archive, sessions, projectOf, id -> allArchived || outdated.contains(id));
     }
-    Map<String, StoredFile> stored = storedFiles();
+    Map<String, StoredFile> stored = DirtyCheck.storedFiles(db);
     Set<String> known = new HashSet<>();
     sessions.forEach(s -> known.add(s.sessionId()));
     stored.values().forEach(f -> known.add(f.sessionId()));
-    Map<String, StoredFile> storedCaptures = storedCaptures();
+    Map<String, StoredFile> storedCaptures = DirtyCheck.storedCaptures(db);
     Map<String, FileState> captures = new HashMap<>();
 
     List<SessionFiles> dirty = new ArrayList<>();
@@ -351,11 +342,12 @@ public final class Indexer {
       try {
         for (Path p : s.allFiles()) {
           states.add(
-              stat(p, s.sessionId(), agentIdOf(p), s.archives().get(p), stored.get(p.toString())));
+              DirtyCheck.stat(
+                  p, s.sessionId(), agentIdOf(p), s.archives().get(p), stored.get(p.toString())));
         }
         Path log = captureDir().resolve(CaptureReader.fileName(s.sessionId()));
         if (Files.isRegularFile(log)) {
-          capture = stat(log, s.sessionId(), null, null);
+          capture = DirtyCheck.stat(log, s.sessionId(), null, null, null);
         }
       } catch (IOException | RuntimeException e) {
         // An unreadable file fails only its own session; the others are still indexed.
@@ -365,9 +357,9 @@ public final class Indexer {
         continue;
       }
       files += states.size();
-      if (isDirty(s, states, stored)
+      if (DirtyCheck.isDirty(s, states, stored)
           || outdated.contains(s.sessionId())
-          || captureChanged(capture, storedCaptures.get(s.sessionId()))) {
+          || DirtyCheck.captureChanged(capture, storedCaptures.get(s.sessionId()))) {
         dirty.add(s);
         statesOfDirty.put(s.sessionId(), states);
         if (capture != null) {
@@ -750,74 +742,9 @@ public final class Indexer {
     return new DbPredecessorResolver(db, currentSessionId);
   }
 
-  /**
-   * True when the session must be parsed again: a file is new or differs from its row, or a row of
-   * the session has no file any more.
-   */
-  static boolean isDirty(SessionFiles s, List<FileState> states, Map<String, StoredFile> stored) {
-    Set<String> present = new HashSet<>();
-    for (FileState st : states) {
-      String key = st.path().toString();
-      present.add(key);
-      StoredFile row = stored.get(key);
-      if (row == null
-          || row.size() != st.size()
-          || !sameMillis(row.mtime(), st.mtime())
-          || !Objects.equals(row.headHash(), st.headHash())) {
-        return true;
-      }
-    }
-    for (Map.Entry<String, StoredFile> e : stored.entrySet()) {
-      if (s.sessionId().equals(e.getValue().sessionId()) && !present.contains(e.getKey())) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /** True when the capture log of a session appeared, changed or went since it was indexed. */
-  private static boolean captureChanged(FileState now, StoredFile row) {
-    if (now == null || row == null) {
-      return now != null || row != null;
-    }
-    return row.size() != now.size()
-        || !sameMillis(row.mtime(), now.mtime())
-        || !Objects.equals(row.headHash(), now.headHash());
-  }
-
   /** Where ccsa-hook writes its capture logs: {@code capture/} of the ccsa home. */
   private Path captureDir() {
     return db.home().resolve("capture");
-  }
-
-  /** The {@code capture_file} rows by session id. */
-  private Map<String, StoredFile> storedCaptures() {
-    Map<String, StoredFile> m = new HashMap<>();
-    try (Connection c = db.dataSource().getConnection();
-        Statement st = c.createStatement();
-        ResultSet rs =
-            st.executeQuery("SELECT session_id, size, mtime, head_hash FROM capture_file")) {
-      while (rs.next()) {
-        OffsetDateTime mt = rs.getObject(3, OffsetDateTime.class);
-        m.put(
-            rs.getString(1),
-            new StoredFile(
-                rs.getString(1),
-                rs.getLong(2),
-                mt == null ? null : mt.toInstant(),
-                rs.getString(4)));
-      }
-    } catch (SQLException e) {
-      throw new IllegalStateException("cannot read capture_file", e);
-    }
-    return m;
-  }
-
-  private static boolean sameMillis(Instant a, Instant b) {
-    if (a == null || b == null) {
-      return a == b;
-    }
-    return a.truncatedTo(ChronoUnit.MILLIS).equals(b.truncatedTo(ChronoUnit.MILLIS));
   }
 
   /** See {@link SessionDiscovery#discover}. */
@@ -852,95 +779,6 @@ public final class Indexer {
       return null;
     }
     return name.startsWith(AGENT_PREFIX) ? name.substring(AGENT_PREFIX.length()) : name;
-  }
-
-  /**
-   * Reads the size, mtime and head hash of a file. When the live file does not exist and an archive
-   * copy is given, those of the decompressed archive content are read instead, so they match what a
-   * live file with the same bytes would give.
-   */
-  static FileState stat(Path file, String sessionId, String agentId, Path archive)
-      throws IOException {
-    return stat(file, sessionId, agentId, archive, null);
-  }
-
-  /** As {@link #stat}; an archive unchanged since its row was written is not decompressed. */
-  private static FileState stat(
-      Path file, String sessionId, String agentId, Path archive, StoredFile row)
-      throws IOException {
-    if (archive != null && !Files.isRegularFile(file)) {
-      if (row != null && sameMillis(row.mtime(), Files.getLastModifiedTime(archive).toInstant())) {
-        return new FileState(
-            file, sessionId, agentId, row.size(), row.mtime(), row.headHash(), archive);
-      }
-      long size;
-      try (InputStream in = Archive.open(archive)) {
-        size = in.transferTo(OutputStream.nullOutputStream());
-      }
-      Instant mtime = Files.getLastModifiedTime(archive).toInstant();
-      String head;
-      try (InputStream in = Archive.open(archive)) {
-        head = headHash(in, size);
-      }
-      return new FileState(file, sessionId, agentId, size, mtime, head, archive);
-    }
-    long size = Files.size(file);
-    Instant mtime = Files.getLastModifiedTime(file).toInstant();
-    return new FileState(file, sessionId, agentId, size, mtime, headHash(file, size), null);
-  }
-
-  /** SHA-256 (hex) of the first {@link #HEAD_HASH_BYTES} bytes of the file. */
-  static String headHash(Path file, long size) throws IOException {
-    try (InputStream in = Files.newInputStream(file)) {
-      return headHash(in, size);
-    }
-  }
-
-  /**
-   * SHA-256 (hex) of the first {@link #HEAD_HASH_BYTES} bytes of a stream of {@code size} bytes.
-   */
-  static String headHash(InputStream in, long size) throws IOException {
-    int n = (int) Math.min(HEAD_HASH_BYTES, size);
-    byte[] head = new byte[n];
-    int read = 0;
-    while (read < n) {
-      int r = in.read(head, read, n - read);
-      if (r < 0) {
-        break;
-      }
-      read += r;
-    }
-    if (read < n) {
-      head = Arrays.copyOf(head, read);
-    }
-    try {
-      MessageDigest md = MessageDigest.getInstance("SHA-256");
-      return HexFormat.of().formatHex(md.digest(head));
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 not available", e);
-    }
-  }
-
-  private Map<String, StoredFile> storedFiles() {
-    Map<String, StoredFile> m = new HashMap<>();
-    try (Connection c = db.dataSource().getConnection();
-        Statement st = c.createStatement();
-        ResultSet rs =
-            st.executeQuery("SELECT path, session_id, size, mtime, head_hash FROM session_file")) {
-      while (rs.next()) {
-        OffsetDateTime mt = rs.getObject(4, OffsetDateTime.class);
-        m.put(
-            rs.getString(1),
-            new StoredFile(
-                rs.getString(2),
-                rs.getLong(3),
-                mt == null ? null : mt.toInstant(),
-                rs.getString(5)));
-      }
-    } catch (SQLException e) {
-      throw new IllegalStateException("cannot read session_file", e);
-    }
-    return m;
   }
 
   /** Deletes the indexed data (not the ingest_run history) in one transaction on the writer. */

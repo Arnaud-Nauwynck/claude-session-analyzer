@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /**
  * The secret regex pack shared by display and export redaction. It is the same pack as the fixture
@@ -13,8 +12,18 @@ import java.util.regex.PatternSyntaxException;
  */
 public final class SecretRules {
 
-  /** A secret-matching regex. {@code group} is the part of the match to replace. */
-  public record Rule(String name, Pattern pattern, int group, String kind) {}
+  /**
+   * A secret-matching regex. {@code group} is the part of the match to replace. A built-in rule has
+   * a {@code pattern}; a user's rule has a {@code linear} RE2/J pattern instead, which cannot
+   * backtrack.
+   */
+  public record Rule(
+      String name, Pattern pattern, com.google.re2j.Pattern linear, int group, String kind) {
+
+    Rule(String name, Pattern pattern, int group, String kind) {
+      this(name, pattern, null, group, kind);
+    }
+  }
 
   /** Kind used for user-configured extra patterns. */
   public static final String CUSTOM_KIND = "custom";
@@ -38,8 +47,12 @@ public final class SecretRules {
           new Rule("sk-key", Pattern.compile("sk-[A-Za-z0-9_-]{20,}"), 0, "token"),
           new Rule("github-token", Pattern.compile("gh[pousr]_[A-Za-z0-9]{20,}"), 0, "token"),
           new Rule("github-pat", Pattern.compile("github_pat_[A-Za-z0-9_]{20,}"), 0, "token"),
-          new Rule("slack-token", Pattern.compile("xox[bp]-[A-Za-z0-9-]{10,}"), 0, "token"),
-          new Rule("aws-key", Pattern.compile("AKIA[0-9A-Z]{16}"), 0, "token"),
+          new Rule(
+              "slack-token",
+              Pattern.compile("(?:xox[abeoprs]|xapp)-[A-Za-z0-9-]{10,}"),
+              0,
+              "token"),
+          new Rule("aws-key", Pattern.compile("(?:AKIA|ASIA)[0-9A-Z]{16}"), 0, "token"),
           new Rule(
               "gcp-service-account-key",
               Pattern.compile("\"private_key\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""),
@@ -70,6 +83,14 @@ public final class SecretRules {
               "env-secret",
               Pattern.compile(
                   "\\b((?i:[A-Za-z0-9_]*(?:SECRET|TOKEN|PASSWORD|KEY|CREDENTIAL)[A-Za-z0-9_]*))=([^\\s\"'\\\\&;<]+)"),
+              2,
+              "env"),
+          // As above with the value in quotes, possibly escaped as in JSON; upper case names only,
+          // since attributes such as key="name" are common in markup.
+          new Rule(
+              "env-secret-quoted",
+              Pattern.compile(
+                  "\\b([A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|KEY|CREDENTIAL)[A-Z0-9_]*)=\\\\?[\"']([^\"'\\\\\\r\\n<$][^\"'\\\\\\r\\n<]{5,})"),
               2,
               "env"),
           // Heuristic for high-entropy values in key/value text such as JSON: the value must mix
@@ -105,10 +126,12 @@ public final class SecretRules {
         continue;
       }
       try {
-        out.add(new Rule("custom-" + (i + 1), Pattern.compile(regex), 0, CUSTOM_KIND));
-      } catch (PatternSyntaxException e) {
+        out.add(
+            new Rule(
+                "custom-" + (i + 1), null, com.google.re2j.Pattern.compile(regex), 0, CUSTOM_KIND));
+      } catch (com.google.re2j.PatternSyntaxException e) {
         throw new IllegalArgumentException(
-            "invalid redaction pattern #" + (i + 1) + ": " + e.getDescription(), e);
+            "invalid redaction pattern #" + (i + 1) + " (RE2 syntax): " + e.getDescription(), e);
       }
     }
     return out;

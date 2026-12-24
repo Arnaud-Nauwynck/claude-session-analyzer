@@ -35,7 +35,7 @@ public record FileRule(
     From from,
     String jsonPath,
     Parser parser,
-    Pattern regex,
+    com.google.re2j.Pattern regex,
     List<PathFilter> filters,
     String commandSpec) {
 

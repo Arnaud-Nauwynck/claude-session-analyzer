@@ -21,7 +21,6 @@ import type {
   GridApi,
   GridReadyEvent,
   IDatasource,
-  IGetRowsParams,
   RowClickedEvent,
 } from 'ag-grid-community';
 import { Observable, Subscription } from 'rxjs';
@@ -35,10 +34,10 @@ import {
   MAX_BLOCKS_IN_CACHE,
   Row,
   RowsPage,
-  lastRowOf,
   toApiRequest,
   toServerFilterModel,
 } from '../../grid/grid-model';
+import { infiniteDatasource, opensRow } from '../../grid/grid-shared';
 import '../../grid/register-modules';
 import { agGridTheme } from '../../theme/ag-theme';
 import { ThemeService } from '../../theme/theme.service';
@@ -329,32 +328,27 @@ export class FocusPage {
   }
 
   private datasource(query: QueryFileMessagesRequestParams): IDatasource {
-    return {
-      getRows: (params: IGetRowsParams) => {
+    return infiniteDatasource({
+      fetch: (params) => {
         const request: GridRequest = {
           startRow: params.startRow,
           endRow: params.endRow,
           sortModel: params.sortModel.map(({ colId, sort }) => ({ colId, sort })),
           filterModel: toServerFilterModel(params.filterModel),
         };
-        const subscription = this.filesApi
-          .queryFileMessages({ ...query, gridRequest: toApiRequest(request) })
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (found) => {
-              const page = found as unknown as RowsPage;
-              this.loadError.set('');
-              params.successCallback(page.rows, lastRowOf(page, params.startRow, params.endRow));
-            },
-            error: (e: HttpErrorResponse) => {
-              this.loadError.set(`The messages could not be loaded (${e.status}).`);
-              params.failCallback();
-            },
-          });
+        return this.filesApi.queryFileMessages({
+          ...query,
+          gridRequest: toApiRequest(request),
+        }) as unknown as Observable<RowsPage>;
+      },
+      destroyRef: this.destroyRef,
+      loaded: () => this.loadError.set(''),
+      failed: (e) => this.loadError.set(`The messages could not be loaded (${e.status}).`),
+      requested: (subscription) => {
         this.pending.add(subscription);
         subscription.add(() => this.pending.delete(subscription));
       },
-    };
+    });
   }
 
   protected onMessagesReady(event: GridReadyEvent): void {
@@ -423,11 +417,7 @@ export class FocusPage {
 
 /** The row of a click or of Enter on a cell. */
 function activated(event: RowClickedEvent | CellKeyDownEvent): Row | null {
-  const dom = event.event;
-  if (!event.data || (dom instanceof KeyboardEvent && dom.key !== 'Enter')) {
-    return null;
-  }
-  return event.data as Row;
+  return opensRow(event) ? (event.data as Row) : null;
 }
 
 /** The entries that have a value. */

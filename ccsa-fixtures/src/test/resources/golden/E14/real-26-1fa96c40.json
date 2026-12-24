@@ -10,9 +10,9 @@
   "durationMs" : 413036083,
   "models" : [ "claude-sonnet-5-5" ],
   "turns" : 10,
-  "userPrompts" : 3,
+  "userPrompts" : 1,
   "toolCalls" : 10,
-  "title" : "<command-name>/login</command-name>",
+  "title" : "Benchmark compares TODO and DONE tracking",
   "ccVersion" : "2.1.345",
   "ccVersions" : [ "2.1.337", "2.1.341", "2.1.345" ],
   "resumed" : false,
@@ -54,7 +54,7 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic && git diff --stat 740032d64 5ded0f1e4 -- jam jinfer/jinfer-kernels jinfer/jinfer-core | tail -15; git log --oneline -3 -- jam; ls _user/benchmarks/matrix/results | tail -8; uptime; ps -eo pcpu,etime,cmd --sort=-pcpu | head -5",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic && git diff --stat 740032d64 5ded0f1e4 -- jam jinfer/jinfer-kernels jinfer/jinfer-core | tail -15; git log --oneline -3 -- jam; ls _us",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -64,17 +64,17 @@
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "git log -1 --format='%h %ad' --date=iso 740032d64 | cat; git diff --stat 740032d64 5ded0f1e4 | tail -3; find . -name 'libjam*' -not -path './_user/*' -printf '%TY-%Tm-%Td %TH:%TM %p\\n' 2>/dev/null | head; ls -l --time-style=long-iso _user/benchmarks/matrix/build | head",
+      "command" : "git log -1 --format='%h %ad' --date=iso 740032d64 | cat; git diff --stat 740032d64 5ded0f1e4 | tail -3; find . -name 'libjam*' -not -path './_user/*' -printf '%TY-%Tm-%Td %TH:%TM %p\\n' 2>/dev/null | h",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/_user/benchmarks && grep -n '^## \\|^### ' DONE-benchmark-compares.md | head -30; grep -n 'R10\\|R5b' DONE-benchmark-compares.md | head -5",
+      "command" : "cd /mnt/a_4t/homeData/user/user/downloadTools/llm/qxoticai/qxotic/_user/benchmarks && grep -n '^## \\|^### ' DONE-benchmark-compares.md | head -30; grep -n 'R10\\|R5b' DONE-benchmark-compares.md | head ",
       "count" : 1,
       "failed" : false,
       "agentId" : null
     }, {
-      "command" : "python3 - <<'EOF'\nd=open('DONE-benchmark-compares.md').read()\nmarker='## Research done (inventory'\nadd='''## R11 triage: why jam-native's logits moved (2026-12-07, desk analysis)\n\nNo run: the host load was 18 (other sessions, ollama), so nothing was measured. From git only:\n- `git diff 740032d64 5ded0f1e4 -- jam jinfer/jinfer-kernels jinfer/jinfer-core` touches one file,\n  `JamPack.java`, and only comments and line wrapping (`-Djinfer.pack` stays opt-in). Not the cause.\n  The `740032d64..5ded0f1e4` bisect in R11 is therefore pointless.\n- The cause is in the native library. `libjam.so` was rebuilt on 2026-12-03 at 23:28, after the\n  23:09 jar snapshot of the old runs. The jam-native commits of that morning (all in the tree\n  already) changed numerics: `b2daa73fd` (x86 leftover-row K-quant dots sum per sub-block),\n  `6def507f9` (AVX-512 Q8_0 4x4 tile deleted, the 32-row band takes every n >= 3), `ff4b4fcf9`,\n  `68458ce49`. The 23:09 snapshot most likely ran an older `libjam.so`.\n- So the move looks intended (kernel summation order), but this is inferred, not measured.\n\n'''\nd=d.replace(marker,add+marker,1)\nopen('DONE-benchmark-compares.md','w').write(d)\nt=open('TODO-benchmark-compares.md').read()\na=t.index('- [ ] R11.'); b=t.index('- [ ] R6.')\nnew='''- [ ] R11. **jam-native's logits moved** with the code built on 2026-12-04 (findings §12).\n      Desk triage done (DONE, \"R11 triage\"): the `740032d64..5ded0f1e4` range only reformats\n      `JamPack.java`, so do **not** bisect it. The likely cause is the `libjam.so` rebuilt on\n      2026-12-03 23:28 (jam-native commits `b2daa73fd`, `6def507f9`: summation order). Left, on an\n      idle host (2 min): rebuild `libjam.so` from `1745552c6^` and from HEAD and run\n      `make small ONLY='backend=jam-native|jam-vector'` on each; if the 0.37 jump appears between\n      them, record it as intended in findings §12 and re-derive the limit. Blocks R4.\n'''\nt=t[:a]+new+t[b:]\nt=t.replace('## 4. Status (2026-12-04, morning)','## 4. Status (2026-12-07)')\nt=t.replace('**In flight:** nothing.','**In flight:** nothing (2026-12-07: host busy, load 18, so no run was possible; R11 triaged from git only).')\nopen('TODO-benchmark-compares.md','w').write(t)\nEOF\ngrep -n 'R11' TODO-benchmark-compares.md | head",
+      "command" : "python3 - <<'EOF'\nd=open('DONE-benchmark-compares.md').read()\nmarker='## Research done (inventory'\nadd='''## R11 triage: why jam-native's logits moved (2026-12-07, desk analysis)\n\nNo run: the host loa",
       "count" : 1,
       "failed" : false,
       "agentId" : null
@@ -93,6 +93,10 @@
     "shown" : [ ]
   },
   "todoCheckError" : null,
+  "plans" : {
+    "total" : 0,
+    "shown" : [ ]
+  },
   "openItems" : [ ]
 }
 

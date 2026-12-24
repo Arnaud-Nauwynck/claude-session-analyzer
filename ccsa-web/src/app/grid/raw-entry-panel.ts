@@ -26,9 +26,11 @@ export interface EntryRef {
   selector: 'app-raw-entry-panel',
   imports: [LazyMessageViewer],
   template: `
-    <header>
-      <h2>Entry {{ entry().entryUuid }}</h2>
-      <button type="button" class="close" (click)="closed.emit()">Close</button>
+    <header class="d-flex justify-content-between align-items-center gap-3">
+      <h2 class="h6 text-break">Entry {{ entry().entryUuid }}</h2>
+      <button type="button" class="close btn btn-sm btn-outline-secondary" (click)="closed.emit()">
+        Close
+      </button>
     </header>
     @if (json.error()) {
       <p role="alert">The entry could not be loaded.</p>
@@ -79,16 +81,6 @@ export interface EntryRef {
       padding: 1rem;
       background: var(--ccsa-surface);
       border-left: 1px solid var(--ccsa-border);
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-    }
-    h2 {
-      font-size: 1rem;
-      overflow-wrap: anywhere;
     }
   `,
   host: {

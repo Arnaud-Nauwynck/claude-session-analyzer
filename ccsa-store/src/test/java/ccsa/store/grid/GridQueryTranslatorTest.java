@@ -174,6 +174,12 @@ class GridQueryTranslatorTest {
                     new GridRequest(0, 10, null, Map.of("tool", text("regex", "(")), null)))
         .isInstanceOf(BadGridRequestException.class)
         .hasMessageContaining("invalid regex");
+    // Valid for java.util.regex, but it needs backtracking: RE2 rejects it.
+    assertThatThrownBy(
+            () ->
+                tools.translate(
+                    new GridRequest(0, 10, null, Map.of("tool", text("regex", "a(?=b)")), null)))
+        .hasMessageContaining("RE2");
     String longPattern = "a".repeat(GridQueryTranslator.MAX_REGEX_LENGTH + 1);
     assertThatThrownBy(
             () ->

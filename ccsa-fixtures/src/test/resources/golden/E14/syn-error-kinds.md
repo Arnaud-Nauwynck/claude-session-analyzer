@@ -35,6 +35,9 @@
 ## Tasks
 - none
 
+## Accepted plans
+- none
+
 ## Open items
 - Unresolved: Read orphan — no error text
 

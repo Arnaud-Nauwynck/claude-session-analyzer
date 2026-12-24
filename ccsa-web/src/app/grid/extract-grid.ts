@@ -22,7 +22,6 @@ import type {
   GridApi,
   GridReadyEvent,
   IDatasource,
-  IGetRowsParams,
   RowClickedEvent,
 } from 'ag-grid-community';
 import { Observable, of } from 'rxjs';
@@ -44,9 +43,9 @@ import {
   MAX_BLOCKS_IN_CACHE,
   Row,
   RowsPage,
-  lastRowOf,
   toServerFilterModel,
 } from './grid-model';
+import { infiniteDatasource, opensRow, saveBlob } from './grid-shared';
 import { EntryRef, RawEntryPanel } from './raw-entry-panel';
 import { TreeCell, TreeState } from './tree-cell';
 
@@ -299,8 +298,8 @@ export class ExtractGrid {
     groupBy: readonly string[],
     includeSubagents: boolean,
   ): IDatasource {
-    return {
-      getRows: (params: IGetRowsParams) => {
+    return infiniteDatasource({
+      fetch: (params) => {
         const request: GridRequest = {
           startRow: params.startRow,
           endRow: params.endRow,
@@ -308,21 +307,14 @@ export class ExtractGrid {
           filterModel: toServerFilterModel(params.filterModel, fixed),
           ...(groupBy.length ? { groupBy } : {}),
         };
-        this.http
-          .post<RowsPage>(this.api + endpoint, request, { params: { includeSubagents } })
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (page) => {
-              this.loadError.set('');
-              params.successCallback(page.rows, lastRowOf(page, params.startRow, params.endRow));
-            },
-            error: (e: HttpErrorResponse) => {
-              this.loadError.set(`The rows could not be loaded (${e.status}).`);
-              params.failCallback();
-            },
-          });
+        return this.http.post<RowsPage>(this.api + endpoint, request, {
+          params: { includeSubagents },
+        });
       },
-    };
+      destroyRef: this.destroyRef,
+      loaded: () => this.loadError.set(''),
+      failed: (e) => this.loadError.set(`The rows could not be loaded (${e.status}).`),
+    });
   }
 
   private hasLevels(groupBy: readonly string[]): boolean {
@@ -377,15 +369,9 @@ export class ExtractGrid {
   }
 
   protected onRowClicked(event: RowClickedEvent | CellKeyDownEvent): void {
-    const dom = event.event;
-    if (!event.data || (dom instanceof KeyboardEvent && dom.key !== 'Enter')) {
-      return;
+    if (opensRow(event)) {
+      this.rowOpened.emit(event.data as Row);
     }
-    // Buttons and links in a cell have their own action.
-    if (dom?.target instanceof Element && dom.target.closest('button, a, input')) {
-      return;
-    }
-    this.rowOpened.emit(event.data as Row);
   }
 
   protected onColumnResized(event: ColumnResizedEvent): void {
@@ -468,11 +454,6 @@ export class ExtractGrid {
 
   private download(response: HttpResponse<Blob>, fallback: string): void {
     const disposition = response.headers.get('Content-Disposition') ?? '';
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(response.body ?? new Blob());
-    link.download = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallback;
-    link.click();
-    // Revoking at once can cancel the download in some browsers.
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    saveBlob(response.body ?? new Blob(), /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallback);
   }
 }

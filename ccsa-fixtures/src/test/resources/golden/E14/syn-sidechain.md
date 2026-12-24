@@ -29,6 +29,9 @@
 ## Tasks
 - MISMATCH todos/ find files: transcript n/a, file completed
 
+## Accepted plans
+- none
+
 ## Open items
 - none
 

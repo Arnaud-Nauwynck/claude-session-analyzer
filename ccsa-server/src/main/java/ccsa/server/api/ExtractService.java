@@ -9,6 +9,8 @@ import ccsa.store.grid.GridColumn;
 import ccsa.store.grid.GridQueryTranslator;
 import ccsa.store.grid.GridRequest;
 import ccsa.store.grid.GridRequest.Filter;
+import ccsa.store.grid.GridRowCounter;
+import jakarta.annotation.PreDestroy;
 import java.sql.Clob;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -56,6 +58,8 @@ public class ExtractService {
   private final RedactionService redaction;
   private final Map<String, GridQueryTranslator> translators = new ConcurrentHashMap<>();
 
+  private final GridRowCounter counter = new GridRowCounter();
+
   public ExtractService(Database db, RedactionService redaction) {
     this.db = db;
     this.redaction = redaction;
@@ -93,19 +97,60 @@ public class ExtractService {
     return List.copyOf(columns);
   }
 
-  /** Runs a grid request against one extract. */
+  /** Runs a grid request against one extract, counting the rows within the request. */
   public RowsPage query(ExtractCatalog.Entry e, GridRequest request) {
     Scoped scoped = statsScope(e, request);
     GridQueryTranslator.Translated tr =
         translator(e).translate(scoped.request(), scoped.condition());
+    return new RowsPage(rows(e, tr), count(tr));
+  }
+
+  /**
+   * One block of a scrolling grid. A block that is not full shows where the rows end. Otherwise
+   * {@code lastRow} is a count cached for 30 s per filter, and -1 while it is still running.
+   */
+  public RowsPage block(ExtractCatalog.Entry e, GridRequest request) {
+    Scoped scoped = statsScope(e, request);
+    GridQueryTranslator translator = translator(e);
+    GridQueryTranslator.Translated tr = translator.translate(scoped.request(), scoped.condition());
+    List<Map<String, Object>> rows = rows(e, tr);
+    int start = scoped.request().startRow() == null ? 0 : scoped.request().startRow();
+    int end =
+        scoped.request().endRow() == null
+            ? start + GridQueryTranslator.DEFAULT_BLOCK_SIZE
+            : scoped.request().endRow();
+    if (rows.size() < end - start && (start == 0 || !rows.isEmpty())) {
+      return new RowsPage(rows, start + rows.size());
+    }
+    // The key holds every condition: the filters and group-by, and the statistics filters.
+    Object key = List.of(translator.countKey(scoped.request()), scoped.stats());
+    long lastRow = counter.lastRow(key, () -> count(tr));
+    // A cached count may be older than the rows just read.
+    if (lastRow >= 0 && !rows.isEmpty()) {
+      lastRow = Math.max(lastRow, start + rows.size());
+    }
+    return new RowsPage(rows, lastRow);
+  }
+
+  /** Stops the row counts still running. */
+  @PreDestroy
+  void close() {
+    counter.close();
+  }
+
+  private List<Map<String, Object>> rows(
+      ExtractCatalog.Entry e, GridQueryTranslator.Translated tr) {
     Map<String, String> names = namesBySql(e);
     List<Map<String, Object>> rows = new ArrayList<>();
     for (org.jooq.Record r : tr.rows().fetch()) {
       rows.add(toMap(r, names));
     }
+    return rows;
+  }
+
+  private static long count(GridQueryTranslator.Translated tr) {
     org.jooq.Record count = tr.count().fetchOne();
-    long lastRow = count == null ? 0L : ((Number) count.get(0)).longValue();
-    return new RowsPage(rows, lastRow);
+    return count == null ? 0L : ((Number) count.get(0)).longValue();
   }
 
   /**
@@ -130,8 +175,8 @@ public class ExtractService {
     };
   }
 
-  /** A request without its statistics filters, and the condition those make. */
-  private record Scoped(GridRequest request, Condition condition) {}
+  /** A request without its statistics filters, those filters, and the condition they make. */
+  private record Scoped(GridRequest request, Map<String, Filter> stats, Condition condition) {}
 
   /**
    * Takes the {@value #STATS_PREFIX} filters out of an E03 request. They name the dimensions of the
@@ -155,10 +200,11 @@ public class ExtractService {
               });
     }
     if (stats.isEmpty()) {
-      return new Scoped(r, DSL.noCondition());
+      return new Scoped(r, stats, DSL.noCondition());
     }
     return new Scoped(
         new GridRequest(r.startRow(), r.endRow(), r.sortModel(), columns, r.groupBy()),
+        stats,
         PatternStatsQuery.matchedCalls(
             dsl(), DSL.field(DSL.name("TOOL_CALL", "ID"), Object.class), stats));
   }

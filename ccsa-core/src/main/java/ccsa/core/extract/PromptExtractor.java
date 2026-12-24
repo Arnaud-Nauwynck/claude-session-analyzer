@@ -28,7 +28,9 @@ public final class PromptExtractor implements Extractor<PromptRow> {
           "<command-message>",
           "<command-args>",
           "<local-command-stdout>",
-          "<local-command-caveat>");
+          "<local-command-caveat>",
+          "<local-command-stderr>",
+          "<task-notification>");
 
   static final String REMINDER_TAG = "<system-reminder>";
 

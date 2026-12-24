@@ -98,8 +98,12 @@ public final class Redactor {
           new Rule("sk-key", Pattern.compile("sk-[A-Za-z0-9_-]{20,}"), 0, "token"),
           new Rule("github-token", Pattern.compile("gh[pousr]_[A-Za-z0-9]{20,}"), 0, "token"),
           new Rule("github-pat", Pattern.compile("github_pat_[A-Za-z0-9_]{20,}"), 0, "token"),
-          new Rule("slack-token", Pattern.compile("xox[bp]-[A-Za-z0-9-]{10,}"), 0, "token"),
-          new Rule("aws-key", Pattern.compile("AKIA[0-9A-Z]{16}"), 0, "token"),
+          new Rule(
+              "slack-token",
+              Pattern.compile("(?:xox[abeoprs]|xapp)-[A-Za-z0-9-]{10,}"),
+              0,
+              "token"),
+          new Rule("aws-key", Pattern.compile("(?:AKIA|ASIA)[0-9A-Z]{16}"), 0, "token"),
           new Rule(
               "gcp-service-account-key",
               Pattern.compile("\"private_key\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""),
@@ -130,6 +134,12 @@ public final class Redactor {
               "env-secret",
               Pattern.compile(
                   "\\b((?i:[A-Za-z0-9_]*(?:SECRET|TOKEN|PASSWORD|KEY|CREDENTIAL)[A-Za-z0-9_]*))=([^\\s\"'\\\\&;<]+)"),
+              2,
+              "env"),
+          new Rule(
+              "env-secret-quoted",
+              Pattern.compile(
+                  "\\b([A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|KEY|CREDENTIAL)[A-Z0-9_]*)=\\\\?[\"']([^\"'\\\\\\r\\n<$][^\"'\\\\\\r\\n<]{5,})"),
               2,
               "env"),
           new Rule(
