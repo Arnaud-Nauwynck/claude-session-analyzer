@@ -3,6 +3,8 @@ package ccsa.server;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ccsa.store.Database;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,7 +19,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -39,6 +44,7 @@ class RedactionApiTest {
 
   @Autowired TestRestTemplate rest;
   @Autowired Database db;
+  @Autowired ObjectMapper mapper;
 
   @BeforeAll
   void seedSession() throws SQLException {
@@ -62,7 +68,7 @@ class RedactionApiTest {
       try (PreparedStatement ps =
           c.prepareStatement(
               "INSERT INTO tool_call (session_id, tool_use_id, entry_uuid, tool, status, input, ts)"
-                  + " VALUES (?, ?, ?, ?, ?, CAST(? AS JSON), ?)")) {
+                  + " VALUES (?, ?, ?, ?, ?, ? FORMAT JSON, ?)")) {
         ps.setString(1, SESSION);
         ps.setString(2, "toolu_1");
         ps.setString(3, "uuid-tool-1");
@@ -104,6 +110,46 @@ class RedactionApiTest {
         .contains("<REDACTED:token>")
         .doesNotContain("FAKEFAKE")
         .doesNotContain("abcdefgh12345678");
+  }
+
+  @Test
+  void extractRowsHaveTheToolInputAsMaskedJsonText() throws IOException {
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(MediaType.APPLICATION_JSON);
+    ResponseEntity<String> query =
+        rest.postForEntity(
+            "/api/v1/extracts/E03/query",
+            new HttpEntity<>("{\"startRow\":0,\"endRow\":10}", headers),
+            String.class);
+    ResponseEntity<String> session =
+        rest.getForEntity("/api/v1/sessions/" + SESSION + "/extracts/E03", String.class);
+    ResponseEntity<String> json =
+        rest.getForEntity("/api/v1/extracts/E03/export?format=json", String.class);
+
+    assertMaskedInput(mapper.readTree(query.getBody()).path("rows").path(0));
+    assertMaskedInput(mapper.readTree(session.getBody()).path("rows").path(0));
+    assertMaskedInput(mapper.readTree(json.getBody()).path(0));
+  }
+
+  @Test
+  void extractCsvExportHasTheToolInputAsMaskedJsonText() {
+    ResponseEntity<String> r =
+        rest.getForEntity("/api/v1/extracts/E03/export?format=csv", String.class);
+
+    assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(r.getBody())
+        .contains("\"{\"\"command\"\":\"\"curl -H ")
+        .contains("<REDACTED:")
+        .doesNotContain("abcdefgh12345678");
+  }
+
+  /** The input is JSON text, not base64 of it, and its bearer token is masked. */
+  private void assertMaskedInput(JsonNode row) throws IOException {
+    String input = row.path("input").asText();
+    assertThat(input).startsWith("{\"command\":").doesNotContain("abcdefgh12345678");
+    assertThat(mapper.readTree(input).path("command").asText())
+        .startsWith("curl -H ")
+        .contains("<REDACTED:");
   }
 
   @Test

@@ -11,6 +11,7 @@ import ccsa.store.grid.GridRequest;
 import ccsa.store.grid.GridRequest.Filter;
 import ccsa.store.grid.GridRowCounter;
 import jakarta.annotation.PreDestroy;
+import java.nio.charset.StandardCharsets;
 import java.sql.Clob;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -363,6 +364,11 @@ public class ExtractService {
     }
     if (v instanceof JSON j) {
       return redaction.apply(j.data());
+    }
+    if (v instanceof byte[] json) {
+      // The grid reads columns as plain objects, and H2 returns a JSON column that way as the UTF-8
+      // bytes of its text. No extract table has a binary column.
+      return redaction.apply(new String(json, StandardCharsets.UTF_8));
     }
     if (v instanceof OffsetDateTime t) {
       return t.toInstant();
