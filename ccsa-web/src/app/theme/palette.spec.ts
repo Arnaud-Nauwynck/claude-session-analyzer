@@ -32,7 +32,7 @@ function mappedColour(palette: Palette, selector: string, property: string): str
   const css = readFileSync('src/styles.css', 'utf8');
   const start = css.indexOf(`\n${selector} {`);
   const rule = start < 0 ? '' : css.slice(start, css.indexOf('}', start));
-  const name = new RegExp(`\\s${property}: var\\(--ccsa-([a-z]+)\\);`).exec(rule)?.[1];
+  const name = new RegExp(`\\s${property}: var\\(--ccsa-([a-z]+)\\)(?: !important)?;`).exec(rule)?.[1];
   if (!name) {
     throw new Error(`${selector} does not map ${property} to a --ccsa-* colour`);
   }
@@ -45,7 +45,9 @@ describe.each(['light', 'dark'] as const)('Bootstrap colours in the %s theme', (
   it.each([
     ['.btn-outline-secondary', '--bs-btn-color'],
     ['.btn-outline-primary', '--bs-btn-color'],
+    ['.btn-outline-danger', '--bs-btn-color'],
     ['.nav', '--bs-nav-link-color'],
+    ['.text-danger', 'color'],
   ])('%s text meets WCAG AA on the page and the top bar', (selector, property) => {
     const text = mappedColour(palette, selector, property);
     expect(contrastRatio(text, palette.background)).toBeGreaterThanOrEqual(AA_TEXT_RATIO);
@@ -57,6 +59,8 @@ describe.each(['light', 'dark'] as const)('Bootstrap colours in the %s theme', (
     ['.btn-outline-secondary', 'active'],
     ['.btn-outline-primary', 'hover'],
     ['.btn-outline-primary', 'active'],
+    ['.btn-outline-danger', 'hover'],
+    ['.btn-outline-danger', 'active'],
   ])('%s text meets WCAG AA when %s', (selector, state) => {
     const text = mappedColour(palette, selector, `--bs-btn-${state}-color`);
     const background = mappedColour(palette, selector, `--bs-btn-${state}-bg`);

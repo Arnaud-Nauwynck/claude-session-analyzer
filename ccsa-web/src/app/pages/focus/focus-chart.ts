@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Row } from '../../grid/grid-model';
+import { agChartTheme } from '../../theme/chart-theme';
 import { ThemeService } from '../../theme/theme.service';
 import { CHART_FACTORY } from '../session/tokens-chart';
 
@@ -35,7 +36,7 @@ export class FocusChart {
     effect((onCleanup) => {
       const chart = this.create({
         container: this.host().nativeElement,
-        theme: this.theme.mode() === 'dark' ? 'ag-default-dark' : 'ag-default',
+        theme: agChartTheme(this.theme.mode()),
         data: [...this.days()],
         series: KINDS.map(([yKey, yName]) => ({
           type: 'bar' as const,

@@ -22,4 +22,19 @@ test.describe('Tool patterns', () => {
     await expect(job).toBeVisible();
     await expect(job.locator('.job-state')).toHaveText('done', { timeout: 60_000 });
   });
+
+  test('the enable switch is vertically centred in its row', async ({ page }) => {
+    await page.goto('/patterns');
+    const box = page.getByTestId('grid-patterns').getByRole('switch').first();
+    await expect(box).toBeVisible();
+
+    const offset = await box.evaluate((input) => {
+      const centre = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        return r.top + r.height / 2;
+      };
+      return centre(input) - centre(input.closest('.ag-cell')!);
+    });
+    expect(Math.abs(offset)).toBeLessThanOrEqual(1);
+  });
 });

@@ -18,6 +18,8 @@ export interface Palette {
   readonly border: string;
   /** Links, focus rings, active navigation. */
   readonly accent: string;
+  /** Destructive actions (delete, reveal). */
+  readonly danger: string;
   /** Syntax highlighting of the message viewer. */
   readonly syntaxKeyword: string;
   readonly syntaxString: string;
@@ -33,6 +35,7 @@ export const PALETTES: Readonly<Record<ThemeMode, Palette>> = {
     muted: '#4b5563',
     border: '#7a8292',
     accent: '#1d4ed8',
+    danger: '#b02a37',
     syntaxKeyword: '#8b1fa9',
     syntaxString: '#0b6b2b',
     syntaxNumber: '#9a4a00',
@@ -45,6 +48,7 @@ export const PALETTES: Readonly<Record<ThemeMode, Palette>> = {
     muted: '#9aa3b2',
     border: '#6b7385',
     accent: '#7aa7ff',
+    danger: '#ea868f',
     syntaxKeyword: '#d8a6ff',
     syntaxString: '#86d99a',
     syntaxNumber: '#ffb870',
@@ -94,6 +98,8 @@ export function contrastChecks(palette: Palette): ContrastCheck[] {
     ['muted on surface', palette.muted, palette.surface],
     ['accent on background', palette.accent, palette.background],
     ['accent on surface', palette.accent, palette.surface],
+    ['danger on background', palette.danger, palette.background],
+    ['danger on surface', palette.danger, palette.surface],
     ['syntax keyword on background', palette.syntaxKeyword, palette.background],
     ['syntax string on background', palette.syntaxString, palette.background],
     ['syntax number on background', palette.syntaxNumber, palette.background],

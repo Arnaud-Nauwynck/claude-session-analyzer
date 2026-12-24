@@ -16,6 +16,7 @@ import {
   type AgChartInstance,
 } from 'ag-charts-community';
 import type { Row } from '../../grid/grid-model';
+import { agChartTheme } from '../../theme/chart-theme';
 import { ThemeService } from '../../theme/theme.service';
 
 /** Creates the chart; replaced in unit tests, which have no canvas. */
@@ -53,7 +54,7 @@ export class TokensChart {
     effect((onCleanup) => {
       const chart = this.create({
         container: this.host().nativeElement,
-        theme: this.theme.mode() === 'dark' ? 'ag-default-dark' : 'ag-default',
+        theme: agChartTheme(this.theme.mode()),
         data: this.turns().map((t, i) => ({ ...t, turn: String(i + 1) })),
         series: [
           ...BARS.map(([yKey, yName]) => ({

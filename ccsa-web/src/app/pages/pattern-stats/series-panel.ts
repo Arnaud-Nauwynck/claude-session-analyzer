@@ -11,6 +11,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { PatternStatsService } from '../../api/api/pattern-stats.service';
 import type { Row } from '../../grid/grid-model';
+import { agChartTheme } from '../../theme/chart-theme';
 import { ThemeService } from '../../theme/theme.service';
 import { CHART_FACTORY } from '../session/tokens-chart';
 
@@ -31,7 +32,7 @@ export class SeriesChart {
     effect((onCleanup) => {
       const chart = this.create({
         container: this.host().nativeElement,
-        theme: this.theme.mode() === 'dark' ? 'ag-default-dark' : 'ag-default',
+        theme: agChartTheme(this.theme.mode()),
         data: this.points().map((p) => ({ ...p, errorPercent: Number(p['errorRate']) * 100 })),
         series: [
           { type: 'bar', xKey: 'bucket', yKey: 'calls', yName: 'Calls' },

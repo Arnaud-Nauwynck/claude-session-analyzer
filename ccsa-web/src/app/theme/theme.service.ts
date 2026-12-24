@@ -45,11 +45,15 @@ export class ThemeService {
     root.style.colorScheme = mode;
     const palette = PALETTES[mode];
     root.style.setProperty('--ccsa-background', palette.background);
+    // Bootstrap's translucent utilities (`bg-body`) take the channels, not the colour.
+    const channels = [1, 3, 5].map((i) => parseInt(palette.background.slice(i, i + 2), 16));
+    root.style.setProperty('--ccsa-background-rgb', channels.join(', '));
     root.style.setProperty('--ccsa-surface', palette.surface);
     root.style.setProperty('--ccsa-foreground', palette.foreground);
     root.style.setProperty('--ccsa-muted', palette.muted);
     root.style.setProperty('--ccsa-border', palette.border);
     root.style.setProperty('--ccsa-accent', palette.accent);
+    root.style.setProperty('--ccsa-danger', palette.danger);
     root.style.setProperty('--ccsa-syntax-keyword', palette.syntaxKeyword);
     root.style.setProperty('--ccsa-syntax-string', palette.syntaxString);
     root.style.setProperty('--ccsa-syntax-number', palette.syntaxNumber);

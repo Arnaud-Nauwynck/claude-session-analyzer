@@ -6,7 +6,27 @@
   --ccsa-muted: #4b5563;
   --ccsa-border: #7a8292;
   --ccsa-accent: #1d4ed8;
+  --ccsa-danger: #b02a37;
+  --ccsa-background-rgb: 255, 255, 255;
   color-scheme: light;
+}
+
+/*
+ * Bootstrap's own page, text, border and link colours follow the palette in both themes. This rule
+ * is as specific as Bootstrap's `[data-bs-theme=dark]` and wins because it comes later.
+ */
+:root {
+  --bs-body-bg: var(--ccsa-background);
+  --bs-body-bg-rgb: var(--ccsa-background-rgb);
+  --bs-body-color: var(--ccsa-foreground);
+  --bs-emphasis-color: var(--ccsa-foreground);
+  --bs-secondary-color: var(--ccsa-muted);
+  --bs-secondary-bg: var(--ccsa-surface);
+  --bs-tertiary-bg: var(--ccsa-surface);
+  --bs-border-color: var(--ccsa-border);
+  --bs-border-color-translucent: var(--ccsa-border);
+  --bs-link-color: var(--ccsa-accent);
+  --bs-link-hover-color: var(--ccsa-accent);
 }
 
 /* Fixed viewport heights of grids, which need one to scroll. */
@@ -51,8 +71,24 @@
   --bs-btn-disabled-color: var(--ccsa-accent);
   --bs-btn-disabled-border-color: var(--ccsa-accent);
 }
+.btn-outline-danger {
+  --bs-btn-color: var(--ccsa-danger);
+  --bs-btn-border-color: var(--ccsa-danger);
+  --bs-btn-hover-color: var(--ccsa-background);
+  --bs-btn-hover-bg: var(--ccsa-danger);
+  --bs-btn-hover-border-color: var(--ccsa-danger);
+  --bs-btn-active-color: var(--ccsa-background);
+  --bs-btn-active-bg: var(--ccsa-danger);
+  --bs-btn-active-border-color: var(--ccsa-danger);
+  --bs-btn-disabled-color: var(--ccsa-danger);
+  --bs-btn-disabled-border-color: var(--ccsa-danger);
+}
 .nav {
   --bs-nav-link-color: var(--ccsa-accent);
+}
+
+.text-danger {
+  color: var(--ccsa-danger) !important; /* Bootstrap's utility is !important too */
 }
 
 /* A button inside a grid cell, in the text size and colour of the cell. */

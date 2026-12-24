@@ -15,12 +15,12 @@ export interface EnableCellParams extends ICellRendererParams {
   selector: 'app-pattern-enable-cell',
   template: `
     @if (pattern(); as p) {
-      <div class="form-check form-switch mb-0">
+      <div class="form-check form-switch d-flex align-items-center mb-0">
         <input
           #box
           type="checkbox"
           role="switch"
-          class="form-check-input"
+          class="form-check-input mt-0"
           [attr.aria-label]="'Enable ' + p.name"
           [checked]="p.enabled"
           (change)="toggle(p, box)"
@@ -28,6 +28,7 @@ export interface EnableCellParams extends ICellRendererParams {
       </div>
     }
   `,
+  host: { class: 'd-flex align-items-center h-100' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EnableCell extends Cell<EnableCellParams> {
