@@ -61,6 +61,37 @@ export function parserFor(language: LanguageId) {
   return support instanceof LanguageSupport ? support.language.parser : support.parser;
 }
 
+/**
+ * Chrome of the views in the theme's colours. It has to be a CodeMirror theme: the editor's
+ * built-in light theme is more specific than the rules of `message-viewer.css`.
+ */
+const THEME = EditorView.theme({
+  '.cm-gutters': {
+    backgroundColor: 'var(--ccsa-surface)',
+    color: 'var(--ccsa-muted)',
+    borderColor: 'var(--ccsa-border)',
+  },
+  '.cm-panels': {
+    backgroundColor: 'var(--ccsa-surface)',
+    color: 'var(--ccsa-foreground)',
+  },
+  '.cm-panels-top': { borderBottomColor: 'var(--ccsa-border)' },
+  '.cm-button, .cm-button:active': {
+    backgroundColor: 'var(--ccsa-background)',
+    backgroundImage: 'none',
+    borderColor: 'var(--ccsa-border)',
+  },
+  '.cm-textfield': {
+    backgroundColor: 'var(--ccsa-background)',
+    borderColor: 'var(--ccsa-border)',
+  },
+  '.cm-foldPlaceholder': {
+    backgroundColor: 'var(--ccsa-surface)',
+    color: 'var(--ccsa-muted)',
+    borderColor: 'var(--ccsa-border)',
+  },
+});
+
 /** Read-only view setup. Token colours come from the `tok-*` classes, styled with the theme. */
 function readOnly(language: LanguageId | null): Extension[] {
   return [
@@ -72,6 +103,7 @@ function readOnly(language: LanguageId | null): Extension[] {
     EditorView.editable.of(false),
     EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': 'Content' }),
     EditorView.lineWrapping,
+    THEME,
     search({ top: true }),
     highlightSelectionMatches(),
     syntaxHighlighting(classHighlighter),

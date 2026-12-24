@@ -52,13 +52,6 @@ app-message-viewer {
   .cm-scroller {
     font-family: ui-monospace, monospace;
   }
-  .cm-gutters,
-  .cm-panels,
-  .cm-foldPlaceholder {
-    background: var(--ccsa-surface);
-    color: var(--ccsa-muted);
-    border-color: var(--ccsa-border);
-  }
   .cm-mergeView + .cm-mergeView,
   .mv-editor > .cm-editor + .cm-editor {
     border-top: 2px solid var(--ccsa-border);
