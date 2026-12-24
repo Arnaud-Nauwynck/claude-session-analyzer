@@ -19,23 +19,13 @@ class ShellWriteCommandsTest {
       var input = JSON.createObjectNode().put("command", command);
       var content = JSON.readTree(JSON.writeValueAsString(result));
       ToolCall call =
-          new ToolCall(
-              "t1",
-              "Bash",
-              input,
-              new ccsa.core.model.ToolResultBlock("t1", content, error, null),
-              error ? ToolCall.Status.ERROR : ToolCall.Status.OK,
-              null,
-              null,
-              "e1",
-              null,
-              null,
-              Instant.EPOCH,
-              null,
-              null,
-              null,
-              null,
-              "/r");
+          ToolCall.builder("t1", "Bash", error ? ToolCall.Status.ERROR : ToolCall.Status.OK)
+              .input(input)
+              .result(new ccsa.core.model.ToolResultBlock("t1", content, error, null))
+              .entryUuid("e1")
+              .timestamp(Instant.EPOCH)
+              .cwd("/r")
+              .build();
       return FileEventExtractor.eventsOfCall("s", "/r", call, GoldenHarness.CTX).stream()
           .map(e -> e.kind() + " " + e.absPath())
           .toList();

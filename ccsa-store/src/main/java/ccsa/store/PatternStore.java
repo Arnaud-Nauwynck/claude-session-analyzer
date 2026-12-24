@@ -9,7 +9,6 @@ import ccsa.core.pattern.PatternSet;
 import ccsa.core.session.ToolCall;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -63,7 +62,8 @@ public final class PatternStore {
   private record RawCall(long id, String toolUseId, String tool, String input, String status) {
 
     CallRow parse() {
-      return new CallRow(id, toolUseId, tool, parseJson(input), ToolCall.Status.valueOf(status));
+      return new CallRow(
+          id, toolUseId, tool, FileRuleRematch.parseJson(input), ToolCall.Status.valueOf(status));
     }
   }
 
@@ -72,9 +72,7 @@ public final class PatternStore {
 
     /** The call as the pattern matcher sees it (no result body is stored). */
     ToolCall toCall() {
-      return new ToolCall(
-          toolUseId, tool, input, null, status, null, null, null, null, null, null, null, null,
-          null, null);
+      return ToolCall.builder(toolUseId, tool, status).input(input).build();
     }
   }
 
@@ -144,7 +142,7 @@ public final class PatternStore {
 
   private static void mergePattern(Connection c, PatternDef d, Map<String, PatternDef> builtin)
       throws SQLException {
-    Long groupId = d.group() == null ? null : groupId(c, d.group());
+    Long groupId = d.group() == null ? null : PatternCatalog.groupId(c, d.group());
     try (PreparedStatement ps =
         c.prepareStatement(
             "MERGE INTO pattern (name, group_id, tool_glob, syntax, expression, field,"
@@ -724,17 +722,6 @@ public final class PatternStore {
     return out;
   }
 
-  private static JsonNode parseJson(String text) {
-    if (text == null) {
-      return null;
-    }
-    try {
-      return JSON.readTree(text);
-    } catch (IOException e) {
-      throw new IllegalStateException("stored tool input is not JSON", e);
-    }
-  }
-
   private static Map<String, Integer> versionsOf(PatternSet set) {
     Map<String, Integer> out = new HashMap<>();
     for (PatternDef d : set.definitions()) {
@@ -749,21 +736,6 @@ public final class PatternStore {
       out.put(d.name(), d);
     }
     return out;
-  }
-
-  private static Long groupId(Connection c, String name) throws SQLException {
-    try (PreparedStatement ps =
-        c.prepareStatement("MERGE INTO pattern_group (name) KEY (name) VALUES (?)")) {
-      ps.setString(1, name);
-      ps.executeUpdate();
-    }
-    try (PreparedStatement ps = c.prepareStatement("SELECT id FROM pattern_group WHERE name = ?")) {
-      ps.setString(1, name);
-      try (ResultSet rs = ps.executeQuery()) {
-        rs.next();
-        return rs.getLong(1);
-      }
-    }
   }
 
   private static long idOf(Connection c, String name) throws SQLException {

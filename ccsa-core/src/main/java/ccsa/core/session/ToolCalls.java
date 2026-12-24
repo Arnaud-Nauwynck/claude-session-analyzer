@@ -55,23 +55,15 @@ public final class ToolCalls {
           if (b instanceof ToolUseBlock use) {
             pending.put(use.id(), out.size());
             out.add(
-                new ToolCall(
-                    use.id(),
-                    use.name(),
-                    use.input(),
-                    null,
-                    ToolCall.Status.ORPHAN,
-                    null,
-                    se.agentId(),
-                    e.uuid(),
-                    null,
-                    a.message().id(),
-                    e.timestamp(),
-                    null,
-                    e.pos(),
-                    null,
-                    null,
-                    cwdByAgent.getOrDefault(se.agentId(), e.header().cwd())));
+                ToolCall.builder(use.id(), use.name(), ToolCall.Status.ORPHAN)
+                    .input(use.input())
+                    .agentId(se.agentId())
+                    .entryUuid(e.uuid())
+                    .assistantMessageId(a.message().id())
+                    .timestamp(e.timestamp())
+                    .usePos(e.pos())
+                    .cwd(cwdByAgent.getOrDefault(se.agentId(), e.header().cwd()))
+                    .build());
           }
         }
       } else if (e instanceof UserEntry u) {
@@ -109,42 +101,27 @@ public final class ToolCalls {
         use.timestamp() != null && u.timestamp() != null
             ? Duration.between(use.timestamp(), u.timestamp())
             : null;
-    return new ToolCall(
-        use.toolUseId(),
-        use.name(),
-        use.input(),
-        r,
-        statusOf(r),
-        latency,
-        use.agentId(),
-        use.entryUuid(),
-        u.uuid(),
-        use.assistantMessageId(),
-        use.timestamp(),
-        u.timestamp(),
-        use.usePos(),
-        u.pos(),
-        u.toolUseResult(),
-        use.cwd());
+    return use.toBuilder()
+        .result(r)
+        .status(statusOf(r))
+        .latency(latency)
+        .resultEntryUuid(u.uuid())
+        .resultTimestamp(u.timestamp())
+        .resultPos(u.pos())
+        .toolUseResult(u.toolUseResult())
+        .build();
   }
 
   private static ToolCall orphanResult(ToolResultBlock r, SessionEntry se, UserEntry u) {
-    return new ToolCall(
-        r.toolUseId(),
-        null,
-        null,
-        r,
-        ToolCall.Status.ORPHAN,
-        null,
-        se.agentId(),
-        u.uuid(),
-        u.uuid(),
-        null,
-        null,
-        u.timestamp(),
-        null,
-        u.pos(),
-        u.toolUseResult());
+    return ToolCall.builder(r.toolUseId(), null, ToolCall.Status.ORPHAN)
+        .result(r)
+        .agentId(se.agentId())
+        .entryUuid(u.uuid())
+        .resultEntryUuid(u.uuid())
+        .resultTimestamp(u.timestamp())
+        .resultPos(u.pos())
+        .toolUseResult(u.toolUseResult())
+        .build();
   }
 
   /**

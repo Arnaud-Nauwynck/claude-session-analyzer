@@ -17,9 +17,7 @@ class PatternSetTest {
   private static ToolCall call(String tool, String inputJson, ToolCall.Status status) {
     try {
       JsonNode input = JSON.readTree(inputJson);
-      return new ToolCall(
-          "t1", tool, input, null, status, null, null, "e1", null, null, null, null, null, null,
-          null);
+      return ToolCall.builder("t1", tool, status).input(input).entryUuid("e1").build();
     } catch (Exception e) {
       throw new IllegalArgumentException(e);
     }
@@ -295,22 +293,10 @@ class PatternSetTest {
     for (int i = 0; i < calls.length; i++) {
       ObjectNode in = JSON.createObjectNode().put("command", "cmd" + (i % 150) + " x");
       calls[i] =
-          new ToolCall(
-              "t" + i,
-              tools[i % tools.length],
-              in,
-              null,
-              ToolCall.Status.OK,
-              null,
-              null,
-              "e",
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null);
+          ToolCall.builder("t" + i, tools[i % tools.length], ToolCall.Status.OK)
+              .input(in)
+              .entryUuid("e")
+              .build();
     }
 
     long start = System.nanoTime();

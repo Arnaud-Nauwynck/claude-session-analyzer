@@ -128,17 +128,10 @@ public final class PatternLibrary {
         continue;
       }
       out.add(
-          new PatternDef(
-              name,
-              "mcp",
-              "*",
-              Syntax.RULE,
-              MCP_PREFIX + server + "__*(*)",
-              null,
-              ResultFilter.ANY,
-              5,
-              true,
-              1));
+          PatternDef.builder(name, Syntax.RULE, MCP_PREFIX + server + "__*(*)")
+              .group("mcp")
+              .priority(5)
+              .build());
     }
     return out;
   }

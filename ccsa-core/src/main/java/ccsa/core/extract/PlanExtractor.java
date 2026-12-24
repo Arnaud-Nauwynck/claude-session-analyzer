@@ -4,6 +4,7 @@ import ccsa.core.context.ExtractContext;
 import ccsa.core.session.Session;
 import ccsa.core.session.ToolCall;
 import ccsa.core.session.ToolCalls;
+import ccsa.core.text.Texts;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -96,14 +97,8 @@ public final class PlanExtractor implements Extractor<PlanRow> {
 
   /** A string input of a call, or null when absent or blank. */
   private static String text(JsonNode input, String field) {
-    if (input == null) {
-      return null;
-    }
-    JsonNode value = input.get(field);
-    if (value == null || !value.isTextual() || value.asText().isBlank()) {
-      return null;
-    }
-    return value.asText();
+    String value = Texts.text(input, field);
+    return value == null || value.isBlank() ? null : value;
   }
 
   /**

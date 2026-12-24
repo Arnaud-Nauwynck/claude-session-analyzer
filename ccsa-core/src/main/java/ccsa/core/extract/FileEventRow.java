@@ -40,6 +40,38 @@ public record FileEventRow(
     Instant ts,
     String entryUuid) {
 
+  /** An event without line counts. */
+  FileEventRow(
+      String toolUseId,
+      String sessionId,
+      String agentId,
+      String absPath,
+      String repoRelPath,
+      Kind kind,
+      Source source,
+      String tool,
+      Confidence confidence,
+      boolean partial,
+      Instant ts,
+      String entryUuid) {
+    this(
+        toolUseId,
+        sessionId,
+        agentId,
+        absPath,
+        repoRelPath,
+        kind,
+        source,
+        tool,
+        confidence,
+        null,
+        null,
+        null,
+        partial,
+        ts,
+        entryUuid);
+  }
+
   /** What happened to the file. */
   public enum Kind {
     SCANNED,

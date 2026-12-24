@@ -269,23 +269,14 @@ public final class FileRuleRematch {
       String entryUuid,
       Instant ts,
       String cwd) {
-    return new ToolCall(
-        toolUseId,
-        tool,
-        input,
-        result,
-        ToolCall.Status.OK,
-        null,
-        agentId,
-        entryUuid,
-        null,
-        null,
-        ts,
-        null,
-        null,
-        null,
-        null,
-        cwd);
+    return ToolCall.builder(toolUseId, tool, ToolCall.Status.OK)
+        .input(input)
+        .result(result)
+        .agentId(agentId)
+        .entryUuid(entryUuid)
+        .timestamp(ts)
+        .cwd(cwd)
+        .build();
   }
 
   /** The source files of a session by file name, as {@code tool_call.result_file} records them. */

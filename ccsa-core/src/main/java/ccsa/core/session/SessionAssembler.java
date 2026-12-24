@@ -2,7 +2,6 @@ package ccsa.core.session;
 
 import ccsa.core.model.ContentBlock;
 import ccsa.core.model.Entry;
-import ccsa.core.model.TextBlock;
 import ccsa.core.model.ToolResultBlock;
 import ccsa.core.model.UserEntry;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -17,6 +16,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -529,13 +529,7 @@ public final class SessionAssembler {
   }
 
   private static String textOf(UserEntry u) {
-    StringBuilder sb = new StringBuilder();
-    for (ContentBlock b : u.message().content()) {
-      if (b instanceof TextBlock t && t.text() != null) {
-        sb.append(t.text());
-      }
-    }
-    return sb.toString();
+    return Objects.requireNonNullElse(u.message().text(), "");
   }
 
   /** The command of a slash command entry, without the slash, or null for other texts. */

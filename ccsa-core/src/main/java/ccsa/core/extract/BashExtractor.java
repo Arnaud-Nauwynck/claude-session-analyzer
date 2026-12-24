@@ -1,5 +1,7 @@
 package ccsa.core.extract;
 
+import static ccsa.core.text.Texts.text;
+
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.NormalizedPath;
 import ccsa.core.model.ToolResultBlock;
@@ -229,13 +231,5 @@ public final class BashExtractor implements Extractor<BashCallRow> {
   static String program(String word) {
     int slash = word.lastIndexOf('/');
     return slash < 0 ? word : word.substring(slash + 1);
-  }
-
-  private static String text(JsonNode in, String field) {
-    if (in == null) {
-      return null;
-    }
-    JsonNode v = in.get(field);
-    return v != null && v.isTextual() ? v.asText() : null;
   }
 }

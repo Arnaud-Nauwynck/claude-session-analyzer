@@ -12,6 +12,7 @@ import ccsa.core.session.Session;
 import ccsa.core.session.SessionEntry;
 import ccsa.core.session.ToolCall;
 import ccsa.core.session.ToolCalls;
+import ccsa.core.text.Texts;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -73,34 +74,32 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
               JsonNode later = u.raw().path("toolDenialAskedLater");
               out.add(
                   row(s, se, r.toolUseId(), kind, toolById.get(r.toolUseId()), text)
-                      .withRefusal(
-                          later.isBoolean() ? later.booleanValue() : null,
-                          refusalReason(u.raw().path("toolRefusal"), text)));
+                      .denialAskedLater(later.isBoolean() ? later.booleanValue() : null)
+                      .refusalReason(refusalReason(u.raw().path("toolRefusal"), text))
+                      .build());
             }
           } else if (b instanceof TextBlock t
               && t.text().stripLeading().startsWith(ToolCalls.INTERRUPTED_TEXT)) {
-            out.add(row(s, se, null, ErrorEventRow.Kind.USER_INTERRUPT, null, t.text()));
+            out.add(row(s, se, null, ErrorEventRow.Kind.USER_INTERRUPT, null, t.text()).build());
           }
         }
       } else if (e instanceof AssistantEntry a && isApiError(a)) {
         out.add(apiErrorRow(s, se, a));
       } else if (e instanceof SystemEntry sys && namesAnError(sys.subtype())) {
-        out.add(row(s, se, null, ErrorEventRow.Kind.API_ERROR, null, systemText(sys)));
+        out.add(row(s, se, null, ErrorEventRow.Kind.API_ERROR, null, systemText(sys)).build());
       }
     }
 
     for (ToolCall c : calls) {
       if (c.name() != null && c.result() == null && c.status() == ToolCall.Status.ORPHAN) {
         out.add(
-            ErrorEventRow.of(
-                s.id(),
-                c.agentId(),
-                c.entryUuid(),
-                c.toolUseId(),
-                c.timestamp(),
-                ErrorEventRow.Kind.ORPHAN_TOOL_USE,
-                c.name(),
-                null));
+            ErrorEventRow.builder(s.id(), ErrorEventRow.Kind.ORPHAN_TOOL_USE)
+                .agentId(c.agentId())
+                .entryUuid(c.entryUuid())
+                .toolUseId(c.toolUseId())
+                .ts(c.timestamp())
+                .tool(c.name())
+                .build());
       }
     }
     return out.stream();
@@ -146,22 +145,20 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
     return sys.subtype();
   }
 
-  private static ErrorEventRow row(
+  private static ErrorEventRow.Builder row(
       Session s,
       SessionEntry se,
       String toolUseId,
       ErrorEventRow.Kind kind,
       String tool,
       String text) {
-    return ErrorEventRow.of(
-        s.id(),
-        se.agentId(),
-        se.entry().uuid(),
-        toolUseId,
-        se.entry().timestamp(),
-        kind,
-        tool,
-        head(text));
+    return ErrorEventRow.builder(s.id(), kind)
+        .agentId(se.agentId())
+        .entryUuid(se.entry().uuid())
+        .toolUseId(toolUseId)
+        .ts(se.entry().timestamp())
+        .tool(tool)
+        .messageHead(head(text));
   }
 
   /** The row of an API error entry, with the error details the entry carries. */
@@ -170,24 +167,20 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
     JsonNode status = raw.path("apiErrorStatus");
     JsonNode resetsAt = raw.path("quotaLimits").path("resetsAt");
     JsonNode noToolCall = raw.path("failedResponseHadNoToolCall");
-    return new ErrorEventRow(
-        s.id(),
-        se.agentId(),
-        a.uuid(),
-        null,
-        a.timestamp(),
-        ErrorEventRow.Kind.API_ERROR,
-        null,
-        head(assistantText(a)),
-        raw.path("apiError").asText(null),
-        raw.path("apiErrorType").asText(null),
-        status.canConvertToInt() ? status.intValue() : null,
-        raw.path("apiErrorParams").path("limit_kind").asText(null),
-        raw.path("quotaLimits").path("rateLimitType").asText(null),
-        resetsAt.canConvertToLong() ? Instant.ofEpochSecond(resetsAt.longValue()) : null,
-        noToolCall.isBoolean() ? noToolCall.booleanValue() : null,
-        null,
-        null);
+    return ErrorEventRow.builder(s.id(), ErrorEventRow.Kind.API_ERROR)
+        .agentId(se.agentId())
+        .entryUuid(a.uuid())
+        .ts(a.timestamp())
+        .messageHead(head(assistantText(a)))
+        .apiError(raw.path("apiError").asText(null))
+        .apiErrorType(raw.path("apiErrorType").asText(null))
+        .apiErrorStatus(status.canConvertToInt() ? status.intValue() : null)
+        .limitKind(raw.path("apiErrorParams").path("limit_kind").asText(null))
+        .quotaType(raw.path("quotaLimits").path("rateLimitType").asText(null))
+        .quotaResetsAt(
+            resetsAt.canConvertToLong() ? Instant.ofEpochSecond(resetsAt.longValue()) : null)
+        .failedResponseHadNoToolCall(noToolCall.isBoolean() ? noToolCall.booleanValue() : null)
+        .build();
   }
 
   /**
@@ -216,6 +209,6 @@ public final class ErrorEventExtractor implements Extractor<ErrorEventRow> {
     if (line.isEmpty()) {
       return null;
     }
-    return ToolCallExtractor.cut(line, HEAD_MAX);
+    return Texts.head(line, HEAD_MAX);
   }
 }

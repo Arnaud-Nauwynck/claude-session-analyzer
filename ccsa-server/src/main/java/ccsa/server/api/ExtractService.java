@@ -270,7 +270,7 @@ public class ExtractService {
    * @return the filter model with the session filter
    */
   static Filter textEquals(String value) {
-    return new Filter("text", "equals", value, null, null, null, null, null, null);
+    return Filter.simple("text", "equals", value);
   }
 
   /**
@@ -281,14 +281,11 @@ public class ExtractService {
     Map<String, Filter> out = new LinkedHashMap<>(filters);
     boolean hasAgent = RowSchema.of(e.rowType()).column("agentId").isPresent();
     if (!includeSubagents && hasAgent) {
-      Filter mainOnly = new Filter("text", "blank", null, null, null, null, null, null, null);
+      Filter mainOnly = Filter.simple("text", "blank", null);
       Filter existing = out.get("agentId");
       out.put(
           "agentId",
-          existing == null
-              ? mainOnly
-              : new Filter(
-                  null, null, null, null, null, null, null, "AND", List.of(existing, mainOnly)));
+          existing == null ? mainOnly : Filter.combined("AND", List.of(existing, mainOnly)));
     }
     return out;
   }

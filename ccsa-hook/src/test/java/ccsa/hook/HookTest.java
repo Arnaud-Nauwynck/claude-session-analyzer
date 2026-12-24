@@ -7,6 +7,9 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -128,7 +131,7 @@ class HookTest {
     write("modified.txt", "committed during the session");
     git("commit", "-qam", "session");
     // compaction: the baseline stays
-    hook("SessionStart", null, repo);
+    hook("SessionStart", null, repo, "compact");
     write("background.txt", "x");
     hook("SessionEnd", null, repo);
 
@@ -136,6 +139,61 @@ class HookTest {
         .containsExactly("created background.txt", "modified modified.txt");
     assertThat(lines().get(0).get("startHead")).isNotEqualTo(lines().get(0).get("endHead"));
     assertThat(home.resolve("capture/state/s1")).doesNotExist();
+  }
+
+  @Test
+  void takesANewBaselineWhenASessionThatNeverEndedIsResumed() throws Exception {
+    initRepo();
+    hook("SessionStart", null, repo, "startup");
+    // no SessionEnd: what changes until the resume is not the session's
+    write("meanwhile.txt", "x");
+    hook("SessionStart", null, repo, "resume");
+    write("after.txt", "x");
+    hook("SessionEnd", null, repo);
+
+    assertThat(changes("session-change")).containsExactly("created after.txt");
+  }
+
+  @Test
+  void prunesTheSnapshotsOfAbandonedSessions() throws Exception {
+    Path old = Files.createDirectories(home.resolve("capture/state/old"));
+    Path live = Files.createDirectories(home.resolve("capture/state/live"));
+    FileTime longAgo =
+        FileTime.from(Instant.now().minus(Hook.STATE_RETENTION).minus(Duration.ofDays(1)));
+    for (Path file : List.of(old.resolve("session.json"), live.resolve("session.json"))) {
+      Files.writeString(file, "{}");
+      Files.setLastModifiedTime(file, longAgo);
+    }
+    Files.writeString(live.resolve("call-t9.json"), "{}");
+    Files.setLastModifiedTime(old, longAgo);
+    Files.setLastModifiedTime(live, longAgo);
+
+    hook("SessionStart", null, repo, "startup");
+
+    assertThat(old).doesNotExist();
+    assertThat(live).exists();
+  }
+
+  @Test
+  void rotatesTheErrorLog() throws Exception {
+    Path log = Files.createDirectories(home.resolve("capture")).resolve("hook.log");
+    Files.write(log, new byte[(int) Hook.MAX_LOG_BYTES]);
+    Hook.run("not json", home);
+
+    assertThat(log.resolveSibling("hook.log.1")).hasSize(Hook.MAX_LOG_BYTES);
+    assertThat(Files.readString(log)).contains("JsonParseException");
+  }
+
+  @Test
+  void stopsAFullCaptureLog() throws Exception {
+    Path log = Files.createDirectories(home.resolve("capture")).resolve("s1.jsonl");
+    Files.write(log, new byte[(int) Hook.MAX_CAPTURE_BYTES]);
+    hook("PreToolUse", "t1", repo);
+    write("created.txt", "x");
+    hook("PostToolUse", "t1", repo);
+
+    assertThat(log).hasSize(Hook.MAX_CAPTURE_BYTES);
+    assertThat(Files.readString(log.resolveSibling("hook.log"))).contains("capture log full");
   }
 
   @Test
@@ -178,6 +236,10 @@ class HookTest {
   }
 
   private void hook(String event, String toolUseId, Path cwd) throws IOException {
+    hook(event, toolUseId, cwd, null);
+  }
+
+  private void hook(String event, String toolUseId, Path cwd, String source) throws IOException {
     Map<String, Object> input = new LinkedHashMap<>();
     input.put("session_id", "s1");
     input.put("hook_event_name", event);
@@ -186,6 +248,9 @@ class HookTest {
     input.put("tool_input", Map.of("command", "make it"));
     if (toolUseId != null) {
       input.put("tool_use_id", toolUseId);
+    }
+    if (source != null) {
+      input.put("source", source);
     }
     Hook.run(Json.write(input), home);
   }

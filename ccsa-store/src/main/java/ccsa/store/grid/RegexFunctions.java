@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class RegexFunctions {
 
   private static final int MAX_CACHED = 64;
+  private static final int REGISTER_ATTEMPTS = 3;
   private static final Map<String, Pattern> CACHE = new ConcurrentHashMap<>();
 
   private RegexFunctions() {}
@@ -21,12 +22,26 @@ public final class RegexFunctions {
   /**
    * Declares the SQL functions in a database. This is not a migration script: the build runs those
    * to generate code before this class is compiled.
+   *
+   * <p>H2 does not check and add an alias atomically: when two connections declare it at once, one
+   * can fail with "object already exists" despite {@code IF NOT EXISTS}. The other connection may
+   * belong to another process, so the statement is retried rather than locked; the retry finds the
+   * alias and does nothing.
    */
   public static void register(Connection connection) throws SQLException {
     try (Statement st = connection.createStatement()) {
-      st.execute(
-          "CREATE ALIAS IF NOT EXISTS CCSA_REGEXP DETERMINISTIC FOR"
-              + " 'ccsa.store.grid.RegexFunctions.find'");
+      for (int attempt = 1; ; attempt++) {
+        try {
+          st.execute(
+              "CREATE ALIAS IF NOT EXISTS CCSA_REGEXP DETERMINISTIC FOR"
+                  + " 'ccsa.store.grid.RegexFunctions.find'");
+          return;
+        } catch (SQLException e) {
+          if (attempt >= REGISTER_ATTEMPTS) {
+            throw e;
+          }
+        }
+      }
     }
   }
 

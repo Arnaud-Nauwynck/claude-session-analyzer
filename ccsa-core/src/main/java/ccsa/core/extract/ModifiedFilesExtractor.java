@@ -1,5 +1,7 @@
 package ccsa.core.extract;
 
+import static ccsa.core.text.Texts.text;
+
 import ccsa.core.capture.CaptureLog;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.NormalizedPath;
@@ -61,7 +63,26 @@ public final class ModifiedFilesExtractor implements Extractor<ModifiedFileRow> 
       boolean failed,
       Long linesAdded,
       Long linesRemoved,
-      String createdHint) {}
+      String createdHint) {
+
+    /** A write call that returned an error: no line counts, nothing known of the file. */
+    static Item failedWrite(ToolCall c, NormalizedPath np) {
+      return new Item(
+          c.timestamp(),
+          c.toolUseId(),
+          c.entryUuid(),
+          c.agentId(),
+          np.absolute(),
+          np.repoRelative(),
+          Kind.WRITTEN,
+          c.name(),
+          true,
+          true,
+          null,
+          null,
+          null);
+    }
+  }
 
   @Override
   public Stream<ModifiedFileRow> extract(Session s, ExtractContext ctx) {
@@ -95,21 +116,7 @@ public final class ModifiedFilesExtractor implements Extractor<ModifiedFileRow> 
       if (WRITE_TOOLS.contains(c.name()) && c.result() != null && c.result().isError()) {
         NormalizedPath np = path(s, ctx, c);
         if (np != null) {
-          items.add(
-              new Item(
-                  c.timestamp(),
-                  c.toolUseId(),
-                  c.entryUuid(),
-                  c.agentId(),
-                  np.absolute(),
-                  np.repoRelative(),
-                  Kind.WRITTEN,
-                  c.name(),
-                  true,
-                  true,
-                  null,
-                  null,
-                  null));
+          items.add(Item.failedWrite(c, np));
         }
       }
     }
@@ -287,10 +294,5 @@ public final class ModifiedFilesExtractor implements Extractor<ModifiedFileRow> 
       return it.createdHint().equals("create");
     }
     return "Write".equals(it.tool()) && !touched.contains(it.absPath());
-  }
-
-  private static String text(JsonNode in, String field) {
-    JsonNode v = in.get(field);
-    return v != null && v.isTextual() ? v.asText() : null;
   }
 }

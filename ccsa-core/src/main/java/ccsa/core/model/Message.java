@@ -17,4 +17,17 @@ public record Message(
   public Message {
     content = List.copyOf(content);
   }
+
+  /** The text blocks put together, or null when there is none. */
+  public String text() {
+    StringBuilder sb = new StringBuilder();
+    boolean any = false;
+    for (ContentBlock block : content) {
+      if (block instanceof TextBlock t && t.text() != null) {
+        sb.append(t.text());
+        any = true;
+      }
+    }
+    return any ? sb.toString() : null;
+  }
 }

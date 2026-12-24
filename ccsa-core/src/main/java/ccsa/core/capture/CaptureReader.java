@@ -3,6 +3,7 @@ package ccsa.core.capture;
 import ccsa.core.capture.CaptureLog.Change;
 import ccsa.core.capture.CaptureLog.Op;
 import ccsa.core.capture.CaptureLog.Scope;
+import ccsa.core.text.Texts;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -111,7 +112,7 @@ public final class CaptureReader {
   }
 
   private static String text(JsonNode json, String field) {
-    JsonNode v = json == null ? null : json.get(field);
-    return v != null && v.isTextual() && !v.asText().isEmpty() ? v.asText() : null;
+    String value = Texts.text(json, field);
+    return value == null || value.isEmpty() ? null : value;
   }
 }

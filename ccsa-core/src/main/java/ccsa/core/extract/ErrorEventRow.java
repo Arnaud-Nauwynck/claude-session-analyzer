@@ -49,56 +49,131 @@ public record ErrorEventRow(
     Boolean denialAskedLater,
     String refusalReason) {
 
-  /** This event with the refusal details of its tool result. */
-  ErrorEventRow withRefusal(Boolean askedLater, String reason) {
-    return new ErrorEventRow(
-        sessionId,
-        agentId,
-        entryUuid,
-        toolUseId,
-        ts,
-        kind,
-        tool,
-        messageHead,
-        apiError,
-        apiErrorType,
-        apiErrorStatus,
-        limitKind,
-        quotaType,
-        quotaResetsAt,
-        failedResponseHadNoToolCall,
-        askedLater,
-        reason);
+  /** An event of the given session and kind; everything not set is null. */
+  static Builder builder(String sessionId, Kind kind) {
+    return new Builder(sessionId, kind);
   }
 
-  /** An event without API error or refusal details. */
-  static ErrorEventRow of(
-      String sessionId,
-      String agentId,
-      String entryUuid,
-      String toolUseId,
-      Instant ts,
-      Kind kind,
-      String tool,
-      String messageHead) {
-    return new ErrorEventRow(
-        sessionId,
-        agentId,
-        entryUuid,
-        toolUseId,
-        ts,
-        kind,
-        tool,
-        messageHead,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null);
+  /** Builds an {@link ErrorEventRow} by naming the parts that are known. */
+  static final class Builder {
+    private final String sessionId;
+    private final Kind kind;
+    private String agentId;
+    private String entryUuid;
+    private String toolUseId;
+    private Instant ts;
+    private String tool;
+    private String messageHead;
+    private String apiError;
+    private String apiErrorType;
+    private Integer apiErrorStatus;
+    private String limitKind;
+    private String quotaType;
+    private Instant quotaResetsAt;
+    private Boolean failedResponseHadNoToolCall;
+    private Boolean denialAskedLater;
+    private String refusalReason;
+
+    private Builder(String sessionId, Kind kind) {
+      this.sessionId = sessionId;
+      this.kind = kind;
+    }
+
+    Builder agentId(String value) {
+      agentId = value;
+      return this;
+    }
+
+    Builder entryUuid(String value) {
+      entryUuid = value;
+      return this;
+    }
+
+    Builder toolUseId(String value) {
+      toolUseId = value;
+      return this;
+    }
+
+    Builder ts(Instant value) {
+      ts = value;
+      return this;
+    }
+
+    Builder tool(String value) {
+      tool = value;
+      return this;
+    }
+
+    Builder messageHead(String value) {
+      messageHead = value;
+      return this;
+    }
+
+    Builder apiError(String value) {
+      apiError = value;
+      return this;
+    }
+
+    Builder apiErrorType(String value) {
+      apiErrorType = value;
+      return this;
+    }
+
+    Builder apiErrorStatus(Integer value) {
+      apiErrorStatus = value;
+      return this;
+    }
+
+    Builder limitKind(String value) {
+      limitKind = value;
+      return this;
+    }
+
+    Builder quotaType(String value) {
+      quotaType = value;
+      return this;
+    }
+
+    Builder quotaResetsAt(Instant value) {
+      quotaResetsAt = value;
+      return this;
+    }
+
+    Builder failedResponseHadNoToolCall(Boolean value) {
+      failedResponseHadNoToolCall = value;
+      return this;
+    }
+
+    Builder denialAskedLater(Boolean value) {
+      denialAskedLater = value;
+      return this;
+    }
+
+    Builder refusalReason(String value) {
+      refusalReason = value;
+      return this;
+    }
+
+    ErrorEventRow build() {
+      return new ErrorEventRow(
+          sessionId,
+          agentId,
+          entryUuid,
+          toolUseId,
+          ts,
+          kind,
+          tool,
+          messageHead,
+          apiError,
+          apiErrorType,
+          apiErrorStatus,
+          limitKind,
+          quotaType,
+          quotaResetsAt,
+          failedResponseHadNoToolCall,
+          denialAskedLater,
+          refusalReason);
+    }
   }
 
   /** The kinds of error events. */

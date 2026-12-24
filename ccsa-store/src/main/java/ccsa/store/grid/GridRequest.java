@@ -64,5 +64,16 @@ public record GridRequest(
       String dateTo,
       List<Object> values,
       String operator,
-      List<Filter> conditions) {}
+      List<Filter> conditions) {
+
+    /** A simple filter with at most one operand. */
+    public static Filter simple(String filterType, String type, Object operand) {
+      return new Filter(filterType, type, operand, null, null, null, null, null, null);
+    }
+
+    /** Filters joined by {@code AND} or {@code OR}. */
+    public static Filter combined(String operator, List<Filter> conditions) {
+      return new Filter(null, null, null, null, null, null, null, operator, conditions);
+    }
+  }
 }

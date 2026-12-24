@@ -16,22 +16,7 @@ class PatternFileTest {
   private static ToolCall call(String tool, String inputJson) {
     try {
       JsonNode input = JSON.readTree(inputJson);
-      return new ToolCall(
-          "t1",
-          tool,
-          input,
-          null,
-          ToolCall.Status.OK,
-          null,
-          null,
-          "e1",
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null);
+      return ToolCall.builder("t1", tool, ToolCall.Status.OK).input(input).entryUuid("e1").build();
     } catch (Exception e) {
       throw new IllegalArgumentException(e);
     }

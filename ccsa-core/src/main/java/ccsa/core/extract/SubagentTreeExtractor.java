@@ -1,5 +1,7 @@
 package ccsa.core.extract;
 
+import static ccsa.core.text.Texts.text;
+
 import ccsa.core.context.ExtractContext;
 import ccsa.core.model.TokenUsage;
 import ccsa.core.session.Agent;
@@ -229,10 +231,6 @@ public final class SubagentTreeExtractor implements Extractor<SubagentRow> {
 
   private static String keyOf(String agentId) {
     return agentId == null ? MAIN : agentId;
-  }
-
-  private static String text(JsonNode input, String field) {
-    return input == null ? null : input.path(field).asText(null);
   }
 
   /** The first {@value #PROMPT_HEAD_MAX} characters of a prompt, or null. */

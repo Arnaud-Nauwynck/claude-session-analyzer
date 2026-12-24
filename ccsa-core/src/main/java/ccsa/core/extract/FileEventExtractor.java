@@ -1,5 +1,7 @@
 package ccsa.core.extract;
 
+import static ccsa.core.text.Texts.text;
+
 import ccsa.core.capture.CaptureLog;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.NormalizedPath;
@@ -232,9 +234,6 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
               Source.HOOK,
               "Bash",
               Confidence.EXACT,
-              null,
-              null,
-              null,
               false,
               call == null ? r.ts() : call.timestamp(),
               r.entryUuid());
@@ -354,9 +353,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
                 Kind.SCANNED,
                 Source.TOOL,
                 Confidence.EXACT,
-                null,
-                null,
-                null);
+                Counts.NONE);
         case "Edit" -> edit(text(c.input(), "file_path"), List.of(c.input()));
         case "MultiEdit" -> edit(text(c.input(), "file_path"), editsOf(c.input()));
         case "Write" -> write(text(c.input(), "file_path"), text(c.input(), "content"));
@@ -430,7 +427,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
 
     private void ruleAdd(
         String raw, String cdBase, FileRule rule, Source source, Confidence confidence) {
-      addPath(raw, cdBase, rule.kind(), source, confidence, null, null, null, rule);
+      addPath(raw, cdBase, rule.kind(), source, confidence, Counts.NONE, rule);
     }
 
     private void read(String raw) {
@@ -440,9 +437,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
           Kind.READ,
           Source.TOOL,
           Confidence.EXACT,
-          numberedLines(resultText),
-          null,
-          null);
+          Counts.matched(numberedLines(resultText)));
     }
 
     private void grep() {
@@ -473,9 +468,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
               Kind.SCANNED,
               Source.TOOL,
               Confidence.EXACT,
-              e.getValue(),
-              null,
-              null);
+              Counts.matched(e.getValue()));
         }
       } else if ("count".equals(mode)) {
         for (String line : resultText.split("\n")) {
@@ -487,9 +480,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
                 Kind.SCANNED,
                 Source.TOOL,
                 Confidence.EXACT,
-                Long.parseLong(m.group(2)),
-                null,
-                null);
+                Counts.matched(Long.parseLong(m.group(2))));
           }
         }
       } else {
@@ -521,7 +512,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
         added += d[0];
         removed += d[1];
       }
-      add(raw, null, Kind.WRITTEN, Source.TOOL, Confidence.EXACT, null, added, removed);
+      add(raw, null, Kind.WRITTEN, Source.TOOL, Confidence.EXACT, Counts.changed(added, removed));
     }
 
     private void write(String raw, String content) {
@@ -531,9 +522,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
           Kind.WRITTEN,
           Source.TOOL,
           Confidence.EXACT,
-          null,
-          (long) lineCount(content),
-          0L);
+          Counts.changed(lineCount(content), 0));
     }
 
     /** Scanner output: one path per line. */
@@ -546,7 +535,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
         if (partial && !looksLikePath(v)) {
           continue;
         }
-        add(v, null, Kind.SCANNED, Source.TOOL, Confidence.EXACT, null, null, null);
+        add(v, null, Kind.SCANNED, Source.TOOL, Confidence.EXACT, Counts.NONE);
       }
     }
 
@@ -755,15 +744,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
         return;
       }
       // Scanner output names real files, so it is not subject to the unexpanded-variable check.
-      add(
-          raw,
-          stage.cwd(),
-          Kind.SCANNED,
-          Source.BASH_HEURISTIC,
-          Confidence.HEURISTIC,
-          null,
-          null,
-          null);
+      add(raw, stage.cwd(), Kind.SCANNED, Source.BASH_HEURISTIC, Confidence.HEURISTIC, Counts.NONE);
     }
 
     private void bashAll(List<String> paths, Stage stage, Kind kind) {
@@ -787,20 +768,26 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       if (isUnexpanded(raw)) {
         return;
       }
-      add(raw, cdBase, kind, Source.BASH_HEURISTIC, Confidence.HEURISTIC, null, null, null);
+      add(raw, cdBase, kind, Source.BASH_HEURISTIC, Confidence.HEURISTIC, Counts.NONE);
+    }
+
+    /** The line counts of an event: of a read or a search, or of a change. */
+    private record Counts(Long lines, Long added, Long removed) {
+      static final Counts NONE = new Counts(null, null, null);
+
+      static Counts matched(Long lines) {
+        return new Counts(lines, null, null);
+      }
+
+      static Counts changed(long added, long removed) {
+        return new Counts(null, added, removed);
+      }
     }
 
     /** Adds one event for a path, unless the path is empty, /dev/null, or already seen. */
     private void add(
-        String raw,
-        String cdBase,
-        Kind kind,
-        Source source,
-        Confidence confidence,
-        Long lines,
-        Long added,
-        Long removed) {
-      addPath(raw, cdBase, kind, source, confidence, lines, added, removed, null);
+        String raw, String cdBase, Kind kind, Source source, Confidence confidence, Counts counts) {
+      addPath(raw, cdBase, kind, source, confidence, counts, null);
     }
 
     /** As {@link #add}; a user rule's filters, when given, drop the paths they exclude. */
@@ -810,9 +797,7 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
         Kind kind,
         Source source,
         Confidence confidence,
-        Long lines,
-        Long added,
-        Long removed,
+        Counts counts,
         FileRule rule) {
       if (raw == null || raw.isBlank() || raw.equals("/dev/null") || raw.equals("-")) {
         return;
@@ -837,9 +822,9 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
               source,
               c.name(),
               confidence,
-              lines,
-              added,
-              removed,
+              counts.lines(),
+              counts.added(),
+              counts.removed(),
               partial,
               c.timestamp(),
               c.entryUuid()));
@@ -976,13 +961,5 @@ public final class FileEventExtractor implements Extractor<FileEventRow> {
       edits.forEach(out::add);
     }
     return out;
-  }
-
-  private static String text(JsonNode in, String field) {
-    if (in == null) {
-      return null;
-    }
-    JsonNode v = in.get(field);
-    return v != null && v.isTextual() ? v.asText() : null;
   }
 }

@@ -204,18 +204,7 @@ public class PatternService {
   PatternSet compileForPreview(PatternInput input) {
     String name = input.name() == null || input.name().isBlank() ? "preview" : input.name();
     PatternDef d = input.toDef(1);
-    PatternDef def =
-        new PatternDef(
-            name,
-            d.group(),
-            d.tool(),
-            d.syntax(),
-            d.expression(),
-            d.field(),
-            d.resultFilter(),
-            d.priority(),
-            true,
-            1);
+    PatternDef def = d.toBuilder().name(name).enabled(true).build();
     return PatternCompiler.compile(List.of(def), matchMode());
   }
 
@@ -249,7 +238,7 @@ public class PatternService {
         } else if (sameButVersion(old.def(), d)) {
           continue;
         } else {
-          updates.put(old.id(), withVersion(d, old.def().version() + 1));
+          updates.put(old.id(), d.withVersion(old.def().version() + 1));
         }
         changed.add(d.name());
       }
@@ -314,38 +303,11 @@ public class PatternService {
         throw new IllegalArgumentException("reserved pattern name: " + d.name());
       }
     }
-    PatternCompiler.compile(defs.stream().map(d -> enabled(d)).toList(), matchMode());
-  }
-
-  private static PatternDef enabled(PatternDef d) {
-    return new PatternDef(
-        d.name(),
-        d.group(),
-        d.tool(),
-        d.syntax(),
-        d.expression(),
-        d.field(),
-        d.resultFilter(),
-        d.priority(),
-        true,
-        d.version());
-  }
-
-  private static PatternDef withVersion(PatternDef d, int version) {
-    return new PatternDef(
-        d.name(),
-        d.group(),
-        d.tool(),
-        d.syntax(),
-        d.expression(),
-        d.field(),
-        d.resultFilter(),
-        d.priority(),
-        d.enabled(),
-        version);
+    PatternCompiler.compile(
+        defs.stream().map(d -> d.toBuilder().enabled(true).build()).toList(), matchMode());
   }
 
   private static boolean sameButVersion(PatternDef a, PatternDef b) {
-    return withVersion(a, 0).equals(withVersion(b, 0));
+    return a.withVersion(0).equals(b.withVersion(0));
   }
 }

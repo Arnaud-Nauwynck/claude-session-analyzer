@@ -66,6 +66,19 @@
     <finalName>ccsa</finalName>
     <plugins>
       <plugin>
+        <!-- Tomcat loads its native library with System.load, which JDK 24+ warns about unless
+             the jar run with "java -jar" allows it. Repackaging keeps this manifest entry. -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+      <plugin>
         <!-- executable jar: java -jar target/ccsa.jar -->
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>

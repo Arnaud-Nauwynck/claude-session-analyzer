@@ -2,6 +2,7 @@ package ccsa.store;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ccsa.store.grid.RegexFunctions;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -9,8 +10,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.TimeZone;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -77,6 +84,37 @@ class DatabaseTest {
         assertThat(rs.next()).isTrue();
         assertThat(rs.getInt(1)).isEqualTo(1);
       }
+    }
+  }
+
+  @Test
+  void sqlFunctionsCanBeRegisteredByConcurrentConnections() throws Exception {
+    int connections = Database.POOL_SIZE / 2;
+    ExecutorService threads = Executors.newFixedThreadPool(connections);
+    try (Database db = Database.open(home);
+        Connection admin = db.dataSource().getConnection();
+        Statement drop = admin.createStatement()) {
+      for (int round = 0; round < 200; round++) {
+        drop.execute("DROP ALIAS CCSA_REGEXP");
+        CyclicBarrier start = new CyclicBarrier(connections);
+        List<Future<?>> done = new ArrayList<>();
+        for (int i = 0; i < connections; i++) {
+          done.add(
+              threads.submit(
+                  () -> {
+                    try (Connection c = db.dataSource().getConnection()) {
+                      start.await();
+                      RegexFunctions.register(c);
+                    }
+                    return null;
+                  }));
+        }
+        for (Future<?> f : done) {
+          f.get();
+        }
+      }
+    } finally {
+      threads.shutdownNow();
     }
   }
 

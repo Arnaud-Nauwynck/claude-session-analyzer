@@ -1,5 +1,7 @@
 package ccsa.core.extract;
 
+import static ccsa.core.text.Texts.text;
+
 import ccsa.core.context.ExtractContext;
 import ccsa.core.context.NormalizedPath;
 import ccsa.core.model.AssistantEntry;
@@ -10,6 +12,7 @@ import ccsa.core.session.Session;
 import ccsa.core.session.SessionEntry;
 import ccsa.core.session.ToolCall;
 import ccsa.core.session.ToolCalls;
+import ccsa.core.text.Texts;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -183,7 +186,7 @@ public final class ToolCallExtractor implements Extractor<ToolCallRow> {
     if (out == null) {
       out = in.toString();
     }
-    return cut(out, DIGEST_MAX);
+    return Texts.head(out, DIGEST_MAX);
   }
 
   /** The language or format of the tool's content; see {@link ToolCallRow#contentFormat()}. */
@@ -242,23 +245,7 @@ public final class ToolCallExtractor implements Extractor<ToolCallRow> {
   }
 
   private static String head(String text) {
-    return cut(text, ERROR_HEAD_MAX);
-  }
-
-  /** At most {@code max} code points of {@code text}. */
-  static String cut(String text, int max) {
-    if (text.codePointCount(0, text.length()) <= max) {
-      return text;
-    }
-    return text.substring(0, text.offsetByCodePoints(0, max));
-  }
-
-  private static String text(JsonNode in, String field) {
-    if (in == null) {
-      return null;
-    }
-    JsonNode v = in.get(field);
-    return v != null && v.isTextual() ? v.asText() : null;
+    return Texts.head(text, ERROR_HEAD_MAX);
   }
 
   private static String firstString(JsonNode in) {

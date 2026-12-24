@@ -1,10 +1,10 @@
 package ccsa.core.extract;
 
+import static ccsa.core.text.Texts.text;
+
 import ccsa.core.context.ExtractContext;
 import ccsa.core.model.AssistantEntry;
-import ccsa.core.model.ContentBlock;
 import ccsa.core.model.SystemEntry;
-import ccsa.core.model.TextBlock;
 import ccsa.core.model.UserEntry;
 import ccsa.core.session.AssistantTurn;
 import ccsa.core.session.AssistantTurns;
@@ -88,7 +88,7 @@ public final class CompactionExtractor implements Extractor<CompactionRow> {
       if (se.entry() instanceof UserEntry u
           && u.raw().path("isCompactSummary").asBoolean(false)
           && open.summaryText == null) {
-        open.summaryText = textOf(u);
+        open.summaryText = u.message().text();
         continue;
       }
       AssistantTurn t = turnByFirstEntry.get(se);
@@ -112,22 +112,6 @@ public final class CompactionExtractor implements Extractor<CompactionRow> {
               p.summaryText));
     }
     return out.stream();
-  }
-
-  private static String textOf(UserEntry u) {
-    StringBuilder sb = new StringBuilder();
-    boolean any = false;
-    for (ContentBlock b : u.message().content()) {
-      if (b instanceof TextBlock t && t.text() != null) {
-        sb.append(t.text());
-        any = true;
-      }
-    }
-    return any ? sb.toString() : null;
-  }
-
-  private static String text(JsonNode meta, String field) {
-    return meta == null || !meta.hasNonNull(field) ? null : meta.get(field).asText();
   }
 
   private static Long number(JsonNode meta) {

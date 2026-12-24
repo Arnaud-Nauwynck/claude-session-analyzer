@@ -92,8 +92,8 @@ class ToolCallExtractorTest {
   @Test
   void cutCountsCodePoints() {
     String emoji = "\uD83D\uDE00".repeat(10);
-    assertThat(ToolCallExtractor.cut(emoji, 4)).isEqualTo("\uD83D\uDE00".repeat(4));
-    assertThat(ToolCallExtractor.cut("abc", 10)).isEqualTo("abc");
+    assertThat(ccsa.core.text.Texts.head(emoji, 4)).isEqualTo("\uD83D\uDE00".repeat(4));
+    assertThat(ccsa.core.text.Texts.head("abc", 10)).isEqualTo("abc");
   }
 
   private static Map<ToolCall.Status, Long> statusCounts(String fixture) throws IOException {

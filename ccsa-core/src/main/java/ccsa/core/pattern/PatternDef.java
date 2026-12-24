@@ -29,6 +29,93 @@ public record PatternDef(
 
   /** A pattern on every tool and every outcome, enabled, priority 0, version 1. */
   public static PatternDef of(String name, Syntax syntax, String expression) {
-    return new PatternDef(name, null, "*", syntax, expression, null, ResultFilter.ANY, 0, true, 1);
+    return builder(name, syntax, expression).build();
+  }
+
+  /** A builder starting from the defaults of {@link #of}, with no group and no field. */
+  public static Builder builder(String name, Syntax syntax, String expression) {
+    return new Builder(name, syntax, expression);
+  }
+
+  /** A builder starting from this definition. */
+  public Builder toBuilder() {
+    return builder(name, syntax, expression)
+        .group(group)
+        .tool(tool)
+        .field(field)
+        .resultFilter(resultFilter)
+        .priority(priority)
+        .enabled(enabled)
+        .version(version);
+  }
+
+  /** This definition with another version. */
+  public PatternDef withVersion(int newVersion) {
+    return toBuilder().version(newVersion).build();
+  }
+
+  /** Builds a {@link PatternDef} by naming the parts that differ from the defaults. */
+  public static final class Builder {
+    private String name;
+    private final Syntax syntax;
+    private final String expression;
+    private String group;
+    private String tool = "*";
+    private String field;
+    private ResultFilter resultFilter = ResultFilter.ANY;
+    private int priority;
+    private boolean enabled = true;
+    private int version = 1;
+
+    private Builder(String name, Syntax syntax, String expression) {
+      this.name = name;
+      this.syntax = syntax;
+      this.expression = expression;
+    }
+
+    public Builder name(String value) {
+      name = value;
+      return this;
+    }
+
+    public Builder group(String value) {
+      group = value;
+      return this;
+    }
+
+    public Builder tool(String value) {
+      tool = value;
+      return this;
+    }
+
+    public Builder field(String value) {
+      field = value;
+      return this;
+    }
+
+    public Builder resultFilter(ResultFilter value) {
+      resultFilter = value;
+      return this;
+    }
+
+    public Builder priority(int value) {
+      priority = value;
+      return this;
+    }
+
+    public Builder enabled(boolean value) {
+      enabled = value;
+      return this;
+    }
+
+    public Builder version(int value) {
+      version = value;
+      return this;
+    }
+
+    public PatternDef build() {
+      return new PatternDef(
+          name, group, tool, syntax, expression, field, resultFilter, priority, enabled, version);
+    }
   }
 }

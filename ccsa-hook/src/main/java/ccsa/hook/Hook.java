@@ -6,12 +6,15 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -36,8 +39,14 @@ import java.util.stream.Stream;
  *   <li>{@code capture/state/<sessionId>/}: snapshots awaiting their counterpart.
  *   <li>{@code capture/exclude}: optional, one glob per line of paths to ignore, relative to the
  *       repository root (outside git, to the working directory).
- *   <li>{@code capture/hook.log}: errors.
+ *   <li>{@code capture/hook.log}: errors. From 1 MiB it is renamed to {@code hook.log.1}, replacing
+ *       the previous one.
  * </ul>
+ *
+ * <p>A session start other than a compaction takes a new baseline: one that is still there belongs
+ * to a run which ended without {@code SessionEnd}. It also deletes the snapshots of sessions
+ * untouched for 30 days. A capture log stops growing at 16 MiB; it is never deleted, being the only
+ * record of those changes.
  *
  * <p>Known limits: gitignored paths are unseen in git mode; writes outside the session's working
  * directory are excluded; outside git, {@code .git} and {@code node_modules} are skipped and at
@@ -47,6 +56,9 @@ import java.util.stream.Stream;
  */
 public final class Hook {
   private static final String SESSION_STATE = "session.json";
+  static final long MAX_CAPTURE_BYTES = 16L << 20;
+  static final long MAX_LOG_BYTES = 1L << 20;
+  static final Duration STATE_RETENTION = Duration.ofDays(30);
 
   private final Path home;
   private final Path capture;
@@ -92,11 +104,14 @@ public final class Hook {
     Path state = capture.resolve("state").resolve(session);
     switch (name) {
       case "SessionStart" -> {
-        // resume and compaction start the same session again: keep the first baseline
+        // only a compaction continues the run the baseline was taken for
         Path file = state.resolve(SESSION_STATE);
-        if (!Files.exists(file)) {
+        if (!Files.exists(file) || !"compact".equals(string(event, "source"))) {
+          // a stale one must not stay if the new one cannot be taken
+          Files.deleteIfExists(file);
           save(file, snapshot(event, state).toJson());
         }
+        pruneStates(state);
       }
       case "SessionEnd" -> sessionEnd(sessionId, session, state);
       case "PreToolUse" -> {
@@ -170,14 +185,41 @@ public final class Hook {
     }
     // also drops the snapshots of calls that never finished (denied, interrupted)
     if (Files.isDirectory(state)) {
-      List<Path> left;
-      try (Stream<Path> files = Files.list(state)) {
-        left = files.toList();
+      delete(state);
+    }
+  }
+
+  /** Drops the snapshots that sessions which never ended have left. */
+  private void pruneStates(Path current) throws IOException {
+    Path states = current.getParent();
+    FileTime limit = FileTime.from(Instant.now().minus(STATE_RETENTION));
+    for (Path state : list(states)) {
+      if (!state.equals(current) && Files.isDirectory(state) && untouchedSince(state, limit)) {
+        delete(state);
       }
-      for (Path path : left) {
-        Files.delete(path);
+    }
+  }
+
+  private static boolean untouchedSince(Path state, FileTime limit) throws IOException {
+    for (Path file : list(state)) {
+      if (Files.getLastModifiedTime(file).compareTo(limit) >= 0) {
+        return false;
       }
-      Files.delete(state);
+    }
+    return Files.getLastModifiedTime(state).compareTo(limit) < 0;
+  }
+
+  /** Deletes a state directory, which holds files only. */
+  private static void delete(Path state) throws IOException {
+    for (Path file : list(state)) {
+      Files.delete(file);
+    }
+    Files.delete(state);
+  }
+
+  private static List<Path> list(Path directory) throws IOException {
+    try (Stream<Path> files = Files.list(directory)) {
+      return files.toList();
     }
   }
 
@@ -203,14 +245,17 @@ public final class Hook {
   }
 
   private void append(String session, List<String> lines) throws IOException {
-    if (!lines.isEmpty()) {
-      // one write, so that parallel hooks do not interleave their lines
-      Files.writeString(
-          capture.resolve(session + ".jsonl"),
-          String.join("\n", lines) + "\n",
-          StandardOpenOption.CREATE,
-          StandardOpenOption.APPEND);
+    if (lines.isEmpty()) {
+      return;
     }
+    Path file = capture.resolve(session + ".jsonl");
+    byte[] bytes = (String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8);
+    long size = Files.exists(file) ? Files.size(file) : 0;
+    if (size + bytes.length > MAX_CAPTURE_BYTES) {
+      throw new IOException("capture log full, changes not recorded: " + file);
+    }
+    // one write, so that parallel hooks do not interleave their lines
+    Files.write(file, bytes, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
   }
 
   private Snapshot snapshot(Map<?, ?> event, Path state) throws IOException {
@@ -283,10 +328,15 @@ public final class Hook {
   private void log(Exception error) throws IOException {
     StringWriter trace = new StringWriter();
     error.printStackTrace(new PrintWriter(trace));
+    Path file = capture.resolve("hook.log");
+    if (Files.exists(file) && Files.size(file) >= MAX_LOG_BYTES) {
+      try {
+        Files.move(file, capture.resolve("hook.log.1"), StandardCopyOption.REPLACE_EXISTING);
+      } catch (NoSuchFileException e) {
+        // a parallel hook has just rotated it
+      }
+    }
     Files.writeString(
-        capture.resolve("hook.log"),
-        Instant.now() + " " + trace,
-        StandardOpenOption.CREATE,
-        StandardOpenOption.APPEND);
+        file, Instant.now() + " " + trace, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
   }
 }

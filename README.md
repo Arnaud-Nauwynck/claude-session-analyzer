@@ -50,6 +50,10 @@ java -jar ccsa.jar --help   # all commands
 With no arguments, or only `--name=value` options (for example `--server.port=8080`), the jar starts
 the server. Anything else is a command line call. There is no separate CLI jar.
 
+The jar's manifest allows native access, so `java -jar ccsa.jar` starts without warnings on JDK 24
+and later. When running the classes another way (an IDE launch of `ccsa.server.Launcher` on such a
+JDK), add the VM option `--enable-native-access=ALL-UNNAMED`.
+
 The server binds to 127.0.0.1. On any other address (`--server.address=0.0.0.0`) the API requires
 `Authorization: Bearer <token>`: set the token with `CCSA_TOKEN`, or read the generated one from the
 startup log. The web UI asks for the token when the server refuses a request, and keeps it in the
@@ -138,7 +142,14 @@ in `~/.ccsa/capture/exclude`, one glob per line.
 Known limits: gitignored paths are unseen in a git repository; writes outside the session's working
 directory are excluded; outside git, `.git` and `node_modules` are skipped and at most 20000 files
 are compared; background commands are only seen by the session net change; parallel commands may be
-credited with each other's writes. Each Bash call costs two `git status`.
+credited with each other's writes. Each Bash call costs two `git status` and hashes every dirty file
+twice: with 10 KiB files, each of the two hooks took about 10 ms for 100 dirty files, 60 ms for 1000
+and 150 ms for 5000.
+
+A session started or resumed takes a new baseline for its net change (only compaction keeps it), and
+snapshots of sessions untouched for 30 days are deleted. `capture/hook.log` is rotated at 1 MiB into
+`hook.log.1`. A session's capture log stops growing at 16 MiB and is never deleted automatically:
+it is the only record of those changes.
 
 ## Performance benchmarks
 

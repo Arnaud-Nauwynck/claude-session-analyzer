@@ -8,7 +8,6 @@ import ccsa.core.pattern.PatternSet;
 import ccsa.core.pattern.ResultFilter;
 import ccsa.core.pattern.Syntax;
 import ccsa.core.session.ToolCall;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
@@ -183,21 +182,7 @@ public final class PatternCatalog {
 
   private static boolean isBuiltin(PatternDef d, Map<String, PatternDef> builtin) {
     PatternDef b = builtin.get(d.name());
-    return b != null && withoutVersion(d).equals(withoutVersion(b));
-  }
-
-  private static PatternDef withoutVersion(PatternDef d) {
-    return new PatternDef(
-        d.name(),
-        d.group(),
-        d.tool(),
-        d.syntax(),
-        d.expression(),
-        d.field(),
-        d.resultFilter(),
-        d.priority(),
-        d.enabled(),
-        1);
+    return b != null && d.withVersion(1).equals(b.withVersion(1));
   }
 
   /** The patterns marked for deletion that are still there. */
@@ -287,7 +272,7 @@ public final class PatternCatalog {
                     + " ORDER BY t.id")) {
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
-          JsonNode input = parse(rs.getString(1));
+          JsonNode input = FileRuleRematch.parseJson(rs.getString(1));
           String command = input == null ? "" : input.path("command").asText("").strip();
           if (command.isEmpty()) {
             continue;
@@ -343,22 +328,9 @@ public final class PatternCatalog {
           String text = rs.getString(9);
           String status = rs.getString(8);
           ToolCall call =
-              new ToolCall(
-                  rs.getString(4),
-                  tool,
-                  parse(text),
-                  null,
-                  status(status),
-                  null,
-                  null,
-                  null,
-                  null,
-                  null,
-                  null,
-                  null,
-                  null,
-                  null,
-                  null);
+              ToolCall.builder(rs.getString(4), tool, status(status))
+                  .input(FileRuleRematch.parseJson(text))
+                  .build();
           if (set.match(call).stream()
               .allMatch(p -> PatternId.UNCLASSIFIED_NAME.equals(p.name()))) {
             continue;
@@ -396,17 +368,6 @@ public final class PatternCatalog {
       }
     }
     return null;
-  }
-
-  private static JsonNode parse(String text) {
-    if (text == null) {
-      return null;
-    }
-    try {
-      return JSON.readTree(text);
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException("stored tool input is not JSON", e);
-    }
   }
 
   private static List<Stored> query(Database db, String sql, Object arg) {
@@ -460,7 +421,8 @@ public final class PatternCatalog {
     ps.setInt(10, d.version());
   }
 
-  private static long groupId(Connection c, String name) throws SQLException {
+  /** The id of the pattern group of this name, which is added when new. */
+  static long groupId(Connection c, String name) throws SQLException {
     try (PreparedStatement ps =
         c.prepareStatement("MERGE INTO pattern_group (name) KEY (name) VALUES (?)")) {
       ps.setString(1, name);
