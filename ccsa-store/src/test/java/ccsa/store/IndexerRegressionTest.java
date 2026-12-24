@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ccsa.core.context.ExtractContext;
 import ccsa.core.extract.ExtractorRegistry;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -64,6 +65,14 @@ class IndexerRegressionTest {
         + "\"output_tokens\":5},\"content\":[{\"type\":\"tool_use\",\"id\":\""
         + id
         + "\",\"name\":\"Bash\",\"input\":{\"command\":\"ls\"}}]}}";
+  }
+
+  private static String result(String session, String uuid, String parent, int minute, String id) {
+    return entry(session, uuid, parent, minute, "user")
+        + ",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\","
+        + "\"tool_use_id\":\""
+        + id
+        + "\",\"content\":\"ok\"}]}}";
   }
 
   private static String entry(String session, String uuid, String parent, int minute, String type) {
@@ -132,6 +141,98 @@ class IndexerRegressionTest {
     plain.index(config, false, line -> {});
 
     assertThat(plain.index(config, false, line -> {}).sessionsUnchanged()).isEqualTo(1);
+  }
+
+  /**
+   * Emoji are two UTF-16 units: whatever the limit of a column, one of the shifts splits a pair.
+   */
+  @Test
+  void emojiAtEveryLimitAreStoredWhole() throws Exception {
+    for (int shift = 0; shift < 2; shift++) {
+      String s = "s" + shift;
+      String text = "x".repeat(shift) + "\uD83D\uDE00".repeat(5_000);
+      write(
+          "p",
+          s + ".jsonl",
+          user(s, s + "u1", null, 1, text),
+          tool(
+              s,
+              s + "a1",
+              s + "u1",
+              2,
+              s + "t1",
+              "Bash",
+              "{\"command\":\"echo x > /w/" + text + "\",\"description\":\"" + text + "\"}"),
+          result(s, s + "r1", s + "a1", 3, s + "t1")
+              .replace("\"content\":\"ok\"", "\"is_error\":true,\"content\":\"" + text + "\""),
+          tool(
+              s,
+              s + "a2",
+              s + "r1",
+              4,
+              s + "t2",
+              "Task",
+              "{\"description\":\"" + text + "\",\"prompt\":\"" + text + "\"}"),
+          result(s, s + "r2", s + "a2", 5, s + "t2"),
+          tool(s, s + "a3", s + "r2", 6, s + "t3", "Write", "{\"file_path\":\"/w/" + text + "\"}"),
+          result(s, s + "r3", s + "a3", 7, s + "t3"));
+    }
+
+    assertThat(index(false).sessionsIndexed()).isEqualTo(2);
+
+    List<String> stored = new ArrayList<>();
+    stored.addAll(query("SELECT title FROM session"));
+    stored.addAll(query("SELECT input_digest FROM tool_call"));
+    stored.addAll(query("SELECT error_head FROM tool_call WHERE is_error"));
+    stored.addAll(query("SELECT description FROM bash_cmd"));
+    stored.addAll(query("SELECT message_head FROM error_event"));
+    stored.addAll(query("SELECT abs_path FROM file_event"));
+    assertThat(stored)
+        .hasSize(16)
+        .allSatisfy(
+            value -> {
+              assertThat(value).contains("\uD83D\uDE00");
+              // an unpaired surrogate cannot be encoded
+              assertThat(StandardCharsets.UTF_8.newEncoder().canEncode(value)).isTrue();
+            });
+  }
+
+  @Test
+  void nullFieldsDoNotStopASession() throws Exception {
+    write(
+        "p",
+        "s1.jsonl",
+        user("s1", "u1", null, 1, "go"),
+        user("s1", "u2", "u1", 2, "x").replace("\"content\":\"x\"", "\"content\":null"),
+        user("s1", "u3", "u2", 3, "x")
+            .replace("\"content\":\"x\"", "\"content\":[{\"type\":\"text\",\"text\":null},null]"),
+        user("s1", "u4", "u3", 4, "x").replace("\"cwd\":\"/w\"", "\"cwd\":null"),
+        tool("s1", "a1", "u4", 5, "t1", "Bash", "{\"command\":null,\"description\":null}"),
+        result("s1", "r1", "a1", 6, "t1").replace("\"content\":\"ok\"", "\"content\":null"),
+        tool("s1", "a2", "r1", 7, "t2", "Write", "{\"file_path\":null,\"content\":null}"),
+        tool("s1", "a3", "a2", 8, "t3", "Edit", "null"),
+        call("s1", "a4", "a3", 9, "t4").replace("\"model\":\"claude-x\"", "\"model\":null"),
+        call("s1", "a5", "a4", 10, "t5")
+            .replace("{\"input_tokens\":10,\"output_tokens\":5}", "null"));
+
+    assertThat(index(false).sessionsIndexed()).isEqualTo(1);
+
+    assertThat(query("SELECT tool_use_id FROM tool_call ORDER BY 1"))
+        .containsExactly("t1", "t2", "t3", "t4", "t5");
+  }
+
+  private static String tool(
+      String session,
+      String uuid,
+      String parent,
+      int minute,
+      String id,
+      String name,
+      String input) {
+    return call(session, uuid, parent, minute, id)
+        .replace(
+            "\"name\":\"Bash\",\"input\":{\"command\":\"ls\"}",
+            "\"name\":\"" + name + "\",\"input\":" + input);
   }
 
   @Test
